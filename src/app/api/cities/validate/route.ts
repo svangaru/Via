@@ -3,6 +3,8 @@ import { getRedis } from "@/lib/redis";
 
 export const dynamic = "force-dynamic";
 
+type CityResult = { valid: boolean; displayName?: string };
+
 /**
  * Validates a free-typed city against OpenStreetMap's Nominatim geocoder
  * (free, no API key — fits the low-cost goal). Scoped to the trip's country.
@@ -22,8 +24,9 @@ export async function GET(req: Request) {
   const redis = getRedis();
   if (redis) {
     try {
-      const cached = await redis.get(cacheKey);
-      if (cached) return NextResponse.json(JSON.parse(cached));
+      // Upstash (de)serializes JSON itself, so we store/read the object directly.
+      const cached = await redis.get<CityResult>(cacheKey);
+      if (cached) return NextResponse.json(cached);
     } catch {
       /* ignore cache miss/errors */
     }
@@ -41,13 +44,13 @@ export async function GET(req: Request) {
     if (!res.ok) return NextResponse.json({ valid: null });
     const rows = (await res.json()) as Array<{ display_name?: string }>;
     const hit = rows[0];
-    const result = hit
+    const result: CityResult = hit
       ? { valid: true, displayName: hit.display_name ?? q }
       : { valid: false };
 
     if (redis) {
       try {
-        await redis.set(cacheKey, JSON.stringify(result), "EX", 60 * 60 * 24 * 30);
+        await redis.set(cacheKey, result, { ex: 60 * 60 * 24 * 30 });
       } catch {
         /* ignore */
       }

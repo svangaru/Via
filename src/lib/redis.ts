@@ -1,26 +1,23 @@
-import Redis from "ioredis";
+import { Redis } from "@upstash/redis";
 
 /**
- * Lazily-created Redis singleton. Optional: when REDIS_URL is unset, callers
- * fall back to in-process behavior (see rate-limit.ts). We never throw on a
- * missing Redis so local dev works without the container.
+ * Lazily-created Upstash Redis client (HTTP/REST, so it suits serverless:
+ * no long-lived TCP connection per function instance).
+ *
+ * Optional: when the REST URL/token are unset, callers fall back to in-process
+ * behavior (see rate-limit.ts). We never throw on a missing Redis so local dev
+ * works without it.
+ *
+ * Reads UPSTASH_REDIS_REST_* (Upstash console) or KV_REST_API_* (the names the
+ * Vercel Marketplace integration may inject).
  */
-const globalForRedis = global as unknown as { redis?: Redis | null };
+let client: Redis | null | undefined;
 
 export function getRedis(): Redis | null {
-  if (!process.env.REDIS_URL) return null;
-  if (globalForRedis.redis !== undefined) return globalForRedis.redis;
+  if (client !== undefined) return client;
 
-  const client = new Redis(process.env.REDIS_URL, {
-    maxRetriesPerRequest: 1,
-    lazyConnect: false,
-    // Don't crash the process if Redis is down; rate-limiting degrades gracefully.
-    retryStrategy: (times) => (times > 3 ? null : Math.min(times * 200, 1000)),
-  });
-  client.on("error", () => {
-    /* swallow — callers treat a dead client as "no redis" */
-  });
-
-  globalForRedis.redis = client;
+  const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
+  client = url && token ? new Redis({ url, token }) : null;
   return client;
 }

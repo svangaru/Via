@@ -11,7 +11,7 @@ AI-powered travel planner: pick countries on a 3D globe, set preference sliders,
 
 ## Stack (decided — don't relitigate)
 
-Next.js 14 App Router + TypeScript · Tailwind + Framer Motion · react-globe.gl (three.js) · Prisma on PostgreSQL · NextAuth.js · Anthropic API (server-side only) · Redis · Puppeteer/Cheerio scraper as a separate process · Vercel + Railway/Supabase.
+Next.js 14 App Router + TypeScript · Tailwind + Framer Motion · react-globe.gl (three.js) · Prisma on PostgreSQL · NextAuth.js · Anthropic API (server-side only) · Upstash Redis (REST client `@upstash/redis`) · Puppeteer/Cheerio scraper as a separate process · Vercel + Railway/Supabase.
 
 ## Architecture rules
 
@@ -71,7 +71,8 @@ pnpm lint && pnpm typecheck
 
 ```
 DATABASE_URL=
-REDIS_URL=
+UPSTASH_REDIS_REST_URL=
+UPSTASH_REDIS_REST_TOKEN=
 ANTHROPIC_API_KEY=
 NEXTAUTH_SECRET=
 NEXTAUTH_URL=

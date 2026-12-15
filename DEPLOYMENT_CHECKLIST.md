@@ -32,7 +32,7 @@ Once Vercel imports the repo, configure environment variables in **Settings → 
 - `GOOGLE_CLIENT_SECRET` — from Google Cloud Console
 
 ### Cache & Generation
-- `REDIS_URL` — Upstash Redis connection string (see Phase 3)
+- `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` — Upstash REST credentials (see Phase 3)
 - `GENERATION_ENGINE` — `live` (or `mock` for zero-cost testing)
 
 ### Optional Cost Guardrails
@@ -47,12 +47,12 @@ If not already set up:
 1. Create a project at [supabase.com](https://supabase.com)
 2. Get the **pooled** and **direct** connection strings
 3. Paste into Vercel env vars (see Phase 2)
-4. **Local migrations:** run `pnpm db:migrate` against Supabase before deploying (Vercel doesn't run migrations automatically)
+4. **Migrations:** run `pnpm prisma migrate deploy` against Supabase before deploying (Vercel doesn't run migrations automatically)
 
 ### Redis (Upstash)
 1. Create a free Redis database at [upstash.com](https://upstash.com)
-2. Copy the `redis://...` connection string
-3. Paste into Vercel's `REDIS_URL` env var
+2. Copy `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` from the **REST API** section
+3. Paste into Vercel's env vars (or add Upstash via the Vercel Marketplace, which injects them)
 
 ## Phase 4: Google OAuth
 

@@ -1,7 +1,7 @@
 import { getRedis } from "@/lib/redis";
 
 /**
- * Fixed-window counter. Backed by Redis when available, otherwise an in-process
+ * Fixed-window counter. Backed by Upstash Redis when configured, otherwise an in-process
  * Map (good enough for single-instance dev; production should run Redis).
  *
  * Returns the count *after* incrementing and whether the limit was exceeded.

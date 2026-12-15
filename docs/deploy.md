@@ -37,7 +37,7 @@ Copy these from your local `.env`, with the **prod-specific** changes noted:
 | `NEXTAUTH_SECRET` | **regenerate for prod**: `openssl rand -base64 32` |
 | `NEXTAUTH_URL` | your Vercel URL, e.g. `https://wanderplan.vercel.app` |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | your OAuth client |
-| `REDIS_URL` | Upstash connection string (see step 4) |
+| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Upstash REST credentials (see step 4) |
 
 ## 3. Update Google OAuth for production
 
@@ -54,9 +54,12 @@ Vercel has no Redis; without it the rate-limiter and city-cache fall back to
 per-instance memory (resets on every cold start). Fix:
 
 1. upstash.com → create a **Redis** database (free tier).
-2. Copy the `redis://` connection string into Vercel's `REDIS_URL`.
+2. From the database's **REST API** section, copy `UPSTASH_REDIS_REST_URL` and
+   `UPSTASH_REDIS_REST_TOKEN` into Vercel's env vars.
 
-`ioredis` connects to it as-is; no code change needed.
+Or add Upstash from the Vercel Marketplace: it injects the credentials for you
+(`KV_REST_API_URL` / `KV_REST_API_TOKEN` are also accepted by `src/lib/redis.ts`).
+The app uses `@upstash/redis` over HTTP, so there's no connection pooling to manage.
 
 ## 5. Deploy + smoke test
 
