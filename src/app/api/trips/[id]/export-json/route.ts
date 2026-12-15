@@ -1,85 +1,43 @@
-/**
- * GET /api/trips/[id]/export-json
- * Export itinerary as JSON.
- * Includes all day details, activities, costs.
- */
-
-import { getServerSession } from "next-auth";
-import { PrismaClient } from "@prisma/client";
 import { NextResponse } from "next/server";
+import { requireUserId, HttpError } from "@/lib/api/session";
+import { loadOwnedTrip } from "@/lib/api/trips";
+import { loadActiveItinerary } from "@/lib/itinerary/persist";
+import { dbToTripInput } from "@/lib/trip-mapping";
 
-const prisma = new PrismaClient();
+export const dynamic = "force-dynamic";
 
-export async function GET(
-  request: Request,
-  { params }: { params: { id: string } },
-) {
+/** GET /api/trips/[id]/export-json — downloads the active itinerary as JSON. Owner only. */
+export async function GET(_req: Request, { params }: { params: { id: string } }) {
   try {
-    const session = await getServerSession();
-    if (!session?.user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const userId = await requireUserId();
+    const trip = await loadOwnedTrip(userId, params.id);
+    if (!trip) throw new HttpError(404, "Trip not found");
 
-    const itineraryId = params.id;
+    const active = await loadActiveItinerary(params.id);
+    if (!active) throw new HttpError(404, "No itinerary to export");
 
-    // Fetch itinerary with all details
-    const itinerary = await prisma.itinerary.findUnique({
-      where: { id: itineraryId },
-      include: {
-        trip: true,
-        days: {
-          orderBy: { dayNumber: "asc" },
-        },
-      },
-    });
-
-    if (!itinerary) {
-      return NextResponse.json({ error: "Itinerary not found" }, { status: 404 });
-    }
-
-    // Verify ownership
-    const trip = await prisma.trip.findUnique({
-      where: { id: itinerary.tripId },
-    });
-
-    if (trip?.userId !== session.user.id) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
-
-    // Transform to export format
+    const t = dbToTripInput(trip, trip.preferences);
     const exported = {
       trip: {
-        country: trip.countries[0] || "Unknown",
-        startDate: trip.startDate,
-        endDate: trip.endDate,
-        groupSize: trip.groupSize,
-        budget: trip.budget,
+        countries: t.countries,
+        startDate: t.startDate,
+        endDate: t.endDate,
+        startCity: t.startCity,
+        endCity: t.endCity,
+        groupSize: t.groupSize,
+        budgetPerDayUsd: t.budget,
       },
-      generatedAt: itinerary.generatedAt.toISOString(),
-      days: itinerary.days.map((day: any) => ({
-        dayNumber: day.dayNumber,
-        date: day.date.toISOString().split("T")[0],
-        city: day.city,
-        theme: day.dayTheme,
-        activities: {
-          morning: day.morningActivity,
-          afternoon: day.afternoonActivity,
-          evening: day.eveningActivity,
-        },
-        tips: day.tips || [],
-        estimatedCost: day.estimatedCostUsd ? Number(day.estimatedCostUsd) : 0,
-        accommodationType: day.accommodationType,
-      })),
+      days: active.days,
     };
 
-    // Return as JSON file download
-    const filename = `${trip.countries[0] || "trip"}-${trip.startDate}.json`;
+    const filename = `${t.countries[0] ?? "trip"}-${t.startDate}.json`;
     return NextResponse.json(exported, {
-      headers: {
-        "Content-Disposition": `attachment; filename="${filename}"`,
-      },
+      headers: { "Content-Disposition": `attachment; filename="${filename}"` },
     });
   } catch (err) {
+    if (err instanceof HttpError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
     console.error("[export-json] Error:", err);
     return NextResponse.json({ error: "Failed to export JSON" }, { status: 500 });
   }

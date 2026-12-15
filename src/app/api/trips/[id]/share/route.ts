@@ -1,68 +1,40 @@
-/**
- * POST /api/trips/[id]/share
- * Generate a shareable link for an itinerary.
- * Returns the share token and full URL.
- */
-
-import { getServerSession } from "next-auth";
-import { PrismaClient } from "@prisma/client";
-import { generateShareToken, buildShareUrl } from "@/lib/sharing";
 import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { requireUserId, HttpError } from "@/lib/api/session";
+import { loadOwnedTrip } from "@/lib/api/trips";
+import { loadActiveItinerary } from "@/lib/itinerary/persist";
+import { generateShareToken, buildShareUrl } from "@/lib/sharing";
 
-const prisma = new PrismaClient();
+export const dynamic = "force-dynamic";
 
-export async function POST(
-  request: Request,
-  { params }: { params: { id: string } },
-) {
+/**
+ * POST /api/trips/[id]/share — creates (or returns the existing) public share
+ * link for the trip's active itinerary. Owner only.
+ */
+export async function POST(req: Request, { params }: { params: { id: string } }) {
   try {
-    const session = await getServerSession();
-    if (!session?.user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const userId = await requireUserId();
+    const trip = await loadOwnedTrip(userId, params.id);
+    if (!trip) throw new HttpError(404, "Trip not found");
 
-    const itineraryId = params.id;
+    const active = await loadActiveItinerary(params.id);
+    if (!active) throw new HttpError(404, "No itinerary to share");
 
-    // Verify user owns this itinerary
-    const itinerary = await prisma.itinerary.findUnique({
-      where: { id: itineraryId },
-      include: { trip: true },
-    });
-
-    if (!itinerary) {
-      return NextResponse.json({ error: "Itinerary not found" }, { status: 404 });
-    }
-
-    const trip = await prisma.trip.findUnique({
-      where: { id: itinerary.tripId },
-    });
-
-    if (trip?.userId !== session.user.id) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
-
-    // Generate or return existing token
-    let shareToken = itinerary.shareToken;
+    let shareToken = active.shareToken;
     if (!shareToken) {
       shareToken = generateShareToken();
       await prisma.itinerary.update({
-        where: { id: itineraryId },
-        data: {
-          shareToken,
-          isShared: true,
-          sharedAt: new Date(),
-        },
+        where: { id: active.itineraryId },
+        data: { shareToken, isShared: true, sharedAt: new Date() },
       });
     }
 
-    const shareUrl = buildShareUrl(shareToken, request.headers.get("origin") || undefined);
-
-    return NextResponse.json({
-      success: true,
-      shareToken,
-      shareUrl,
-    });
+    const shareUrl = buildShareUrl(shareToken, req.headers.get("origin") ?? undefined);
+    return NextResponse.json({ shareToken, shareUrl });
   } catch (err) {
+    if (err instanceof HttpError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
     console.error("[share] Error:", err);
     return NextResponse.json({ error: "Failed to create share link" }, { status: 500 });
   }

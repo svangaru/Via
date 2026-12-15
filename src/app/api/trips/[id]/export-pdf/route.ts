@@ -1,120 +1,91 @@
-/**
- * GET /api/trips/[id]/export-pdf
- * Export itinerary as PDF.
- * Returns a PDF file ready for download.
- */
-
-import { getServerSession } from "next-auth";
-import { PrismaClient } from "@prisma/client";
 import { NextResponse } from "next/server";
 import PDFDocument from "pdfkit";
+import { requireUserId, HttpError } from "@/lib/api/session";
+import { loadOwnedTrip } from "@/lib/api/trips";
+import { loadActiveItinerary } from "@/lib/itinerary/persist";
+import { dbToTripInput } from "@/lib/trip-mapping";
+import type { Itinerary } from "@/lib/itinerary/schema";
+import type { TripInput } from "@/lib/types";
 
-const prisma = new PrismaClient();
+export const dynamic = "force-dynamic";
+// pdfkit needs Node APIs (streams, fs for its built-in font metrics).
+export const runtime = "nodejs";
 
-export async function GET(
-  request: Request,
-  { params }: { params: { id: string } },
-) {
+/** GET /api/trips/[id]/export-pdf — downloads the active itinerary as a PDF. Owner only. */
+export async function GET(_req: Request, { params }: { params: { id: string } }) {
   try {
-    const session = await getServerSession();
-    if (!session?.user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const userId = await requireUserId();
+    const trip = await loadOwnedTrip(userId, params.id);
+    if (!trip) throw new HttpError(404, "Trip not found");
 
-    const itineraryId = params.id;
+    const active = await loadActiveItinerary(params.id);
+    if (!active) throw new HttpError(404, "No itinerary to export");
 
-    // Fetch itinerary with days
-    const itinerary = await prisma.itinerary.findUnique({
-      where: { id: itineraryId },
-      include: {
-        trip: true,
-        days: {
-          orderBy: { dayNumber: "asc" },
-        },
+    const t = dbToTripInput(trip, trip.preferences);
+    const pdf = await renderPdf(t, active.days);
+    const filename = `${t.countries[0] ?? "trip"}-${t.startDate}.pdf`;
+
+    return new NextResponse(new Uint8Array(pdf), {
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `attachment; filename="${filename}"`,
       },
     });
-
-    if (!itinerary) {
-      return NextResponse.json({ error: "Itinerary not found" }, { status: 404 });
-    }
-
-    // Verify ownership
-    const trip = await prisma.trip.findUnique({
-      where: { id: itinerary.tripId },
-    });
-
-    if (trip?.userId !== session.user.id) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
-
-    // Generate PDF
-    const doc = new PDFDocument();
-    const filename = `${trip.countries[0] || "trip"}-${trip.startDate}.pdf`;
-
-    // Set response headers
-    const response = new NextResponse(doc as any);
-    response.headers.set("Content-Type", "application/pdf");
-    response.headers.set("Content-Disposition", `attachment; filename="${filename}"`);
-
-    // Title
-    doc.fontSize(24).font("Helvetica-Bold").text("Your Itinerary", { align: "center" });
-    doc.moveDown(0.5);
-
-    // Trip details
-    doc.fontSize(12).font("Helvetica");
-    doc.text(`${trip.countries[0] || "Your Trip"} · ${trip.startDate} to ${trip.endDate}`, { align: "center" });
-    doc.text(`${itinerary.days.length} days · ${trip.groupSize} traveler${trip.groupSize > 1 ? "s" : ""}`, {
-      align: "center",
-    });
-    doc.moveDown(1);
-
-    // Days
-    itinerary.days.forEach((day: any, idx: number) => {
-      if (idx > 0) {
-        doc.addPage();
-      }
-
-      // Day header
-      doc.fontSize(16).font("Helvetica-Bold").text(`Day ${day.dayNumber}: ${day.city}`);
-      doc.fontSize(10).font("Helvetica").fillColor("#666666").text(day.date.toLocaleDateString());
-      doc.fillColor("#000000");
-      doc.moveDown(0.5);
-
-      // Activities
-      const activities = [
-        { time: "Morning", activity: day.morningActivity },
-        { time: "Afternoon", activity: day.afternoonActivity },
-        { time: "Evening", activity: day.eveningActivity },
-      ];
-
-      activities.forEach(({ time, activity }: { time: string; activity: string }) => {
-        doc.fontSize(11).font("Helvetica-Bold").text(`${time}:`);
-        doc.fontSize(10).font("Helvetica").text(activity, { indent: 20 });
-        doc.moveDown(0.3);
-      });
-
-      doc.moveDown(0.5);
-
-      // Tips
-      if (day.tips && day.tips.length > 0) {
-        doc.fontSize(11).font("Helvetica-Bold").text("Tips:");
-        day.tips.forEach((tip: string) => {
-          doc.fontSize(10).font("Helvetica").text(`• ${tip}`, { indent: 20 });
-        });
-        doc.moveDown(0.5);
-      }
-
-      // Cost
-      if (day.estimatedCostUsd) {
-        doc.fontSize(10).font("Helvetica").text(`Est. cost: $${Number(day.estimatedCostUsd).toFixed(2)}`);
-      }
-    });
-
-    doc.end();
-
-    return response;
   } catch (err) {
+    if (err instanceof HttpError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
     console.error("[export-pdf] Error:", err);
     return NextResponse.json({ error: "Failed to generate PDF" }, { status: 500 });
   }
+}
+
+/** Renders the itinerary into a PDF buffer (pdfkit emits a Node stream; collect it). */
+function renderPdf(t: TripInput, days: Itinerary): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument();
+    const chunks: Buffer[] = [];
+    doc.on("data", (c: Buffer) => chunks.push(c));
+    doc.on("end", () => resolve(Buffer.concat(chunks)));
+    doc.on("error", reject);
+
+    doc.fontSize(24).font("Helvetica-Bold").text("Your Itinerary", { align: "center" });
+    doc.moveDown(0.5);
+    doc.fontSize(12).font("Helvetica");
+    doc.text(`${t.countries.join(", ")} · ${t.startDate} to ${t.endDate}`, { align: "center" });
+    doc.text(
+      `${days.length} days · ${t.groupSize} traveler${t.groupSize > 1 ? "s" : ""}`,
+      { align: "center" },
+    );
+    doc.moveDown(1);
+
+    days.forEach((day, idx) => {
+      if (idx > 0) doc.addPage();
+
+      doc.fontSize(16).font("Helvetica-Bold").text(`Day ${day.day_number}: ${day.city}`);
+      doc.fontSize(10).font("Helvetica").fillColor("#666666").text(`${day.date} · ${day.day_theme}`);
+      doc.fillColor("#000000");
+      doc.moveDown(0.5);
+
+      for (const [label, slot] of [
+        ["Morning", day.morning],
+        ["Afternoon", day.afternoon],
+        ["Evening", day.evening],
+      ] as const) {
+        doc.fontSize(11).font("Helvetica-Bold").text(`${label}: ${slot.activity}`);
+        doc.fontSize(10).font("Helvetica").text(slot.location, { indent: 20 });
+        if (slot.tips) doc.text(slot.tips, { indent: 20 });
+        doc.moveDown(0.3);
+      }
+
+      if (day.local_tip) {
+        doc.moveDown(0.3);
+        doc.fontSize(10).font("Helvetica-Oblique").text(`Tip: ${day.local_tip}`);
+      }
+      doc.moveDown(0.3);
+      doc.fontSize(10).font("Helvetica").text(`Est. cost: $${day.daily_total_cost_usd.toFixed(2)}`);
+    });
+
+    doc.end();
+  });
 }

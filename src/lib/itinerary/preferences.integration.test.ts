@@ -10,7 +10,6 @@
 
 import { describe, it, expect } from "vitest";
 import { planWithRules } from "./cascade";
-import { contextToExperiences } from "./experience-converter";
 import type { Preferences, TripInput } from "@/lib/types";
 import { Decimal } from "@prisma/client/runtime/library";
 import type { CountryExperience } from "@prisma/client";

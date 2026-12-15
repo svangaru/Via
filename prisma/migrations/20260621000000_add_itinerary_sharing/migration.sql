@@ -1,7 +1,12 @@
--- Add sharing support to itineraries
-ALTER TABLE itineraries ADD COLUMN share_token VARCHAR(32) UNIQUE;
-ALTER TABLE itineraries ADD COLUMN is_shared BOOLEAN DEFAULT false;
-ALTER TABLE itineraries ADD COLUMN shared_at TIMESTAMP;
+-- Itinerary sharing: public read-only links via an unguessable token.
+-- Column names are camelCase to match the Prisma schema (no @map on these fields).
+ALTER TABLE "itineraries"
+  ADD COLUMN "shareToken" VARCHAR(32),
+  ADD COLUMN "isShared"   BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN "sharedAt"   TIMESTAMP(3);
 
--- Create index for fast token lookups
-CREATE INDEX idx_itineraries_share_token ON itineraries(share_token) WHERE share_token IS NOT NULL;
+-- CreateIndex
+CREATE UNIQUE INDEX "itineraries_shareToken_key" ON "itineraries"("shareToken");
+
+-- CreateIndex
+CREATE INDEX "itineraries_shareToken_idx" ON "itineraries"("shareToken");

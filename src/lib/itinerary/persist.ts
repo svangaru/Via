@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { toIsoDate } from "@/lib/dates";
 import { codeForCountryName } from "@/lib/constants";
@@ -128,22 +129,11 @@ export async function replaceItineraryDay(params: {
   });
 }
 
-/**
- * Loads the active itinerary for a trip and reconstructs the wire-shape day
- * objects from the persisted JSON columns.
- */
-export async function loadActiveItinerary(tripId: string): Promise<{
-  itineraryId: string;
-  engineModel: string;
-  days: Itinerary;
-} | null> {
-  const itin = await prisma.itinerary.findFirst({
-    where: { tripId, isActive: true },
-    include: { days: { orderBy: { dayNumber: "asc" } } },
-  });
-  if (!itin) return null;
+type PersistedDay = Prisma.ItineraryDayGetPayload<object>;
 
-  const days: Itinerary = itin.days.map((d) => ({
+/** Reconstructs wire-shape day objects from the persisted JSON columns. */
+function toWireDays(days: PersistedDay[]): Itinerary {
+  return days.map((d) => ({
     day_number: d.dayNumber,
     date: toIsoDate(d.date),
     country: d.countryCode,
@@ -160,6 +150,40 @@ export async function loadActiveItinerary(tripId: string): Promise<{
     local_tip: d.tips[0] ?? "",
     event_highlight: null,
   }));
+}
 
-  return { itineraryId: itin.id, engineModel: itin.modelVersion, days };
+/** Loads the active itinerary for a trip as wire-shape days. */
+export async function loadActiveItinerary(tripId: string): Promise<{
+  itineraryId: string;
+  engineModel: string;
+  shareToken: string | null;
+  days: Itinerary;
+} | null> {
+  const itin = await prisma.itinerary.findFirst({
+    where: { tripId, isActive: true },
+    include: { days: { orderBy: { dayNumber: "asc" } } },
+  });
+  if (!itin) return null;
+  return {
+    itineraryId: itin.id,
+    engineModel: itin.modelVersion,
+    shareToken: itin.shareToken,
+    days: toWireDays(itin.days),
+  };
+}
+
+/**
+ * Loads a publicly shared itinerary by its share token, with its trip and
+ * preferences. Returns null if the token is unknown or sharing was revoked.
+ */
+export async function loadSharedItinerary(shareToken: string) {
+  const itin = await prisma.itinerary.findUnique({
+    where: { shareToken },
+    include: {
+      trip: { include: { preferences: true } },
+      days: { orderBy: { dayNumber: "asc" } },
+    },
+  });
+  if (!itin || !itin.isShared) return null;
+  return { trip: itin.trip, days: toWireDays(itin.days) };
 }

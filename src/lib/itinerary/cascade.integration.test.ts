@@ -9,7 +9,7 @@ import { contextToExperiences } from "./experience-converter";
 import type { CountryExperience } from "@prisma/client";
 import { Decimal } from "@prisma/client/runtime/library";
 import { DEFAULT_PREFS } from "@/lib/constants";
-import type { TripInput, Preferences } from "@/lib/types";
+import type { TripInput } from "@/lib/types";
 
 // Mock CountryExperience factory
 const mockExp = (overrides?: Partial<CountryExperience>): CountryExperience => ({
