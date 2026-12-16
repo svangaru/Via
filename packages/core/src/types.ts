@@ -1,6 +1,6 @@
 import type { PrefKey } from "./constants";
 
-/** Slider preferences (0-100), keyed by the wizard's slider keys. */
+/** Slider preferences (0–10, default 5), keyed by the wizard's slider keys. */
 export type Preferences = Record<PrefKey, number>;
 
 /** Part-of-day options for arrival/departure timing. */
@@ -44,6 +44,20 @@ export interface ExperienceContext {
   lat: number;
   lng: number;
   description: string;
+  // Phase 2 details (optional so older fixtures and callers still type-check).
+  price_level?: "budget" | "moderate" | "expensive" | "luxury" | null;
+  effort?: "easy" | "moderate" | "strenuous" | null;
+  best_time_of_day?: string[];
+  kid_friendly?: boolean | null;
+  wheelchair_accessible?: boolean | null;
+  dietary_options?: string[];
+  best_months?: number[];
+  tags?: string[];
+  requires_booking?: boolean;
+  book_ahead_days?: number | null;
+  booking_url?: string | null;
+  booking_notes?: string | null;
+  timezone?: string;
 }
 
 /** A grounding row pulled from live_events for the prompt. */
@@ -58,6 +72,10 @@ export interface EventContext {
   url: string;
   source: string;
   description: string;
+  /** Exact start time (ISO, with offset) when known. */
+  starts_at?: string | null;
+  /** IANA zone of the venue. */
+  timezone?: string;
 }
 
 export type GenerationEngine = "mock" | "live";

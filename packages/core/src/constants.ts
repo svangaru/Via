@@ -132,24 +132,28 @@ export const SLIDER_GROUPS: SliderGroup[] = [
   },
 ];
 
+/** Preference sliders run 0–10 (stored as smallint with a CHECK), default 5. */
+export const PREF_MAX = 10;
+export const PREF_DEFAULT = 5;
+
 export const DEFAULT_PREFS: Record<PrefKey, number> = {
-  food: 70,
-  nature: 60,
-  city: 65,
-  music: 40,
-  beach: 50,
-  culture: 55,
-  nightlife: 35,
-  wellness: 25,
-  photography: 45,
-  adventure: 30,
-  pace: 55,
-  local: 50,
-  minCost: 50,
-  minFlights: 70,
-  accomStyle: 50,
-  accomType: 50,
-  wildlife: 20,
+  food: PREF_DEFAULT,
+  nature: PREF_DEFAULT,
+  city: PREF_DEFAULT,
+  music: PREF_DEFAULT,
+  beach: PREF_DEFAULT,
+  culture: PREF_DEFAULT,
+  nightlife: PREF_DEFAULT,
+  wellness: PREF_DEFAULT,
+  photography: PREF_DEFAULT,
+  adventure: PREF_DEFAULT,
+  pace: PREF_DEFAULT,
+  local: PREF_DEFAULT,
+  minCost: PREF_DEFAULT,
+  minFlights: PREF_DEFAULT,
+  accomStyle: PREF_DEFAULT,
+  accomType: PREF_DEFAULT,
+  wildlife: PREF_DEFAULT,
 };
 
 export const GROUP_TYPES = ["Solo", "Couple", "Friends", "Family with kids"] as const;

@@ -5,6 +5,7 @@ import { loadActiveItinerary } from "@via/db/persist";
 import { assembleGroundingContext } from "@via/db/grounding";
 import { dbToTripInput } from "@via/db/trip-mapping";
 import { countryFlavor } from "@via/core/constants";
+import { bookingIndex } from "@via/core/itinerary/booking";
 import { ItineraryView } from "@/components/itinerary/ItineraryView";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 
@@ -46,6 +47,8 @@ export default async function TripPage({ params }: { params: { id: string } }) {
         engineModel={active.engineModel}
         events={events}
         cityCoords={cityCoords}
+        bookings={bookingIndex(experiences)}
+        timezones={active.timezones}
         headline={{
           start: tripInput.startDate,
           end: tripInput.endDate,

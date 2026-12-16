@@ -24,11 +24,12 @@ export function PrefSlider({
         id={id}
         type="range"
         min={0}
-        max={100}
+        max={10}
+        step={1}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
         className="via-slider"
-        style={{ ["--p" as string]: `${value}%` }}
+        style={{ ["--p" as string]: `${value * 10}%` }}
       />
       {def.ends && (
         <div className="mt-3 flex justify-between text-sm text-graphite-500">

@@ -52,7 +52,7 @@ Trip context:
 - Duration: ${trip.startDate} to ${trip.endDate}
 - Budget: $${trip.budget}/day
 - Group: ${trip.groupSize} traveler(s)
-- Preferences: food=${prefs.food}, nature=${prefs.nature}, adventure=${prefs.adventure}
+- Preferences (0–10): food=${prefs.food}, nature=${prefs.nature}, adventure=${prefs.adventure}
 
 Current skeleton:
 ${daysText}

@@ -31,6 +31,21 @@ const mockExp = (overrides?: Partial<CountryExperience>): CountryExperience => (
   sourceUrl: null,
   lastVerified: new Date(),
   createdAt: new Date(),
+  setting: null,
+  priceLevel: null,
+  groupFit: [],
+  effort: null,
+  bestTimeOfDay: [],
+  kidFriendly: null,
+  wheelchairAccessible: null,
+  dietaryOptions: [],
+  bestMonths: [],
+  requiresBooking: false,
+  bookAheadDays: null,
+  bookingUrl: null,
+  bookingNotes: null,
+  timezone: "Europe/Rome",
+  googlePlaceId: null,
   ...overrides,
 });
 
@@ -55,23 +70,23 @@ const mockTrip = (overrides?: Partial<TripInput>): TripInput => ({
 });
 
 const defaultPrefs = (): Preferences => ({
-  food: 50,
-  nature: 50,
-  culture: 50,
-  adventure: 30,
-  beach: 20,
-  city: 40,
-  music: 30,
-  wellness: 40,
-  nightlife: 20,
-  photography: 40,
+  food: 5,
+  nature: 5,
+  culture: 5,
+  adventure: 3,
+  beach: 2,
+  city: 4,
+  music: 3,
+  wellness: 4,
+  nightlife: 2,
+  photography: 4,
   wildlife: 0,
-  pace: 50,
-  local: 50,
+  pace: 5,
+  local: 5,
   minFlights: 0,
-  accomType: 50,
-  accomStyle: 50,
-  minCost: 50,
+  accomType: 5,
+  accomStyle: 5,
+  minCost: 5,
 });
 
 describe("Preference Integration: Food Preference", () => {
@@ -87,8 +102,8 @@ describe("Preference Integration: Food Preference", () => {
     ];
 
     const trip = mockTrip();
-    const highFoodPrefs: Preferences = { ...defaultPrefs(), food: 100, nature: 0 };
-    const lowFoodPrefs: Preferences = { ...defaultPrefs(), food: 0, nature: 100 };
+    const highFoodPrefs: Preferences = { ...defaultPrefs(), food: 10, nature: 0 };
+    const lowFoodPrefs: Preferences = { ...defaultPrefs(), food: 0, nature: 10 };
 
     const highFoodResult = await planWithRules(experiences, trip, highFoodPrefs, "IT");
     const lowFoodResult = await planWithRules(experiences, trip, lowFoodPrefs, "IT");
@@ -121,7 +136,7 @@ describe("Preference Integration: Food Preference", () => {
     ];
 
     const trip = mockTrip({ budget: 30 }); // Low budget
-    const budgetPrefs: Preferences = { ...defaultPrefs(), accomStyle: 30, minCost: 75 };
+    const budgetPrefs: Preferences = { ...defaultPrefs(), accomStyle: 3, minCost: 8 };
 
     const result = await planWithRules(experiences, trip, budgetPrefs, "IT");
 
@@ -183,8 +198,8 @@ describe("Preference Integration: Quality Impact", () => {
     ];
 
     const trip = mockTrip();
-    const preferPremium: Preferences = { ...defaultPrefs(), culture: 100, accomStyle: 80, minCost: 30 };
-    const preferBudget: Preferences = { ...defaultPrefs(), culture: 100, accomStyle: 20, minCost: 90 };
+    const preferPremium: Preferences = { ...defaultPrefs(), culture: 10, accomStyle: 8, minCost: 3 };
+    const preferBudget: Preferences = { ...defaultPrefs(), culture: 10, accomStyle: 2, minCost: 9 };
 
     const premiumResult = await planWithRules(experiences, trip, preferPremium, "IT");
     const budgetResult = await planWithRules(experiences, trip, preferBudget, "IT");
@@ -202,7 +217,7 @@ describe("Preference Integration: Accommodation Style", () => {
   it("luxury preference selects hotel accommodation", async () => {
     const experiences = [mockExp(), mockExp({ id: "exp-2", name: "exp2" })];
     const trip = mockTrip();
-    const luxuryPrefs: Preferences = { ...defaultPrefs(), accomStyle: 90, minCost: 20 };
+    const luxuryPrefs: Preferences = { ...defaultPrefs(), accomStyle: 9, minCost: 2 };
 
     const result = await planWithRules(experiences, trip, luxuryPrefs, "IT");
 
@@ -213,7 +228,7 @@ describe("Preference Integration: Accommodation Style", () => {
   it("budget preference selects hostel accommodation", async () => {
     const experiences = [mockExp(), mockExp({ id: "exp-2", name: "exp2" })];
     const trip = mockTrip();
-    const budgetPrefs: Preferences = { ...defaultPrefs(), accomStyle: 10, minCost: 90 };
+    const budgetPrefs: Preferences = { ...defaultPrefs(), accomStyle: 1, minCost: 9 };
 
     const result = await planWithRules(experiences, trip, budgetPrefs, "IT");
 

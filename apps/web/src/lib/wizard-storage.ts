@@ -20,7 +20,16 @@ export function loadWizardState(): WizardState | null {
   if (typeof window === "undefined") return null;
   try {
     const raw = sessionStorage.getItem(STATE_KEY);
-    return raw ? (JSON.parse(raw) as WizardState) : null;
+    if (!raw) return null;
+    const state = JSON.parse(raw) as WizardState;
+    // State saved before sliders moved to 0–10 holds 0–100 values: rescale.
+    const values = Object.values(state.prefs ?? {});
+    if (values.some((v) => v > 10)) {
+      state.prefs = Object.fromEntries(
+        Object.entries(state.prefs).map(([k, v]) => [k, Math.min(10, Math.max(0, Math.round(v / 10)))]),
+      ) as Preferences;
+    }
+    return state;
   } catch {
     return null;
   }

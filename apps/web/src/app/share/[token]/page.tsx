@@ -3,6 +3,8 @@ import { isValidShareToken } from "@/server/sharing";
 import { loadSharedItinerary } from "@via/db/persist";
 import { dbToTripInput } from "@via/db/trip-mapping";
 import { countryFlavor } from "@via/core/constants";
+import { bookingIndex } from "@via/core/itinerary/booking";
+import { assembleGroundingContext } from "@via/db/grounding";
 import { ItineraryView } from "@/components/itinerary/ItineraryView";
 import { Logo, ButtonLink } from "@/components/ui/primitives";
 import Link from "next/link";
@@ -18,6 +20,7 @@ export default async function SharePage({ params }: { params: { token: string } 
 
   const t = dbToTripInput(shared.trip, shared.trip.preferences);
   const primaryCode = t.countries[0] ?? "IT";
+  const { experiences } = await assembleGroundingContext(t.countries, t.startDate, t.endDate);
 
   return (
     <main className="min-h-screen bg-white">
@@ -42,6 +45,8 @@ export default async function SharePage({ params }: { params: { token: string } 
         engineModel="shared"
         events={[]}
         cityCoords={{}}
+        bookings={bookingIndex(experiences)}
+        timezones={shared.timezones}
         readOnly
         headline={{
           start: t.startDate,

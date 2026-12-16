@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider  = "postgresql"
   // Runtime uses the pooled connection (serverless-safe). Migrations use the
   // direct connection. For local Docker both point at the same local Postgres.
   url       = env("DATABASE_URL")
@@ -11,19 +11,22 @@ datasource db {
 }
 
 model Country {
-  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  code                String    @unique @db.Char(2)
-  name                String    @db.VarChar(100)
-  continent           String    @db.VarChar(50)
-  region              String    @db.VarChar(100)
-  currency            String    @db.VarChar(10)
-  languages           String[]  @db.Text
-  timezoneOffsets     Json
-  avgCostPerDayUsd    Decimal   @db.Decimal(8, 2)
-  safetyIndex         Decimal   @db.Decimal(4, 2)
-  visaOnArrival       String[]  @db.Text
-  bestMonths          Int[]
-  createdAt           DateTime  @default(now())
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code             String   @unique @db.Char(2)
+  name             String   @db.VarChar(100)
+  continent        String   @db.VarChar(50)
+  region           String   @db.VarChar(100)
+  currency         String   @db.VarChar(10)
+  languages        String[] @db.Text
+  timezoneOffsets  Json
+  avgCostPerDayUsd Decimal  @db.Decimal(8, 2)
+  safetyIndex      Decimal  @db.Decimal(4, 2)
+  visaOnArrival    String[] @db.Text
+  bestMonths       Int[]
+  /// Default IANA zone for the country (e.g. Europe/Rome). Cities and places
+  /// in other zones carry their own.
+  timezone         String   @default("UTC") @db.VarChar(64)
+  createdAt        DateTime @default(now())
 
   experiences    CountryExperience[]
   liveEvents     LiveEvent[]
@@ -37,24 +40,45 @@ model Country {
 // model is mapped to the resulting table. The composite primary key is required
 // because a partitioned table's PK must include the partition key.
 model CountryExperience {
-  id               String   @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  countryId        String   @db.Uuid
-  category         String   @db.VarChar(50)
-  name             String   @db.VarChar(200)
-  description      String   @db.Text
-  locationCity     String   @db.VarChar(100)
-  locationLat      Decimal  @db.Decimal(9, 6)
-  locationLng      Decimal  @db.Decimal(9, 6)
-  avgCostUsd       Decimal  @db.Decimal(8, 2)
-  durationHours    Decimal  @db.Decimal(4, 1)
-  bestSeason       String[] @db.Text
-  accessibility    Decimal  @db.Decimal(4, 2)
-  popularityScore  Decimal  @db.Decimal(4, 2)
-  sourceUrl        String?  @db.Text
-  lastVerified     DateTime?
-  createdAt        DateTime @default(now())
+  id              String    @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  countryId       String    @db.Uuid
+  category        String    @db.VarChar(50)
+  name            String    @db.VarChar(200)
+  description     String    @db.Text
+  locationCity    String    @db.VarChar(100)
+  locationLat     Decimal   @db.Decimal(9, 6)
+  locationLng     Decimal   @db.Decimal(9, 6)
+  avgCostUsd      Decimal   @db.Decimal(8, 2)
+  durationHours   Decimal   @db.Decimal(4, 1)
+  bestSeason      String[]  @db.Text
+  accessibility   Decimal   @db.Decimal(4, 2)
+  popularityScore Decimal   @db.Decimal(4, 2)
+  sourceUrl       String?   @db.Text
+  /// When the booking and practical details were last checked by hand.
+  lastVerified    DateTime?
+  createdAt       DateTime  @default(now())
 
-  country        Country      @relation(fields: [countryId], references: [id], onDelete: Cascade)
+  // Phase 2: richer place data
+  setting              Setting?
+  priceLevel           PriceLevel?
+  groupFit             GroupFit[]
+  effort               Effort?
+  bestTimeOfDay        TimeOfDay[]
+  kidFriendly          Boolean?
+  /// null = unknown; only set when checked.
+  wheelchairAccessible Boolean?
+  dietaryOptions       String[]    @db.Text
+  /// 1–12; empty = good all year.
+  bestMonths           Int[]       @db.SmallInt
+  requiresBooking      Boolean     @default(false)
+  bookAheadDays        Int?        @db.SmallInt
+  bookingUrl           String?     @db.Text
+  bookingNotes         String?     @db.Text
+  timezone             String      @default("UTC") @db.VarChar(64)
+  googlePlaceId        String?     @db.VarChar(255)
+
+  country Country         @relation(fields: [countryId], references: [id], onDelete: Cascade)
+  tags    ExperienceTag[]
 
   @@id([id, countryId])
   @@index([countryId])
@@ -63,21 +87,26 @@ model CountryExperience {
 }
 
 model LiveEvent {
-  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  countryId        String   @db.Uuid
-  city             String   @db.VarChar(100)
-  name             String   @db.VarChar(200)
-  category         String   @db.VarChar(50)
-  startDate        DateTime @db.Date
-  endDate          DateTime @db.Date
-  description      String?  @db.Text
-  ticketUrl        String?  @db.Text
-  estimatedCostUsd Decimal? @db.Decimal(8, 2)
-  source           String   @db.VarChar(100)
-  scrapedAt        DateTime @default(now())
-  isVerified       Boolean  @default(false)
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  countryId        String    @db.Uuid
+  city             String    @db.VarChar(100)
+  name             String    @db.VarChar(200)
+  category         String    @db.VarChar(50)
+  startDate        DateTime  @db.Date
+  endDate          DateTime  @db.Date
+  description      String?   @db.Text
+  ticketUrl        String?   @db.Text
+  estimatedCostUsd Decimal?  @db.Decimal(8, 2)
+  source           String    @db.VarChar(100)
+  scrapedAt        DateTime  @default(now())
+  isVerified       Boolean   @default(false)
+  /// Exact start/end when known; startDate/endDate stay for date-range queries.
+  startsAt         DateTime? @db.Timestamptz(6)
+  endsAt           DateTime? @db.Timestamptz(6)
+  /// IANA zone of the venue.
+  timezone         String    @default("UTC") @db.VarChar(64)
 
-  country        Country      @relation(fields: [countryId], references: [id], onDelete: Cascade)
+  country            Country             @relation(fields: [countryId], references: [id], onDelete: Cascade)
   itineraryDayEvents ItineraryDayEvent[]
 
   @@index([countryId])
@@ -90,19 +119,19 @@ model LiveEvent {
 // creates, updates (lastLogin) and deletes it; see migration
 // 20261216160000_supabase_auth_rls.
 model User {
-  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  email            String   @unique
-  name             String?  @map("displayName") @db.VarChar(100)
-  image            String?  @map("avatarUrl") @db.Text
-  homeCountry      String?  @db.Char(2)
-  passportCountry  String?  @db.Char(2)
-  preferredCurrency String? @db.VarChar(10)
-  createdAt        DateTime @default(now())
-  lastLogin        DateTime?
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email             String    @unique
+  name              String?   @map("displayName") @db.VarChar(100)
+  image             String?   @map("avatarUrl") @db.Text
+  homeCountry       String?   @db.Char(2)
+  passportCountry   String?   @db.Char(2)
+  preferredCurrency String?   @db.VarChar(10)
+  createdAt         DateTime  @default(now())
+  lastLogin         DateTime?
 
-  trips            Trip[]
-  collaborations   TripCollaborator[]
-  generationLogs   GenerationLog[]
+  trips          Trip[]
+  collaborations TripCollaborator[]
+  generationLogs GenerationLog[]
 
   @@map("users")
 }
@@ -129,8 +158,6 @@ model GenerationLog {
   @@map("generation_logs")
 }
 
-
-
 model Trip {
   id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   createdBy       String   @db.Uuid
@@ -143,8 +170,8 @@ model Trip {
   endCountry      String   @db.Char(2)
   countries       String[] @db.Char(2)
   // Flight details — help the itinerary respect arrival/departure timing.
-  originAirport   String?  @db.VarChar(8)  // IATA code the traveler departs from
-  arrivalAirport  String?  @db.VarChar(8)  // IATA code they fly into
+  originAirport   String?  @db.VarChar(8) // IATA code the traveler departs from
+  arrivalAirport  String?  @db.VarChar(8) // IATA code they fly into
   flightCode      String?  @db.VarChar(16) // optional, e.g. "AZ609"
   arrivalTime     String?  @db.VarChar(20) // part of day: Morning/Afternoon/Evening/Late night
   departureTime   String?  @db.VarChar(20)
@@ -154,7 +181,7 @@ model Trip {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
-  creator       User                @relation(fields: [createdBy], references: [id], onDelete: Cascade)
+  creator       User               @relation(fields: [createdBy], references: [id], onDelete: Cascade)
   preferences   TripPreference?
   itineraries   Itinerary[]
   collaborators TripCollaborator[]
@@ -163,29 +190,30 @@ model Trip {
   @@map("trips")
 }
 
+/// Sliders are 0–10 (smallint, CHECK constraint in migration 20261217120000), default 5.
 model TripPreference {
-  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tripId             String   @unique @db.Uuid
-  prefFood           Int      @default(50)
-  prefNature         Int      @default(50)
-  prefCity           Int      @default(50)
-  prefMusic          Int      @default(50)
-  prefBeach          Int      @default(50)
-  prefCulture        Int      @default(50)
-  prefAdventure      Int      @default(50)
-  prefNightlife      Int      @default(50)
-  prefWellness       Int      @default(50)
-  prefWildlife       Int      @default(50)
-  prefPhotography    Int      @default(50)
-  prefMinimizeCost   Int      @default(50)
-  prefMinimizeFlights Int     @default(50)
-  prefMaximizeLocal  Int      @default(50)
-  prefPace           Int      @default(50)
-  budgetPerDayUsd    Decimal? @db.Decimal(8, 2)
-  travelStyle        String?  // backpacker, mid-range, luxury
-  groupSize          Int      @default(1)
-  hasKids            Boolean  @default(false)
-  mobilityNeeds      Boolean  @default(false)
+  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tripId              String   @unique @db.Uuid
+  prefFood            Int      @default(5) @db.SmallInt
+  prefNature          Int      @default(5) @db.SmallInt
+  prefCity            Int      @default(5) @db.SmallInt
+  prefMusic           Int      @default(5) @db.SmallInt
+  prefBeach           Int      @default(5) @db.SmallInt
+  prefCulture         Int      @default(5) @db.SmallInt
+  prefAdventure       Int      @default(5) @db.SmallInt
+  prefNightlife       Int      @default(5) @db.SmallInt
+  prefWellness        Int      @default(5) @db.SmallInt
+  prefWildlife        Int      @default(5) @db.SmallInt
+  prefPhotography     Int      @default(5) @db.SmallInt
+  prefMinimizeCost    Int      @default(5) @db.SmallInt
+  prefMinimizeFlights Int      @default(5) @db.SmallInt
+  prefMaximizeLocal   Int      @default(5) @db.SmallInt
+  prefPace            Int      @default(5) @db.SmallInt
+  budgetPerDayUsd     Decimal? @db.Decimal(8, 2)
+  travelStyle         String? // backpacker, mid-range, luxury
+  groupSize           Int      @default(1)
+  hasKids             Boolean  @default(false)
+  mobilityNeeds       Boolean  @default(false)
   dietaryRestrictions String[] @db.Text
 
   trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
@@ -194,11 +222,11 @@ model TripPreference {
 }
 
 model TripCollaborator {
-  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tripId    String   @db.Uuid
-  userId    String   @db.Uuid
-  role      String   // owner, editor, viewer
-  joinedAt  DateTime @default(now())
+  id       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tripId   String   @db.Uuid
+  userId   String   @db.Uuid
+  role     String // owner, editor, viewer
+  joinedAt DateTime @default(now())
 
   trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -210,18 +238,18 @@ model TripCollaborator {
 }
 
 model Itinerary {
-  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tripId       String   @db.Uuid
-  generatedAt  DateTime @default(now())
-  modelVersion String   @db.VarChar(50)
-  rawPrompt    String   @db.Text
-  rawResponse  String   @db.Text
-  isActive     Boolean  @default(true)
-  shareToken   String?  @unique @db.VarChar(32)
-  isShared     Boolean  @default(false)
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tripId       String    @db.Uuid
+  generatedAt  DateTime  @default(now())
+  modelVersion String    @db.VarChar(50)
+  rawPrompt    String    @db.Text
+  rawResponse  String    @db.Text
+  isActive     Boolean   @default(true)
+  shareToken   String?   @unique @db.VarChar(32)
+  isShared     Boolean   @default(false)
   sharedAt     DateTime?
 
-  trip Trip             @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  trip Trip           @relation(fields: [tripId], references: [id], onDelete: Cascade)
   days ItineraryDay[]
 
   @@index([tripId])
@@ -230,27 +258,29 @@ model Itinerary {
 }
 
 model ItineraryDay {
-  id                   String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  itineraryId          String   @db.Uuid
-  dayNumber            Int
-  date                 DateTime @db.Date
-  countryCode          String   @db.Char(2)
-  city                 String   @db.VarChar(100)
-  dayTheme             String   @db.VarChar(200)
-  morningActivity      String   @db.Text
-  afternoonActivity    String   @db.Text
-  eveningActivity      String   @db.Text
-  accommodationType    String?  @db.VarChar(100)
-  accommodationNotes   String?  @db.Text
-  transportFromPrev    String?  @db.Text
-  estimatedCostUsd     Decimal? @db.Decimal(8, 2)
-  weatherNote          String?  @db.Text
-  tips                 String[] @db.Text
-  isLocked             Boolean  @default(false)
+  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  itineraryId        String   @db.Uuid
+  dayNumber          Int
+  date               DateTime @db.Date
+  countryCode        String   @db.Char(2)
+  city               String   @db.VarChar(100)
+  dayTheme           String   @db.VarChar(200)
+  morningActivity    String   @db.Text
+  afternoonActivity  String   @db.Text
+  eveningActivity    String   @db.Text
+  accommodationType  String?  @db.VarChar(100)
+  accommodationNotes String?  @db.Text
+  transportFromPrev  String?  @db.Text
+  estimatedCostUsd   Decimal? @db.Decimal(8, 2)
+  weatherNote        String?  @db.Text
+  tips               String[] @db.Text
+  isLocked           Boolean  @default(false)
+  /// IANA zone of the day's city; itinerary times are local to it.
+  timezone           String   @default("UTC") @db.VarChar(64)
 
-  itinerary          Itinerary                 @relation(fields: [itineraryId], references: [id], onDelete: Cascade)
-  experiences        ItineraryDayExperience[]
-  events             ItineraryDayEvent[]
+  itinerary   Itinerary                @relation(fields: [itineraryId], references: [id], onDelete: Cascade)
+  experiences ItineraryDayExperience[]
+  events      ItineraryDayEvent[]
 
   @@index([itineraryId])
   @@index([date])
@@ -261,9 +291,9 @@ model ItineraryDay {
 // application level only — Postgres can't FK to a single column of a composite
 // PK, so the DB-level FK is intentionally dropped (see partition migration).
 model ItineraryDayExperience {
-  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  itineraryDayId    String   @db.Uuid
-  experienceId      String   @db.Uuid
+  id             String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  itineraryDayId String @db.Uuid
+  experienceId   String @db.Uuid
 
   itineraryDay ItineraryDay @relation(fields: [itineraryDayId], references: [id], onDelete: Cascade)
 
@@ -274,9 +304,9 @@ model ItineraryDayExperience {
 }
 
 model ItineraryDayEvent {
-  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  itineraryDayId String   @db.Uuid
-  eventId        String   @db.Uuid
+  id             String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  itineraryDayId String @db.Uuid
+  eventId        String @db.Uuid
 
   itineraryDay ItineraryDay @relation(fields: [itineraryDayId], references: [id], onDelete: Cascade)
   event        LiveEvent    @relation(fields: [eventId], references: [id], onDelete: Cascade)
@@ -288,23 +318,93 @@ model ItineraryDayEvent {
 }
 
 model Accommodation {
-  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  countryId       String   @db.Uuid
-  city            String   @db.VarChar(100)
-  name            String   @db.VarChar(200)
-  type            String   @db.VarChar(50) // hotel, hostel, airbnb, resort, guesthouse, camping
-  pricePerNightUsd Decimal @db.Decimal(8, 2)
-  rating          Decimal? @db.Decimal(3, 2)
-  lat             Decimal  @db.Decimal(9, 6)
-  lng             Decimal  @db.Decimal(9, 6)
-  bookingUrl      String?  @db.Text
-  airbnbListingId String?  @db.VarChar(50)
-  hotelId         String?  @db.VarChar(50)
-  amenities       String[] @db.Text
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  countryId        String   @db.Uuid
+  city             String   @db.VarChar(100)
+  name             String   @db.VarChar(200)
+  type             String   @db.VarChar(50) // hotel, hostel, airbnb, resort, guesthouse, camping
+  pricePerNightUsd Decimal  @db.Decimal(8, 2)
+  rating           Decimal? @db.Decimal(3, 2)
+  lat              Decimal  @db.Decimal(9, 6)
+  lng              Decimal  @db.Decimal(9, 6)
+  bookingUrl       String?  @db.Text
+  airbnbListingId  String?  @db.VarChar(50)
+  hotelId          String?  @db.VarChar(50)
+  amenities        String[] @db.Text
 
   country Country @relation(fields: [countryId], references: [id], onDelete: Cascade)
 
   @@index([countryId])
   @@index([city])
   @@map("accommodations")
+}
+
+/// Vibe tags (romantic, hidden gem, iconic, photogenic, local favorite).
+model Tag {
+  id    String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug  String @unique @db.VarChar(50)
+  label String @db.VarChar(100)
+
+  experiences ExperienceTag[]
+
+  @@map("tags")
+}
+
+/// Composite FK to the partitioned country_experiences (id, countryId).
+model ExperienceTag {
+  experienceId String @db.Uuid
+  countryId    String @db.Uuid
+  tagId        String @db.Uuid
+
+  experience CountryExperience @relation(fields: [experienceId, countryId], references: [id, countryId], onDelete: Cascade)
+  tag        Tag               @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([experienceId, tagId])
+  @@index([tagId])
+  @@index([experienceId, countryId])
+  @@map("experience_tags")
+}
+
+enum Setting {
+  indoor
+  outdoor
+  mixed
+
+  @@map("setting")
+}
+
+/// Per person: budget < $15, moderate $15–50, expensive $50–120, luxury > $120.
+enum PriceLevel {
+  budget
+  moderate
+  expensive
+  luxury
+
+  @@map("price_level")
+}
+
+enum GroupFit {
+  solo
+  couple
+  friends
+  family
+
+  @@map("group_fit")
+}
+
+enum Effort {
+  easy
+  moderate
+  strenuous
+
+  @@map("effort")
+}
+
+enum TimeOfDay {
+  morning
+  afternoon
+  evening
+  night
+
+  @@map("time_of_day")
 }

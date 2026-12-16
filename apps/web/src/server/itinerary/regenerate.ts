@@ -36,7 +36,7 @@ export async function regenerateDay(params: {
   const mockDay = (): ItineraryDay => {
     // Nudge prefs to produce an alternate for the same city.
     const alt = mockGenerate(
-      { trip: ctx.trip, prefs: { ...ctx.prefs, food: Math.min(100, ctx.prefs.food + 10) } },
+      { trip: ctx.trip, prefs: { ...ctx.prefs, food: Math.min(10, ctx.prefs.food + 1) } },
       experiences,
       events,
       ctx.trip.countries[0] ?? "IT",

@@ -21,13 +21,28 @@ const mockExperience = (overrides?: Partial<CountryExperience>): CountryExperien
   sourceUrl: "https://example.com",
   lastVerified: new Date(),
   createdAt: new Date(),
+  setting: null,
+  priceLevel: null,
+  groupFit: [],
+  effort: null,
+  bestTimeOfDay: [],
+  kidFriendly: null,
+  wheelchairAccessible: null,
+  dietaryOptions: [],
+  bestMonths: [],
+  requiresBooking: false,
+  bookAheadDays: null,
+  bookingUrl: null,
+  bookingNotes: null,
+  timezone: "Europe/Rome",
+  googlePlaceId: null,
   ...overrides,
 });
 
 describe("scoreExperience", () => {
   it("scores a food experience higher when food preference is high", () => {
     const exp = mockExperience();
-    const highFoodPrefs = { ...DEFAULT_PREFS, food: 100 };
+    const highFoodPrefs = { ...DEFAULT_PREFS, food: 10 };
     const lowFoodPrefs = { ...DEFAULT_PREFS, food: 0 };
 
     const highScore = scoreExperience(exp, highFoodPrefs, "2026-06-15");
@@ -39,7 +54,7 @@ describe("scoreExperience", () => {
   it("penalizes expensive experiences when budget sensitivity is high", () => {
     const expCheap = mockExperience({ avgCostUsd: new Decimal("20") });
     const expExpensive = mockExperience({ avgCostUsd: new Decimal("200") });
-    const budgetSensitivePrefs = { ...DEFAULT_PREFS, minCost: 100 };
+    const budgetSensitivePrefs = { ...DEFAULT_PREFS, minCost: 10 };
 
     const cheapScore = scoreExperience(expCheap, budgetSensitivePrefs, "2026-06-15");
     const expensiveScore = scoreExperience(expExpensive, budgetSensitivePrefs, "2026-06-15");
@@ -72,7 +87,7 @@ describe("scoreExperiences", () => {
       mockExperience({ name: "Cheap Food", avgCostUsd: new Decimal("20"), popularityScore: new Decimal("5") }),
       mockExperience({ name: "Expensive Food", avgCostUsd: new Decimal("200"), popularityScore: new Decimal("9") }),
     ];
-    const budgetPrefs = { ...DEFAULT_PREFS, minCost: 100, food: 100 };
+    const budgetPrefs = { ...DEFAULT_PREFS, minCost: 10, food: 10 };
 
     const scored = scoreExperiences(exps, budgetPrefs, "2026-06-15");
     expect(scored[0].name).toBe("Cheap Food"); // cheaper + better budget match

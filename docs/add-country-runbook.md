@@ -55,6 +55,15 @@ export const countrySeeds: CountrySeed[] = [/* …existing… */, croatia];
 Run `pnpm db:seed`. The seed upserts the country, **creates its partition**
 (`country_experiences_hr`) automatically, and loads its experiences/events.
 
+Before seeding, also add the country's details (Phase 2 data):
+- `COUNTRY_TIMEZONES` in `packages/db/prisma/seed/lib/enrich.ts` (its main IANA
+  zone), plus `CITY_TIMEZONES` entries for any cities in other zones, and
+  `BEACH_MONTHS` if it has a beach season.
+- Hand-written entries in `packages/db/prisma/seed/lib/details.ts` for places
+  that need booking ahead (lead time, official link, notes), tags the defaults
+  miss, and wheelchair access where you're sure. Everything else is derived.
+- The seed upserts experiences by name, so re-running it keeps their ids.
+
 ## Step 2: Add country-aware flavor + globe entry
 
 In `packages/core/src/constants.ts`:

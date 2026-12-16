@@ -33,3 +33,35 @@ export function dateOverlaps(d: string, start: string, end: string): boolean {
 export function toIsoDate(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
+
+/**
+ * Short label for an IANA zone on a given date, e.g. "Rome time (GMT+2)".
+ * The date matters because of daylight saving.
+ */
+export function formatZone(timeZone: string, iso: string): string {
+  try {
+    const offset =
+      new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "shortOffset" })
+        .formatToParts(new Date(iso + "T12:00:00Z"))
+        .find((p) => p.type === "timeZoneName")?.value ?? "";
+    const city = timeZone.split("/").pop()?.replace(/_/g, " ") ?? timeZone;
+    return offset ? `${city} time (${offset})` : `${city} time`;
+  } catch {
+    return timeZone;
+  }
+}
+
+/** Formats an instant (ISO with offset) as wall-clock time in `timeZone`, e.g. "Jun 24, 9:00 PM". */
+export function formatLocalDateTime(instant: string, timeZone: string): string {
+  try {
+    return new Date(instant).toLocaleString("en-US", {
+      timeZone,
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    });
+  } catch {
+    return instant;
+  }
+}

@@ -24,6 +24,7 @@ export async function assembleGroundingContext(
     prisma.countryExperience.findMany({
       where: { countryId: { in: countryIds } },
       orderBy: { popularityScore: "desc" },
+      include: { tags: { include: { tag: { select: { slug: true } } } } },
     }),
     prisma.liveEvent.findMany({
       // events that overlap [startDate, endDate]: start <= end AND end >= start
@@ -47,6 +48,19 @@ export async function assembleGroundingContext(
     lat: Number(e.locationLat),
     lng: Number(e.locationLng),
     description: e.description,
+    price_level: e.priceLevel,
+    effort: e.effort,
+    best_time_of_day: e.bestTimeOfDay,
+    kid_friendly: e.kidFriendly,
+    wheelchair_accessible: e.wheelchairAccessible,
+    dietary_options: e.dietaryOptions,
+    best_months: e.bestMonths,
+    tags: e.tags.map((t) => t.tag.slug),
+    requires_booking: e.requiresBooking,
+    book_ahead_days: e.bookAheadDays,
+    booking_url: e.bookingUrl,
+    booking_notes: e.bookingNotes,
+    timezone: e.timezone,
   }));
 
   const events: EventContext[] = eventRows.map((e) => ({
@@ -60,6 +74,8 @@ export async function assembleGroundingContext(
     url: e.ticketUrl ?? "#",
     source: e.source,
     description: e.description ?? "",
+    starts_at: e.startsAt ? e.startsAt.toISOString() : null,
+    timezone: e.timezone,
   }));
 
   return { experiences, events };

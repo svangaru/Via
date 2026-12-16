@@ -63,8 +63,8 @@ describe("mockGenerate", () => {
   });
 
   it("scales costs up for a luxury accommodation style", () => {
-    const budget = mockGenerate({ ...ctx(), prefs: { ...DEFAULT_PREFS, accomStyle: 10 } }, experiences, events);
-    const luxury = mockGenerate({ ...ctx(), prefs: { ...DEFAULT_PREFS, accomStyle: 90 } }, experiences, events);
+    const budget = mockGenerate({ ...ctx(), prefs: { ...DEFAULT_PREFS, accomStyle: 1 } }, experiences, events);
+    const luxury = mockGenerate({ ...ctx(), prefs: { ...DEFAULT_PREFS, accomStyle: 9 } }, experiences, events);
     const sum = (arr: ReturnType<typeof mockGenerate>) =>
       arr.reduce((s, d) => s + d.daily_total_cost_usd, 0);
     expect(sum(luxury)).toBeGreaterThan(sum(budget));
@@ -73,8 +73,8 @@ describe("mockGenerate", () => {
   it("spends more days per city (fewer cities) at a packed pace — faithful to prototype", () => {
     // Prototype semantics: paceCities is days-per-city, so packed=3/city → fewer
     // cities, relaxed=2/city → more cities. (Counter-intuitive but ported as-is.)
-    const relaxed = mockGenerate({ ...ctx(), prefs: { ...DEFAULT_PREFS, pace: 10 } }, experiences, events);
-    const packed = mockGenerate({ ...ctx(), prefs: { ...DEFAULT_PREFS, pace: 95 } }, experiences, events);
+    const relaxed = mockGenerate({ ...ctx(), prefs: { ...DEFAULT_PREFS, pace: 1 } }, experiences, events);
+    const packed = mockGenerate({ ...ctx(), prefs: { ...DEFAULT_PREFS, pace: 10 } }, experiences, events);
     const cityCount = (arr: ReturnType<typeof mockGenerate>) => new Set(arr.map((d) => d.city)).size;
     expect(cityCount(relaxed)).toBeGreaterThanOrEqual(cityCount(packed));
   });

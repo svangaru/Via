@@ -96,7 +96,7 @@ export async function planWithRules(
           }
         : null;
 
-    const accomCost = prefs.accomStyle > 66 ? 220 : prefs.accomStyle < 33 ? 45 : 110;
+    const accomCost = prefs.accomStyle >= 7 ? 220 : prefs.accomStyle <= 3 ? 45 : 110;
 
     skeleton.push({
       day_number: i + 1,
@@ -127,7 +127,7 @@ export async function planWithRules(
       },
       transport_from_previous: transport,
       accommodation: {
-        type: prefs.accomStyle > 66 ? "hotel" : prefs.accomStyle < 33 ? "hostel" : "guesthouse",
+        type: prefs.accomStyle >= 7 ? "hotel" : prefs.accomStyle <= 3 ? "hostel" : "guesthouse",
         name: "Local accommodation",
         area: flavor.accomArea,
         est_cost_per_night_usd: accomCost,

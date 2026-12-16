@@ -31,14 +31,14 @@ export function mockGenerate(
   const totalDays = daysBetween(trip.startDate, trip.endDate);
   if (experiences.length === 0) return [];
 
-  const styleMult = prefs.accomStyle > 66 ? 1.6 : prefs.accomStyle < 33 ? 0.6 : 1;
-  const costMult = (1.3 - prefs.minCost / 200) * styleMult;
+  const styleMult = prefs.accomStyle >= 7 ? 1.6 : prefs.accomStyle <= 3 ? 0.6 : 1;
+  const costMult = (1.3 - prefs.minCost / 20) * styleMult;
 
   const scored: ScoredExperience[] = experiences
     .map((e) => {
       const prefKey = CATEGORY_TO_PREF[e.category];
-      const w = (prefKey ? prefs[prefKey] : 40) / 100;
-      const localBoost = prefs.local > 60 && e.popularity < 8.8 ? 1.2 : 1;
+      const w = (prefKey ? prefs[prefKey] : 4) / 10;
+      const localBoost = prefs.local >= 7 && e.popularity < 8.8 ? 1.2 : 1;
       return { ...e, score: w * e.popularity * localBoost };
     })
     .sort((a, b) => b.score - a.score);
@@ -48,7 +48,7 @@ export function mockGenerate(
   scored.forEach((e) => {
     cityScores[e.city] = (cityScores[e.city] ?? 0) + e.score;
   });
-  const paceCities = prefs.pace > 60 ? 3.0 : prefs.pace < 35 ? 2.0 : 2.5;
+  const paceCities = prefs.pace >= 7 ? 3.0 : prefs.pace <= 3 ? 2.0 : 2.5;
   const numCities = Math.max(1, Math.min(6, Math.round(totalDays / paceCities)));
   const cities = Object.entries(cityScores)
     .sort((a, b) => b[1] - a[1])
@@ -105,13 +105,13 @@ export function mockGenerate(
             }
           : null;
 
-      const accomBase = prefs.accomStyle > 66 ? 220 : prefs.accomStyle < 33 ? 45 : 110;
+      const accomBase = prefs.accomStyle >= 7 ? 220 : prefs.accomStyle <= 3 ? 45 : 110;
       const accomType =
-        prefs.accomType > 55
-          ? prefs.accomStyle < 40
+        prefs.accomType >= 6
+          ? prefs.accomStyle <= 3
             ? "guesthouse"
             : "airbnb"
-          : prefs.accomStyle < 33
+          : prefs.accomStyle <= 3
             ? "hostel"
             : "hotel";
 
@@ -167,7 +167,7 @@ export function mockGenerate(
   const lateArrival = trip.arrivalTime === "Evening" || trip.arrivalTime === "Late night";
   if (lateArrival && days.length > 0) {
     const d0 = days[0];
-    const accomBase = prefs.accomStyle > 66 ? 220 : prefs.accomStyle < 33 ? 45 : 110;
+    const accomBase = prefs.accomStyle >= 7 ? 220 : prefs.accomStyle <= 3 ? 45 : 110;
     d0.day_theme = `Arrival in ${d0.city}`;
     d0.morning = {
       activity: `Arrive at ${trip.arrivalAirport || "the airport"} & transfer`,

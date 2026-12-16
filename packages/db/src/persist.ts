@@ -24,6 +24,7 @@ export async function persistItinerary(params: {
 
   const expByName = new Map(experiences.map((e) => [e.name, e.id]));
   const eventByName = new Map(events.map((e) => [e.name, e.id]));
+  const zoneFor = await dayTimezoneResolver(experiences);
 
   return prisma.$transaction(async (tx) => {
     await tx.itinerary.updateMany({ where: { tripId }, data: { isActive: false } });
@@ -34,7 +35,7 @@ export async function persistItinerary(params: {
 
     for (const day of itinerary) {
       const created = await tx.itineraryDay.create({
-        data: itineraryDayToRow(itin.id, day),
+        data: { ...itineraryDayToRow(itin.id, day), timezone: zoneFor(day) },
       });
 
       const expIds = collectExperienceIds(day, expByName);
@@ -92,6 +93,22 @@ function countryCodeFor(name: string): string {
   return codeForCountryName(name);
 }
 
+/**
+ * A day's zone: the zone of an experience in its city when we have one, else
+ * the country's default zone.
+ */
+async function dayTimezoneResolver(
+  experiences: ExperienceContext[],
+): Promise<(day: ItineraryDay) => string> {
+  const byCity = new Map<string, string>();
+  for (const e of experiences) {
+    if (e.timezone && !byCity.has(e.city)) byCity.set(e.city, e.timezone);
+  }
+  const countries = await prisma.country.findMany({ select: { code: true, timezone: true } });
+  const byCountry = new Map(countries.map((c) => [c.code, c.timezone]));
+  return (day) => byCity.get(day.city) ?? byCountry.get(countryCodeFor(day.country)) ?? "UTC";
+}
+
 /** Replaces a single day (by dayNumber) within an active itinerary in place. */
 export async function replaceItineraryDay(params: {
   itineraryId: string;
@@ -102,6 +119,7 @@ export async function replaceItineraryDay(params: {
   const { itineraryId, day, experiences, events } = params;
   const expByName = new Map(experiences.map((e) => [e.name, e.id]));
   const eventByName = new Map(events.map((e) => [e.name, e.id]));
+  const zoneFor = await dayTimezoneResolver(experiences);
 
   await prisma.$transaction(async (tx) => {
     const existing = await tx.itineraryDay.findFirst({
@@ -112,7 +130,7 @@ export async function replaceItineraryDay(params: {
     await tx.itineraryDayExperience.deleteMany({ where: { itineraryDayId: existing.id } });
     await tx.itineraryDayEvent.deleteMany({ where: { itineraryDayId: existing.id } });
 
-    const row = itineraryDayToRow(itineraryId, day);
+    const row = { ...itineraryDayToRow(itineraryId, day), timezone: zoneFor(day) };
     await tx.itineraryDay.update({ where: { id: existing.id }, data: row });
 
     for (const experienceId of collectExperienceIds(day, expByName)) {
@@ -158,6 +176,8 @@ export async function loadActiveItinerary(tripId: string): Promise<{
   engineModel: string;
   shareToken: string | null;
   days: Itinerary;
+  /** IANA zone per day number. */
+  timezones: Record<number, string>;
 } | null> {
   const itin = await prisma.itinerary.findFirst({
     where: { tripId, isActive: true },
@@ -169,6 +189,7 @@ export async function loadActiveItinerary(tripId: string): Promise<{
     engineModel: itin.modelVersion,
     shareToken: itin.shareToken,
     days: toWireDays(itin.days),
+    timezones: dayTimezones(itin.days),
   };
 }
 
@@ -185,5 +206,9 @@ export async function loadSharedItinerary(shareToken: string) {
     },
   });
   if (!itin || !itin.isShared) return null;
-  return { trip: itin.trip, days: toWireDays(itin.days) };
+  return { trip: itin.trip, days: toWireDays(itin.days), timezones: dayTimezones(itin.days) };
+}
+
+function dayTimezones(days: PersistedDay[]): Record<number, string> {
+  return Object.fromEntries(days.map((d) => [d.dayNumber, d.timezone]));
 }

@@ -13,19 +13,19 @@ import type { Preferences, TripInput } from "@via/core/types";
  */
 
 export function accomStyleToTravelStyle(accomStyle: number): string {
-  if (accomStyle <= 33) return "backpacker";
-  if (accomStyle >= 67) return "luxury";
+  if (accomStyle <= 3) return "backpacker";
+  if (accomStyle >= 7) return "luxury";
   return "mid-range";
 }
 
 function travelStyleToAccomStyle(style: string | null): number {
   switch (style) {
     case "backpacker":
-      return 20;
+      return 2;
     case "luxury":
-      return 85;
+      return 8;
     default:
-      return 50;
+      return 5;
   }
 }
 
@@ -69,7 +69,7 @@ export function dbToPrefs(p: TripPreference | null): Preferences {
     local: p.prefMaximizeLocal,
     pace: p.prefPace,
     accomStyle: travelStyleToAccomStyle(p.travelStyle),
-    accomType: 50,
+    accomType: 5,
   };
 }
 

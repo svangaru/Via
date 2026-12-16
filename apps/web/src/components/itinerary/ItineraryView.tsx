@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { formatDate } from "@via/core/dates";
+import { formatDate, formatLocalDateTime, formatZone } from "@via/core/dates";
+import { bookingsForDay, type BookingInfo } from "@via/core/itinerary/booking";
 import type { ItineraryDay } from "@via/core/itinerary/schema";
 import type { EventContext } from "@via/core/types";
 import { DayCard } from "@/components/itinerary/DayCard";
@@ -23,6 +24,8 @@ export function ItineraryView({
   events,
   cityCoords,
   headline,
+  bookings = {},
+  timezones = {},
   readOnly = false,
 }: {
   tripId: string;
@@ -37,6 +40,10 @@ export function ItineraryView({
     countryName: string;
     countryCode: string;
   };
+  /** Places that need booking ahead, keyed by experience name. */
+  bookings?: Record<string, BookingInfo>;
+  /** IANA zone per day number. */
+  timezones?: Record<number, string>;
   /** Read-only views (shared links) hide editing controls. */
   readOnly?: boolean;
 }) {
@@ -47,6 +54,11 @@ export function ItineraryView({
   const [showEvents, setShowEvents] = useState(false);
   const [regenDay, setRegenDay] = useState<number | null>(null);
 
+  const tripZone = timezones[days[0]?.day_number ?? 1];
+  const zoneLabel = (dayNumber: number, date: string) => {
+    const tz = timezones[dayNumber];
+    return tz ? formatZone(tz, date) : null;
+  };
   const total = days.reduce((s, d) => s + (d.daily_total_cost_usd || 0), 0);
   // Show map if Mapbox token is available (works for all countries)
   // Otherwise, show SVG map for Italy only
@@ -111,6 +123,7 @@ export function ItineraryView({
           </dl>
           <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
             <p className="font-mono text-[12px] text-graphite-500">
+              {tripZone && <>Times are local · {formatZone(tripZone, headline.start)} · </>}
               engine: {engineModel === "mock" ? "mock generator (preference-weighted)" : engineModel === "shared" ? "shared view" : `${engineModel} (live)`}
             </p>
             <div className="flex flex-wrap items-center gap-2">
@@ -155,8 +168,9 @@ export function ItineraryView({
                       {e.name} <span className="text-graphite-500">· {e.city}</span>
                     </span>
                     <span className="shrink-0 font-mono text-[13px] text-graphite-500">
-                      {e.start}
-                      {e.end !== e.start ? ` → ${e.end}` : ""}
+                      {e.starts_at && e.timezone
+                        ? formatLocalDateTime(e.starts_at, e.timezone)
+                        : `${e.start}${e.end !== e.start ? ` → ${e.end}` : ""}`}
                     </span>
                   </li>
                 ))}
@@ -186,6 +200,12 @@ export function ItineraryView({
                   onRegen={() => regenerate(d.day_number)}
                   regenLoading={regenDay === d.day_number}
                   readOnly={readOnly}
+                  bookings={bookingsForDay(d, bookings)}
+                  zoneLabel={
+                    timezones[d.day_number] && timezones[d.day_number] !== tripZone
+                      ? zoneLabel(d.day_number, d.date)
+                      : null
+                  }
                 />
               ))}
             </div>

@@ -32,6 +32,21 @@ export function contextToExperience(
     sourceUrl: null, // Not in API context
     lastVerified: new Date(), // Set to now
     createdAt: new Date(),
+    setting: null,
+    priceLevel: ctx.price_level ?? null,
+    groupFit: [],
+    effort: ctx.effort ?? null,
+    bestTimeOfDay: (ctx.best_time_of_day ?? []) as CountryExperience["bestTimeOfDay"],
+    kidFriendly: ctx.kid_friendly ?? null,
+    wheelchairAccessible: ctx.wheelchair_accessible ?? null,
+    dietaryOptions: ctx.dietary_options ?? [],
+    bestMonths: ctx.best_months ?? [],
+    requiresBooking: ctx.requires_booking ?? false,
+    bookAheadDays: ctx.book_ahead_days ?? null,
+    bookingUrl: ctx.booking_url ?? null,
+    bookingNotes: ctx.booking_notes ?? null,
+    timezone: ctx.timezone ?? "UTC",
+    googlePlaceId: null,
   };
 }
 

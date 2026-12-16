@@ -29,6 +29,21 @@ const mockExp = (overrides?: Partial<CountryExperience>): CountryExperience => (
   sourceUrl: "https://example.com",
   lastVerified: new Date(),
   createdAt: new Date(),
+  setting: null,
+  priceLevel: null,
+  groupFit: [],
+  effort: null,
+  bestTimeOfDay: [],
+  kidFriendly: null,
+  wheelchairAccessible: null,
+  dietaryOptions: [],
+  bestMonths: [],
+  requiresBooking: false,
+  bookAheadDays: null,
+  bookingUrl: null,
+  bookingNotes: null,
+  timezone: "Europe/Rome",
+  googlePlaceId: null,
   ...overrides,
 });
 
@@ -220,11 +235,11 @@ describe("planWithRules - Cascade Layer 1", () => {
     const trip = mockTrip();
 
     // High accommodation style = hotel
-    const luxPrefs = { ...DEFAULT_PREFS, accomStyle: 80 };
+    const luxPrefs = { ...DEFAULT_PREFS, accomStyle: 8 };
     const luxResult = await planWithRules(experiences, trip, luxPrefs, "IT");
 
     // Low accommodation style = hostel
-    const budgetPrefs = { ...DEFAULT_PREFS, accomStyle: 20 };
+    const budgetPrefs = { ...DEFAULT_PREFS, accomStyle: 2 };
     const budgetResult = await planWithRules(experiences, trip, budgetPrefs, "IT");
 
     const luxType = luxResult.skeleton[0].accommodation.type;

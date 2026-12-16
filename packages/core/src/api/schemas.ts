@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const prefValue = z.number().int().min(0).max(100);
+const prefValue = z.number().int().min(0).max(10);
 
 export const preferencesSchema = z.object({
   food: prefValue,

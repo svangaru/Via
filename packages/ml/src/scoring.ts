@@ -4,7 +4,7 @@
  * Layer 1 of the hybrid cascade: deterministic, fast ($0).
  */
 
-import { CATEGORY_TO_PREF, PrefKey } from "@via/core/constants";
+import { CATEGORY_TO_PREF, PREF_DEFAULT, PREF_MAX, PrefKey } from "@via/core/constants";
 import type { CountryExperience } from "@via/db/types";
 import type { Preferences } from "@via/core/types";
 
@@ -37,16 +37,19 @@ export function scoreExperience(
   const prefKey = CATEGORY_TO_PREF[category];
 
   // 1. Preference match: which slider applies to this category?
-  const preferenceWeight = prefKey ? (prefs[prefKey as PrefKey] ?? 50) : 50;
-  const preferenceScore = (preferenceWeight / 100) * 50;
+  const preferenceWeight = prefKey ? (prefs[prefKey as PrefKey] ?? PREF_DEFAULT) : PREF_DEFAULT;
+  const preferenceScore = (preferenceWeight / PREF_MAX) * 50;
 
   // 2. Popularity bonus (0–25): normalize the DB's popularity_score (0–10) to 0–25
   const popularityScore = (Number(experience.popularityScore) / 10) * 25;
 
-  // 3. Seasonality bonus (0–15): does this experience's best_season match the trip dates?
+  // 3. Seasonality bonus (0–15): is the trip month one of the experience's best
+  // months? Falls back to the older month-name bestSeason column.
   let seasonalityBonus = 0;
   const tripMonth = parseInt(tripStartDate.split("-")[1]);
-  if (experience.bestSeason && experience.bestSeason.length > 0) {
+  if (experience.bestMonths && experience.bestMonths.length > 0) {
+    if (experience.bestMonths.includes(tripMonth)) seasonalityBonus = 15;
+  } else if (experience.bestSeason && experience.bestSeason.length > 0) {
     const inSeason = experience.bestSeason.some((season) => {
       // Assume bestSeason is like "June", "July", etc.; convert to month number
       const monthNames = [
@@ -70,9 +73,9 @@ export function scoreExperience(
   }
 
   // 4. Cost penalty: penalize expensive experiences if user is budget-conscious
-  const costSensitivity = prefs.minCost ?? 50; // 0–100; 100 = maximize savings
+  const costSensitivity = prefs.minCost ?? PREF_DEFAULT; // 0–10; 10 = maximize savings
   const expCost = Number(experience.avgCostUsd) || 0;
-  const costPenalty = (costSensitivity / 100) * Math.min(40, (expCost / 200) * 40); // cap at 40
+  const costPenalty = (costSensitivity / PREF_MAX) * Math.min(40, (expCost / 200) * 40); // cap at 40
 
   // 5. Accessibility bonus (optional): slight bump for highly accessible experiences
   const accessibility = Number(experience.accessibility) || 5;

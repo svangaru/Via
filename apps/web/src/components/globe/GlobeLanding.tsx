@@ -105,10 +105,15 @@ export function GlobeLanding() {
             pointLng={(d: object) => (d as GlobeCountry).lng}
             pointColor={(d: object) => {
               const c = d as GlobeCountry;
-              if (selected.includes(c.code)) return "#FFFFFF";
+              // Picked country: bright emerald so it reads on the black globe.
+              if (selected.includes(c.code)) return "#34B27D";
               return c.active ? "#E3DACA" : "#5C5D61";
             }}
-            pointAltitude={(d: object) => ((d as GlobeCountry).active ? 0.06 : 0.02)}
+            pointAltitude={(d: object) => {
+              const c = d as GlobeCountry;
+              if (selected.includes(c.code)) return 0.12;
+              return c.active ? 0.06 : 0.02;
+            }}
             pointRadius={(d: object) => ((d as GlobeCountry).active ? 0.6 : 0.4)}
             pointLabel={(d: object) => {
               const c = d as GlobeCountry;
@@ -137,7 +142,7 @@ export function GlobeLanding() {
             Where are you going?
           </h1>
           <p className="mt-5 max-w-[420px] text-[17px] leading-[1.45] text-graphite-200">
-            Spin the globe and click a sand-colored marker. Grey ones are coming soon.
+            Spin the globe and click a sand-colored marker. Your pick turns green; grey ones are coming soon.
           </p>
         </div>
       </div>

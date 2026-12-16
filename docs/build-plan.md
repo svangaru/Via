@@ -62,17 +62,21 @@ Dependency direction: `core` ← `db` ← `ml` (types only) / `integrations` ←
 - [x] Shared UI components in `apps/web` (`components/ui/primitives.tsx`, `SiteHeader.tsx`) so later screens (votes, wish lists, quick plans) reuse them
 - [x] Google Identity Services sign-in (`signInWithIdToken`) so Google's consent screen shows the site's domain
 
-## Phase 2 — Data model
+## Phase 2 — Data model ✅
 
-- [ ] Enums: `setting`, `price_level` (under $15 · $15–50 · $50–120 · over $120 per person), `group_fit`, `effort`, `time_of_day`
-- [ ] Columns on experiences: `duration_hours`, `kid_friendly`, `wheelchair_accessible`, `dietary_options[]`, `best_months[]`
-- [ ] `tags` + `experience_tags` for vibe tags (romantic, hidden gem, iconic, photogenic, local favorite)
-- [ ] Booking: `requires_booking`, `book_ahead_days`, `booking_url`, `booking_notes`, `last_verified_at`; seed hard-to-book places first (Last Supper, Uffizi, Colosseum underground, Borghese)
-- [ ] Time: `timezone` (IANA) on cities and places; events as `timestamptz` + venue zone; itinerary times local + city zone
-- [ ] `google_place_id` on every experience
-- [ ] Sliders → `smallint` 0–10, check constraint, default 5 (convert existing 0–100 data and scoring code)
-- [ ] Backfill tags for all 10 countries (Italy first and deepest)
-- [ ] Frontend: format itinerary times in destination zone; "book by" date on each day
+Migration `20261217120000_phase2_data_model`; seed details in `packages/db/prisma/seed/lib/{enrich,details}.ts`.
+
+- [x] Enums: `setting`, `price_level` (under $15 · $15–50 · $50–120 · over $120 per person), `group_fit`, `effort`, `time_of_day`
+- [x] Columns on experiences: `duration_hours` (already there), `kid_friendly`, `wheelchair_accessible` (null = unknown), `dietary_options[]`, `best_months[]`
+- [x] `tags` + `experience_tags` for vibe tags (romantic, hidden gem, iconic, photogenic, local favorite)
+- [x] Booking: `requires_booking`, `book_ahead_days`, `booking_url`, `booking_notes`, `last_verified_at` (existing `lastVerified`); hard-to-book places seeded first (Last Supper, Borghese and Vatican added; Uffizi, Colosseum, Alhambra, Sagrada Família and others filled in)
+- [x] Time: `timezone` (IANA) on countries, places, events and itinerary days; events get optional `startsAt`/`endsAt` timestamptz; date columns stay for range queries
+- [x] `google_place_id` column on every experience (values come from Google Places in Phase 4; none invented)
+- [x] Sliders → `smallint` 0–10, check constraint, default 5 (existing rows divided by 10; scoring, mock engine, prompt and validation converted; old wizard session state rescaled on load)
+- [x] Backfill tags for all 10 countries (rule-based defaults plus hand-written details, Italy deepest)
+- [x] Frontend: local time zone label and event times in the venue's zone; "book by" date and official ticket link on each day
+- [x] Seed upserts experiences by name so ids stay stable (saved itinerary days link to them)
+- [ ] **(you)** Spot-check booking notes and links before relying on them; set `lastVerified` once checked
 
 ## Phase 3 — Cost guardrails and caching
 
