@@ -1,81 +1,119 @@
-@import url("https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Inter:wght@400;500;600&display=swap");
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --wp-navy: #0a0f1e;
-  --wp-teal: #00e5c3;
-  --wp-amber: #f5a623;
+body {
+  color: #0a0a0a;
+  background: #ffffff;
+  min-height: 100vh;
+  font-family: var(--font-sans), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
-body {
-  color: #f1f5f9;
-  background: radial-gradient(ellipse 120% 80% at 50% -10%, #101c3a 0%, #0a0f1e 55%);
-  min-height: 100vh;
-  font-family: "Inter", system-ui, sans-serif;
+::selection {
+  background: #e3daca;
+  color: #0a0a0a;
 }
 
 @layer components {
-  .wp-display {
-    font-family: "Syne", "Inter", sans-serif;
-    font-weight: 700;
+  /* 80px grid-line backgrounds: light on linen, dark on ink. */
+  .via-grid {
+    background-image:
+      linear-gradient(#e3daca 1px, transparent 1px),
+      linear-gradient(90deg, #e3daca 1px, transparent 1px);
+    background-size: 80px 80px;
+  }
+  .via-grid-dark {
+    background-image:
+      linear-gradient(#1c1c1e 1px, transparent 1px),
+      linear-gradient(90deg, #1c1c1e 1px, transparent 1px);
+    background-size: 80px 80px;
   }
 
-  /* Preference slider — pill thumb in the category color (SPEC §UI). */
-  .wp-slider {
+  .via-label {
+    font-family: var(--font-mono), ui-monospace, monospace;
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #5c5d61;
+  }
+
+  .via-field {
+    width: 100%;
+    height: 48px;
+    padding: 0 14px;
+    border: 1px solid #bbbdc2;
+    border-radius: 4px;
+    background: #ffffff;
+    color: #0a0a0a;
+    font-size: 16px;
+    transition: border-color 0.2s cubic-bezier(0.33, 1, 0.68, 1);
+  }
+  .via-field:focus {
+    outline: none;
+    border-color: #0a0a0a;
+  }
+  .via-field:disabled {
+    background: #f3efe6;
+    color: #5c5d61;
+  }
+
+  /* Range slider: hairline track, emerald fill up to the value, ink thumb. */
+  .via-slider {
     -webkit-appearance: none;
     appearance: none;
-    height: 6px;
-    border-radius: 99px;
-    background: linear-gradient(90deg, var(--c) var(--p), #1e293b var(--p));
+    width: 100%;
+    height: 2px;
+    background: linear-gradient(90deg, #0e3b2c var(--p), #bbbdc2 var(--p));
     outline: none;
+    cursor: pointer;
   }
-  .wp-slider::-webkit-slider-thumb {
+  .via-slider::-webkit-slider-thumb {
     -webkit-appearance: none;
     width: 18px;
     height: 18px;
     border-radius: 50%;
-    background: var(--c);
-    border: 3px solid #0a0f1e;
-    box-shadow: 0 0 0 1.5px var(--c);
-    cursor: pointer;
+    background: #ffffff;
+    border: 2px solid #0e3b2c;
   }
-  .wp-slider::-moz-range-thumb {
-    width: 18px;
-    height: 18px;
+  .via-slider::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
     border-radius: 50%;
-    background: var(--c);
-    border: 3px solid #0a0f1e;
-    box-shadow: 0 0 0 1.5px var(--c);
-    cursor: pointer;
+    background: #ffffff;
+    border: 2px solid #0e3b2c;
+  }
+  .via-slider:focus-visible::-webkit-slider-thumb {
+    box-shadow: 0 0 0 4px #e3daca;
   }
 
-  .wp-scroll::-webkit-scrollbar {
-    width: 5px;
-  }
-  .wp-scroll::-webkit-scrollbar-thumb {
-    background: #27406b;
-    border-radius: 99px;
-  }
-
-  .wp-route {
+  .via-route {
     stroke-dashoffset: 200;
-    animation: wpdash 3s linear forwards;
+    animation: viadash 3s linear forwards;
   }
-  @keyframes wpdash {
+  @keyframes viadash {
     to {
       stroke-dashoffset: 0;
+    }
+  }
+
+  .via-rise {
+    animation: viarise 0.4s cubic-bezier(0.33, 1, 0.68, 1) both;
+  }
+  @keyframes viarise {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
     }
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wp-route {
+  .via-route {
     animation: none;
     stroke-dashoffset: 0;
   }
+  .via-rise,
   .animate-spin,
   .animate-pulse {
     animation: none;

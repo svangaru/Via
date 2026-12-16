@@ -6,6 +6,7 @@ import { assembleGroundingContext } from "@via/db/grounding";
 import { dbToTripInput } from "@via/db/trip-mapping";
 import { countryFlavor } from "@via/core/constants";
 import { ItineraryView } from "@/components/itinerary/ItineraryView";
+import { SiteHeader } from "@/components/ui/SiteHeader";
 
 export const dynamic = "force-dynamic";
 
@@ -35,12 +36,10 @@ export default async function TripPage({ params }: { params: { id: string } }) {
   const flavor = countryFlavor(primaryCode);
 
   return (
-    <main className="flex min-h-screen flex-col">
-      <header className="mx-auto flex w-full max-w-2xl items-center justify-between px-5 pt-4">
-        <span className="wp-display text-lg text-white">
-          Via<span style={{ color: "#00E5C3" }}>.</span>
-        </span>
-      </header>
+    <main className="min-h-screen bg-white">
+      <div className="border-b border-line">
+        <SiteHeader cta={false} className="mx-auto max-w-[1280px] px-6 py-6 md:px-10" />
+      </div>
       <ItineraryView
         tripId={params.id}
         initialDays={active.days}

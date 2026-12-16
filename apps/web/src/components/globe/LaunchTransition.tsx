@@ -1,53 +1,43 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 
 /**
- * Full-screen "warp to destination" transition played when the user commits to
- * planning a trip. Expanding teal rings + a spinning globe over a fade-to-navy
- * give a hyperspace feel before we route to the wizard.
+ * Full-screen transition played when the user commits to a destination:
+ * thin sand rings expand over an ink fade before we route to the planner.
  */
 export function LaunchTransition({ destinationLabel }: { destinationLabel: string }) {
+  const reduce = useReducedMotion();
+  const ease = [0.33, 1, 0.68, 1] as const;
+
   return (
     <motion.div
-      className="fixed inset-0 z-[60] flex items-center justify-center overflow-hidden"
+      className="fixed inset-0 z-[60] flex items-center justify-center overflow-hidden bg-ink"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{ duration: 0.35 }}
-      style={{ background: "radial-gradient(ellipse at center, rgba(16,28,58,0.55), #0A0F1E)" }}
+      transition={{ duration: 0.35, ease }}
     >
-      {[0, 0.15, 0.3].map((delay, i) => (
-        <motion.span
-          key={i}
-          className="absolute rounded-full border-2"
-          style={{ borderColor: "#00E5C3" }}
-          initial={{ width: 36, height: 36, opacity: 0.7 }}
-          animate={{ width: 1600, height: 1600, opacity: 0 }}
-          transition={{ duration: 1.1, delay, ease: "easeOut" }}
-        />
-      ))}
+      {!reduce &&
+        [0, 0.15, 0.3].map((delay, i) => (
+          <motion.span
+            key={i}
+            className="absolute rounded-full border border-sand"
+            initial={{ width: 24, height: 24, opacity: 0.8 }}
+            animate={{ width: 1600, height: 1600, opacity: 0 }}
+            transition={{ duration: 1.1, delay, ease }}
+          />
+        ))}
 
       <motion.div
-        className="relative z-10 flex flex-col items-center gap-3"
-        initial={{ scale: 0.6, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        transition={{ duration: 0.4 }}
+        className="relative z-10 flex flex-col items-center gap-4 text-center"
+        initial={reduce ? false : { y: 12, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ duration: 0.4, ease }}
       >
-        <motion.div
-          className="text-5xl"
-          animate={{ rotate: 360 }}
-          transition={{ duration: 1.4, ease: "linear", repeat: Infinity }}
-        >
-          🌍
-        </motion.div>
-        <p className="wp-display text-2xl text-white">{destinationLabel}</p>
-        <motion.p
-          className="text-sm text-slate-400"
-          animate={{ opacity: [0.4, 1, 0.4] }}
-          transition={{ duration: 1.4, repeat: Infinity }}
-        >
-          Plotting your route…
-        </motion.p>
+        <p className="font-mono text-[13px] text-graphite-400">plotting your route</p>
+        <p className="text-[clamp(40px,6vw,72px)] font-light leading-none tracking-tightest text-white">
+          {destinationLabel}
+        </p>
       </motion.div>
     </motion.div>
   );

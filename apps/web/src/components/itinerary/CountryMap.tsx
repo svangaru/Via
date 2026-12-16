@@ -78,7 +78,7 @@ export function CountryMap({
     // Initialize map
     map.current = new mapboxgl.Map({
       container: mapContainer.current,
-      style: "mapbox://styles/mapbox/dark-v11",
+      style: "mapbox://styles/mapbox/light-v11",
       bounds,
       fitBoundsOptions: { padding: 40 },
     });
@@ -110,9 +110,9 @@ export function CountryMap({
           "line-cap": "round",
         },
         paint: {
-          "line-color": "#00E5C3",
-          "line-width": 3,
-          "line-opacity": 0.8,
+          "line-color": "#0A0A0A",
+          "line-width": 2,
+          "line-opacity": 0.9,
           "line-dasharray": [2, 2],
         },
       });
@@ -120,14 +120,14 @@ export function CountryMap({
       // Add day markers
       stops.forEach((stop) => {
         const el = document.createElement("div");
-        el.className = "flex items-center justify-center w-8 h-8 rounded-full font-semibold text-xs bg-teal-500 text-slate-900 border-2 border-teal-300";
+        el.className = "flex h-8 w-8 items-center justify-center rounded-full bg-emerald font-mono text-xs text-white";
         el.textContent = String(stop.dayNumber);
 
         new mapboxgl.Marker({ element: el })
           .setLngLat([stop.lng, stop.lat])
           .setPopup(
             new mapboxgl.Popup({ offset: 25 }).setHTML(
-              `<div class="text-sm text-slate-900"><strong>${stop.city}</strong><br/>Day ${stop.dayNumber}</div>`,
+              `<div class="text-sm text-ink"><strong>${stop.city}</strong><br/>Day ${stop.dayNumber}</div>`,
             ),
           )
           .addTo(map.current!);
@@ -140,8 +140,8 @@ export function CountryMap({
   }, [days, cityCoords]);
 
   return (
-    <div className="relative w-full rounded-lg overflow-hidden border border-slate-700">
-      <div ref={mapContainer} style={{ width: "100%", height: "400px" }} />
+    <div className="relative w-full overflow-hidden rounded border border-line bg-white">
+      <div ref={mapContainer} style={{ width: "100%", height: "560px" }} />
     </div>
   );
 }

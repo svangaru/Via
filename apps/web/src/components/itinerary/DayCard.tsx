@@ -5,20 +5,45 @@ import type { ItineraryDay } from "@via/core/itinerary/schema";
 
 function Slot({ label, slot }: { label: string; slot: ItineraryDay["morning"] }) {
   return (
-    <div className="flex gap-3 border-t border-slate-800/70 py-2 first:border-0">
-      <span className="w-16 shrink-0 pt-0.5 text-[10px] uppercase tracking-wider text-slate-500">
-        {label}
-      </span>
+    <div className="grid grid-cols-1 gap-2 border-b border-line px-6 py-5 sm:grid-cols-[120px_1fr_auto] sm:gap-6 md:px-8">
+      <span className="via-label pt-0.5">{label}</span>
       <div className="min-w-0">
-        <p className="text-sm font-medium text-slate-100">
-          {slot.activity}{" "}
-          <span className="font-normal text-slate-500">
-            · ${Math.round(slot.cost_usd)} · {slot.duration_hours}h
-          </span>
-        </p>
-        <p className="mt-0.5 text-xs leading-relaxed text-slate-400">{slot.tips}</p>
+        <p className="text-[17px] font-medium leading-snug">{slot.activity}</p>
+        {slot.tips && <p className="mt-1 text-[15px] leading-[1.45] text-graphite-500">{slot.tips}</p>}
       </div>
+      <span className="font-mono text-[13px] tabular-nums text-graphite-600 sm:text-right">
+        ${Math.round(slot.cost_usd)} · {slot.duration_hours}h
+      </span>
     </div>
+  );
+}
+
+function IconButton({
+  label,
+  onClick,
+  disabled,
+  pressed,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  pressed?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      aria-pressed={pressed}
+      title={label}
+      className={`flex h-11 w-11 items-center justify-center rounded border transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-30 ${
+        pressed ? "border-emerald bg-emerald text-white" : "border-graphite-200 text-ink hover:border-ink"
+      }`}
+    >
+      {children}
+    </button>
   );
 }
 
@@ -28,98 +53,92 @@ export function DayCard({
   onLock,
   onRegen,
   regenLoading,
+  readOnly = false,
 }: {
   day: ItineraryDay;
   locked: boolean;
   onLock: () => void;
   onRegen: () => void;
   regenLoading: boolean;
+  readOnly?: boolean;
 }) {
   return (
-    <div
-      className="relative overflow-hidden rounded-2xl border p-4 transition-all"
-      style={{
-        borderColor: locked ? "rgba(0,229,195,0.5)" : "#1e293b",
-        background: "linear-gradient(165deg, rgba(20,32,60,0.6), rgba(10,15,30,0.85))",
-        backdropFilter: "blur(10px)",
-      }}
+    <article
+      className={`overflow-hidden rounded border bg-white transition-colors duration-200 ${locked ? "border-emerald" : "border-line"}`}
     >
-      <div className="mb-1 flex items-start justify-between gap-3">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="wp-display text-lg text-teal-300">Day {day.day_number}</span>
-            <span className="text-xs text-slate-500">{formatDate(day.date)}</span>
-            <span className="rounded-full border border-slate-700 px-2 py-0.5 text-xs text-slate-300">
-              📍 {day.city}
+      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-line px-6 py-6 md:px-8">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
+            <span className="font-mono text-[13px] text-graphite-500">
+              Day {String(day.day_number).padStart(2, "0")}
             </span>
-            {day.event_highlight && (
-              <span
-                className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
-                style={{
-                  background: "rgba(245,166,35,0.15)",
-                  color: "#F5A623",
-                  border: "1px solid rgba(245,166,35,0.4)",
-                }}
-              >
-                ⚡ LIVE EVENT
-              </span>
-            )}
+            <h2 className="text-[30px] font-normal leading-tight tracking-tight">{day.city}</h2>
+            <span className="text-[15px] text-graphite-500">{formatDate(day.date)}</span>
           </div>
-          <p className="mt-0.5 text-xs text-slate-400">{day.day_theme}</p>
+          {day.day_theme && <p className="mt-2 text-[15px] text-graphite-600">{day.day_theme}</p>}
         </div>
-        <div className="flex shrink-0 gap-1.5">
-          <button
-            onClick={onLock}
-            title={locked ? "Unlock day" : "Lock day"}
-            className="flex h-8 w-8 items-center justify-center rounded-lg border text-sm transition-colors"
-            style={
-              locked
-                ? { borderColor: "#00E5C3", color: "#00E5C3" }
-                : { borderColor: "#334155", color: "#64748b" }
-            }
-          >
-            {locked ? "🔒" : "🔓"}
-          </button>
-          <button
-            onClick={onRegen}
-            disabled={locked || regenLoading}
-            title="Regenerate this day"
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 text-sm text-slate-400 transition-colors hover:border-teal-400 hover:text-teal-300 disabled:opacity-30"
-          >
-            {regenLoading ? <span className="inline-block animate-spin">↻</span> : "↻"}
-          </button>
-        </div>
-      </div>
+        {!readOnly && (
+          <div className="flex shrink-0 gap-2">
+            <IconButton label={locked ? "Unlock day" : "Lock day"} onClick={onLock} pressed={locked}>
+              <svg aria-hidden="true" viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.5">
+                <rect x="3" y="7" width="10" height="7" rx="1" />
+                <path d={locked ? "M5 7V5a3 3 0 016 0v2" : "M5 7V5a3 3 0 015.8-1"} />
+              </svg>
+            </IconButton>
+            <IconButton label="Regenerate this day" onClick={onRegen} disabled={locked || regenLoading}>
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 16 16"
+                className={`h-4 w-4 ${regenLoading ? "animate-spin" : ""}`}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+              >
+                <path d="M13.5 8A5.5 5.5 0 113 4.8M3 1.5v3.5h3.5" />
+              </svg>
+            </IconButton>
+          </div>
+        )}
+      </header>
 
-      {day.transport_from_previous && (
-        <div className="mb-2 mt-2 rounded-lg border border-blue-500/25 bg-blue-500/5 px-3 py-2 text-xs text-blue-200/80">
-          🚆 {day.transport_from_previous.mode} · {day.transport_from_previous.duration} · $
-          {Math.round(day.transport_from_previous.cost_usd)} —{" "}
-          {day.transport_from_previous.booking_note}
+      {(day.transport_from_previous || day.event_highlight) && (
+        <div className="flex flex-wrap gap-2 border-b border-line px-6 py-4 md:px-8">
+          {day.transport_from_previous && (
+            <span className="inline-flex items-center rounded bg-sand px-2.5 py-1 text-[13px]">
+              {day.transport_from_previous.mode} · {day.transport_from_previous.duration} · $
+              {Math.round(day.transport_from_previous.cost_usd)}
+            </span>
+          )}
+          {day.event_highlight && (
+            <span className="inline-flex items-center rounded bg-emerald px-2.5 py-1 text-[13px] text-white">
+              Live event · {day.event_highlight.name}
+            </span>
+          )}
         </div>
+      )}
+      {day.transport_from_previous?.booking_note && (
+        <p className="border-b border-line px-6 py-3 text-sm text-graphite-500 md:px-8">
+          {day.transport_from_previous.booking_note}
+        </p>
       )}
 
       <Slot label="Morning" slot={day.morning} />
       <Slot label="Afternoon" slot={day.afternoon} />
       <Slot label="Evening" slot={day.evening} />
 
-      {day.event_highlight && (
-        <div className="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-amber-200/90">
-          ⚡ <strong>{day.event_highlight.name}</strong>
-          {day.event_highlight.source && (
-            <span className="font-mono text-amber-500/60"> · scraped:{day.event_highlight.source}</span>
-          )}
-        </div>
-      )}
-
-      <div className="mt-3 flex items-center justify-between border-t border-slate-800/70 pt-2.5 text-xs">
-        <span className="text-slate-400">
-          🏨 {day.accommodation.type} · {day.accommodation.area} · $
-          {Math.round(day.accommodation.est_cost_per_night_usd)}/nt
+      <footer className="flex flex-wrap items-baseline justify-between gap-4 px-6 py-5 md:px-8">
+        <span className="text-[15px] text-graphite-600">
+          {day.accommodation.type} · {day.accommodation.area} · $
+          {Math.round(day.accommodation.est_cost_per_night_usd)}/night
         </span>
-        <span className="font-mono text-amber-300">${Math.round(day.daily_total_cost_usd)}/day</span>
-      </div>
-      {day.local_tip && <p className="mt-2 text-[11px] italic text-slate-500">💡 {day.local_tip}</p>}
-    </div>
+        <span className="font-mono text-[13px] tabular-nums">${Math.round(day.daily_total_cost_usd)} / day</span>
+      </footer>
+      {day.local_tip && (
+        <p className="border-t border-line bg-linen px-6 py-4 text-[15px] leading-[1.45] text-graphite-600 md:px-8">
+          <span className="via-label mr-3">Local tip</span>
+          {day.local_tip}
+        </p>
+      )}
+    </article>
   );
 }

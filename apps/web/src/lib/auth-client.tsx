@@ -58,13 +58,41 @@ export function useSession(): SessionState {
   return useContext(SessionContext);
 }
 
-/** Starts Google sign-in; the user comes back to `callbackUrl` afterwards. */
+/** Keeps post-login redirects on this site: only plain paths like "/globe". */
+export function safeCallbackUrl(value: string | null | undefined, fallback = "/globe"): string {
+  return value && value.startsWith("/") && !value.startsWith("//") ? value : fallback;
+}
+
+/** Sends the user to the sign-in page; they come back to `callbackUrl` afterwards. */
 export async function signIn(options: { callbackUrl?: string } = {}): Promise<void> {
-  const next = options.callbackUrl ?? "/globe";
+  const next = safeCallbackUrl(options.callbackUrl);
+  window.location.assign(`/auth/signin?callbackUrl=${encodeURIComponent(next)}`);
+}
+
+/**
+ * Redirect-based Google sign-in through Supabase. Google's consent screen shows
+ * the Supabase project domain here, so it is only the fallback for when
+ * Google's own button can't load (for example on an origin Google doesn't allow).
+ */
+export async function signInWithGoogleRedirect(options: { callbackUrl?: string } = {}): Promise<void> {
+  const next = safeCallbackUrl(options.callbackUrl);
   const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
   const { error } = await getSupabaseBrowserClient().auth.signInWithOAuth({
     provider: "google",
     options: { redirectTo },
+  });
+  if (error) throw error;
+}
+
+/**
+ * Finishes Google Identity Services sign-in: hands Google's ID token and the
+ * raw nonce (Google saw its SHA-256 hash) to Supabase, which sets the session.
+ */
+export async function signInWithGoogleIdToken(token: string, rawNonce: string): Promise<void> {
+  const { error } = await getSupabaseBrowserClient().auth.signInWithIdToken({
+    provider: "google",
+    token,
+    nonce: rawNonce,
   });
   if (error) throw error;
 }

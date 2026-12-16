@@ -1,49 +1,58 @@
 "use client";
 
 import type { GenerationEngine } from "@via/core/types";
+import { Logo } from "@/components/ui/primitives";
 
-/** Full-screen generation progress (ported from prototype's GeneratingScreen). */
+/** Full-screen generation progress, shown while the itinerary streams in. */
 export function GeneratingScreen({
   progress,
   phase,
   engine,
   countryName,
-  flag,
 }: {
   progress: number;
   phase: string;
   engine: GenerationEngine;
   countryName: string;
-  flag: string;
 }) {
+  const pct = Math.round(progress * 100);
   return (
-    <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
-      <div className="relative mb-7 h-24 w-24">
-        <div className="absolute inset-0 rounded-full border-2 border-slate-800" />
-        <div
-          className="absolute inset-0 animate-spin rounded-full border-2 border-transparent"
-          style={{ borderTopColor: "#00E5C3", animationDuration: "1.1s" }}
-        />
-        <div
-          className="absolute inset-3 rounded-full"
-          style={{ background: "radial-gradient(circle at 35% 35%, #16294a, #0a0f1e)" }}
-        />
-        <span className="absolute inset-0 flex items-center justify-center text-xl">{flag}</span>
+    <div className="via-grid flex min-h-screen flex-col bg-linen">
+      <div className="mx-auto w-full max-w-[1280px] px-6 py-6 md:px-10">
+        <Logo />
       </div>
-      <h3 className="wp-display mb-2 text-2xl text-white">Building your {countryName}</h3>
-      <p className="h-5 text-sm text-slate-400 transition-all">{phase}</p>
-      <div className="mt-6 h-1.5 w-64 overflow-hidden rounded-full bg-slate-800">
-        <div
-          className="h-full rounded-full transition-all duration-500"
-          style={{
-            width: `${Math.round(progress * 100)}%`,
-            background: "linear-gradient(90deg,#00E5C3,#34D399)",
-          }}
-        />
+      <div className="flex flex-1 items-center">
+        <div className="mx-auto w-full max-w-[1280px] px-6 md:px-10">
+          <p className="via-label mb-6">Building your trip</p>
+          <h1 className="text-[clamp(44px,7vw,96px)] font-light leading-[0.96] tracking-tightest">
+            {countryName}, your way.
+          </h1>
+          <div className="mt-12 max-w-[640px]">
+            <div className="mb-3 flex items-baseline justify-between gap-4">
+              <p className="text-[17px] text-graphite-600" aria-live="polite">
+                {phase}
+              </p>
+              <span className="font-mono text-sm tabular-nums">{pct}%</span>
+            </div>
+            <div
+              className="h-[2px] w-full bg-graphite-200"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={pct}
+              aria-label="Generation progress"
+            >
+              <div
+                className="h-full bg-emerald transition-[width] duration-500 ease-via"
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+            <p className="mt-4 font-mono text-[12px] text-graphite-500">
+              engine: {engine === "live" ? "claude (live)" : "mock fallback"}
+            </p>
+          </div>
+        </div>
       </div>
-      <p className="mt-2 font-mono text-[11px] text-slate-600">
-        engine: {engine === "live" ? "claude (live)" : "mock fallback"}
-      </p>
     </div>
   );
 }

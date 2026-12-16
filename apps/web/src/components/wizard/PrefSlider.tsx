@@ -5,36 +5,33 @@ import type { SliderDef } from "@via/core/constants";
 export function PrefSlider({
   def,
   value,
-  color,
   onChange,
 }: {
   def: SliderDef;
   value: number;
-  color: string;
   onChange: (v: number) => void;
 }) {
+  const id = `pref-${def.key}`;
   return (
-    <div className="mb-4">
-      <div className="mb-1 flex items-baseline justify-between">
-        <label className="text-sm text-slate-300">
-          <span className="mr-1.5">{def.icon}</span>
+    <div className="border-t border-line py-5">
+      <div className="mb-4 flex items-baseline justify-between gap-4">
+        <label htmlFor={id} className="text-base font-medium">
           {def.label}
         </label>
-        <span className="font-mono text-xs" style={{ color }}>
-          {value}
-        </span>
+        <span className="font-mono text-sm tabular-nums">{value}</span>
       </div>
       <input
+        id={id}
         type="range"
         min={0}
         max={100}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="wp-slider w-full"
-        style={{ ["--c" as string]: color, ["--p" as string]: `${value}%` }}
+        className="via-slider"
+        style={{ ["--p" as string]: `${value}%` }}
       />
       {def.ends && (
-        <div className="mt-0.5 flex justify-between text-[10px] text-slate-500">
+        <div className="mt-3 flex justify-between text-sm text-graphite-500">
           <span>{def.ends[0]}</span>
           <span>{def.ends[1]}</span>
         </div>

@@ -23,13 +23,14 @@ import {
 } from "@/lib/wizard-storage";
 import { PrefSlider } from "@/components/wizard/PrefSlider";
 import { GeneratingScreen } from "@/components/wizard/GeneratingScreen";
-import { MiniGlobe } from "@/components/ui/MiniGlobe";
+import { SiteHeader } from "@/components/ui/SiteHeader";
+import { Button } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/Toast";
 
 const STEPS = ["Dates & Flights", "Travelers", "Experiences", "Style & Stays", "Budget", "Review"];
 const PARTS_OF_DAY: TripInput["arrivalTime"][] = ["Morning", "Afternoon", "Evening", "Late night"];
 const STEP_BLURBS = [
-  "when do you arrive, and which airports?",
+  "When do you arrive, and which airports?",
   "Who's coming?",
   "What do you want to do most? Slide what matters.",
   "Your pace, discovery style, and where you sleep.",
@@ -37,8 +38,8 @@ const STEP_BLURBS = [
   "One last look before we generate.",
 ];
 
-const FIELD =
-  "w-full bg-slate-900/70 border border-slate-700 rounded-lg px-3 py-2.5 text-slate-100 text-sm focus:border-teal-400 focus:outline-none";
+const FIELD = "via-field";
+const LABEL = "mb-2 block text-sm font-medium text-ink";
 
 type GenEvent =
   | { type: "phase"; message: string; progress: number }
@@ -195,403 +196,388 @@ export function Wizard({ initialCountries }: { initialCountries: string[] }) {
         phase={genPhase}
         engine={engine}
         countryName={flavor.name}
-        flag={flavor.flag}
       />
     );
   }
 
+  const chip = (on: boolean) =>
+    `inline-flex h-11 items-center rounded border px-4 text-[15px] transition-colors duration-200 ease-via ${
+      on ? "border-ink bg-ink text-white" : "border-graphite-200 bg-white text-ink hover:border-ink"
+    }`;
+
   return (
-    <div className="mx-auto w-full max-w-2xl px-5 py-6">
-      <div className="mb-6 flex items-center justify-between">
-        <button
-          onClick={() => router.push("/globe")}
-          className="text-sm text-slate-400 hover:text-teal-300"
-        >
-          ← Globe
-        </button>
-        <div className="flex gap-1.5">
-          {STEPS.map((s, i) => (
-            <div
-              key={s}
-              className="h-1.5 rounded-full transition-all"
-              style={{ width: i === step ? 28 : 14, background: i <= step ? "#00E5C3" : "#1e293b" }}
-            />
-          ))}
-        </div>
-        <MiniGlobe onClick={() => router.push("/globe")} />
+    <div className="min-h-screen bg-white">
+      <div className="border-b border-line">
+        <SiteHeader cta={false} className="mx-auto max-w-[1280px] px-6 py-6 md:px-10" />
       </div>
 
-      <h2 className="wp-display mb-1 text-2xl text-white">{STEPS[step]}</h2>
-      <p className="mb-5 text-sm text-slate-500">
-        {step === 0 ? `${flavor.name} · ${STEP_BLURBS[0]}` : STEP_BLURBS[step]}
-      </p>
-
-      {step === 0 && (
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="mb-1 block text-xs text-slate-400">Start date</label>
-              <input
-                type="date"
-                className={FIELD}
-                value={trip.startDate}
-                onChange={(e) => setTrip({ ...trip, startDate: e.target.value })}
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs text-slate-400">End date</label>
-              <input
-                type="date"
-                className={FIELD}
-                value={trip.endDate}
-                onChange={(e) => setTrip({ ...trip, endDate: e.target.value })}
-              />
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <CityField
-              label="Start city"
-              countryCode={primaryCode}
-              value={trip.startCity}
-              onChange={(city) => setTrip({ ...trip, startCity: city })}
-            />
-            <CityField
-              label="End city"
-              countryCode={primaryCode}
-              disabled={trip.returnTrip}
-              value={trip.returnTrip ? trip.startCity : trip.endCity}
-              onChange={(city) => setTrip({ ...trip, endCity: city })}
-            />
-          </div>
-          <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-300">
-            <input
-              type="checkbox"
-              checked={trip.returnTrip}
-              onChange={(e) => setTrip({ ...trip, returnTrip: e.target.checked })}
-              className="accent-teal-400"
-            />
-            Return trip (end where I start)
-          </label>
-
-          <div className="border-t border-slate-800 pt-4">
-            <h3 className="mb-3 flex items-center gap-2 text-xs uppercase tracking-widest text-slate-400">
-              <span>✈️</span> Flights
-            </h3>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="mb-1 block text-xs text-slate-400">Departing airport</label>
-                <input
-                  className={FIELD}
-                  placeholder="e.g. JFK"
-                  value={trip.originAirport}
-                  maxLength={8}
-                  onChange={(e) =>
-                    setTrip({ ...trip, originAirport: e.target.value.toUpperCase() })
-                  }
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs text-slate-400">Arriving airport</label>
-                <input
-                  className={FIELD}
-                  placeholder="e.g. FCO"
-                  value={trip.arrivalAirport}
-                  maxLength={8}
-                  onChange={(e) =>
-                    setTrip({ ...trip, arrivalAirport: e.target.value.toUpperCase() })
-                  }
-                />
-              </div>
-            </div>
-            <div className="mt-3 grid grid-cols-3 gap-3">
-              <div>
-                <label className="mb-1 block text-xs text-slate-400">Arrive</label>
-                <select
-                  className={FIELD}
-                  value={trip.arrivalTime}
-                  onChange={(e) =>
-                    setTrip({ ...trip, arrivalTime: e.target.value as TripInput["arrivalTime"] })
-                  }
-                >
-                  {PARTS_OF_DAY.map((p) => (
-                    <option key={p} value={p}>
-                      {p}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="mb-1 block text-xs text-slate-400">Depart</label>
-                <select
-                  className={FIELD}
-                  value={trip.departureTime}
-                  onChange={(e) =>
-                    setTrip({ ...trip, departureTime: e.target.value as TripInput["departureTime"] })
-                  }
-                >
-                  {PARTS_OF_DAY.map((p) => (
-                    <option key={p} value={p}>
-                      {p}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="mb-1 block text-xs text-slate-400">Flight code</label>
-                <input
-                  className={FIELD}
-                  placeholder="optional"
-                  value={trip.flightCode}
-                  maxLength={16}
-                  onChange={(e) => setTrip({ ...trip, flightCode: e.target.value.toUpperCase() })}
-                />
-              </div>
-            </div>
-            <p className="mt-2 text-[11px] text-slate-500">
-              A late arrival keeps Day 1 light so you don&apos;t waste it.
-            </p>
-          </div>
-
-          <div
-            className="rounded-lg border px-3 py-2.5 text-sm"
-            style={{
-              borderColor: "rgba(0,229,195,0.3)",
-              background: "rgba(0,229,195,0.06)",
-              color: "#7df0dc",
-            }}
+      <div className="mx-auto grid max-w-[1280px] gap-10 px-6 py-12 md:px-10 lg:grid-cols-12 lg:py-16">
+        <aside className="lg:col-span-3">
+          <button
+            onClick={() => router.push("/globe")}
+            className="mb-8 text-[15px] text-graphite-500 transition-colors hover:text-ink"
           >
-            {totalDays >= 3
-              ? `${totalDays}-day trip · ${formatDate(trip.startDate)} → ${formatDate(trip.endDate)}`
-              : "Trips need at least 3 days"}
-          </div>
-        </div>
-      )}
+            ← Back to globe
+          </button>
+          <p className="via-label mb-4">{flavor.name}</p>
+          <ol className="flex gap-2 overflow-x-auto lg:flex-col lg:gap-0">
+            {STEPS.map((label, i) => {
+              const active = i === step;
+              const done = i < step;
+              return (
+                <li key={label} className="shrink-0">
+                  <button
+                    onClick={() => i < step && setStep(i)}
+                    disabled={i > step}
+                    aria-current={active ? "step" : undefined}
+                    className={`flex w-full items-baseline gap-4 border-t py-3 text-left transition-colors lg:py-4 ${
+                      active ? "border-ink text-ink" : "border-line text-graphite-500"
+                    } ${done ? "hover:text-ink" : ""} disabled:cursor-default`}
+                  >
+                    <span className={`font-mono text-[12px] ${active ? "text-emerald" : ""}`}>
+                      {String(i + 1).padStart(2, "0")}
+                    </span>
+                    <span className="whitespace-nowrap text-[15px]">{label}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </aside>
 
-      {step === 1 && (
-        <div className="space-y-4">
-          <div>
-            <label className="mb-1 block text-xs text-slate-400">Travelers: {trip.groupSize}</label>
-            <input
-              type="range"
-              min={1}
-              max={12}
-              value={trip.groupSize}
-              onChange={(e) => {
-                const n = Number(e.target.value);
-                setTrip((t) => ({
-                  ...t,
-                  groupSize: n,
-                  // Moving off 1 leaves "Solo"; landing on 1 means Solo.
-                  groupType: n === 1 ? "Solo" : t.groupType === "Solo" ? "Friends" : t.groupType,
-                }));
-              }}
-              className="wp-slider w-full"
-              style={{ ["--c" as string]: "#00E5C3", ["--p" as string]: `${(trip.groupSize / 12) * 100}%` }}
-            />
-          </div>
-          <div>
-            <label className="mb-2 block text-xs text-slate-400">Group type</label>
-            <div className="flex flex-wrap gap-2">
-              {GROUP_TYPES.map((g) => (
-                <button
-                  key={g}
-                  onClick={() =>
+        <main className="lg:col-span-8 lg:col-start-5">
+          <p className="via-label mb-4">
+            Step {step + 1} of {STEPS.length}
+          </p>
+          <h1 className="text-[clamp(36px,4.5vw,56px)] font-light leading-none tracking-tightest">
+            {STEPS[step]}
+          </h1>
+          <p className="mb-10 mt-4 text-[17px] text-graphite-500">{STEP_BLURBS[step]}</p>
+
+          {step === 0 && (
+            <div className="space-y-8">
+              <div className="grid gap-5 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="start-date" className={LABEL}>Start date</label>
+                  <input
+                    id="start-date"
+                    type="date"
+                    className={FIELD}
+                    value={trip.startDate}
+                    onChange={(e) => setTrip({ ...trip, startDate: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="end-date" className={LABEL}>End date</label>
+                  <input
+                    id="end-date"
+                    type="date"
+                    className={FIELD}
+                    value={trip.endDate}
+                    onChange={(e) => setTrip({ ...trip, endDate: e.target.value })}
+                  />
+                </div>
+              </div>
+              <div className="grid gap-5 sm:grid-cols-2">
+                <CityField
+                  label="Start city"
+                  countryCode={primaryCode}
+                  value={trip.startCity}
+                  onChange={(city) => setTrip({ ...trip, startCity: city })}
+                />
+                <CityField
+                  label="End city"
+                  countryCode={primaryCode}
+                  disabled={trip.returnTrip}
+                  value={trip.returnTrip ? trip.startCity : trip.endCity}
+                  onChange={(city) => setTrip({ ...trip, endCity: city })}
+                />
+              </div>
+              <label className="flex cursor-pointer items-center gap-3 text-[15px]">
+                <input
+                  type="checkbox"
+                  checked={trip.returnTrip}
+                  onChange={(e) => setTrip({ ...trip, returnTrip: e.target.checked })}
+                  className="h-[18px] w-[18px] accent-emerald"
+                />
+                Return trip (end where I start)
+              </label>
+
+              <div className="border-t border-line pt-8">
+                <p className="via-label mb-5">Flights</p>
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="origin" className={LABEL}>Departing airport</label>
+                    <input
+                      id="origin"
+                      className={FIELD}
+                      placeholder="e.g. JFK"
+                      value={trip.originAirport}
+                      maxLength={8}
+                      onChange={(e) => setTrip({ ...trip, originAirport: e.target.value.toUpperCase() })}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="arrival" className={LABEL}>Arriving airport</label>
+                    <input
+                      id="arrival"
+                      className={FIELD}
+                      placeholder="e.g. FCO"
+                      value={trip.arrivalAirport}
+                      maxLength={8}
+                      onChange={(e) => setTrip({ ...trip, arrivalAirport: e.target.value.toUpperCase() })}
+                    />
+                  </div>
+                </div>
+                <div className="mt-5 grid gap-5 sm:grid-cols-3">
+                  <div>
+                    <label htmlFor="arrive-time" className={LABEL}>Arrive</label>
+                    <select
+                      id="arrive-time"
+                      className={FIELD}
+                      value={trip.arrivalTime}
+                      onChange={(e) => setTrip({ ...trip, arrivalTime: e.target.value as TripInput["arrivalTime"] })}
+                    >
+                      {PARTS_OF_DAY.map((p) => (
+                        <option key={p} value={p}>{p}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="depart-time" className={LABEL}>Depart</label>
+                    <select
+                      id="depart-time"
+                      className={FIELD}
+                      value={trip.departureTime}
+                      onChange={(e) => setTrip({ ...trip, departureTime: e.target.value as TripInput["departureTime"] })}
+                    >
+                      {PARTS_OF_DAY.map((p) => (
+                        <option key={p} value={p}>{p}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="flight-code" className={LABEL}>Flight code</label>
+                    <input
+                      id="flight-code"
+                      className={FIELD}
+                      placeholder="Optional"
+                      value={trip.flightCode}
+                      maxLength={16}
+                      onChange={(e) => setTrip({ ...trip, flightCode: e.target.value.toUpperCase() })}
+                    />
+                  </div>
+                </div>
+                <p className="mt-3 text-sm text-graphite-500">
+                  A late arrival keeps Day 1 light so you don&apos;t waste it.
+                </p>
+              </div>
+
+              <div className="flex items-baseline justify-between gap-4 rounded bg-linen px-5 py-4">
+                <span className="text-[15px]">
+                  {totalDays >= 3
+                    ? `${formatDate(trip.startDate)} → ${formatDate(trip.endDate)}`
+                    : "Trips need at least 3 days"}
+                </span>
+                {totalDays >= 3 && <span className="font-mono text-[13px] text-emerald">{totalDays} days</span>}
+              </div>
+            </div>
+          )}
+
+          {step === 1 && (
+            <div className="space-y-10">
+              <div>
+                <div className="mb-4 flex items-baseline justify-between">
+                  <label htmlFor="group-size" className="text-base font-medium">Travelers</label>
+                  <span className="font-mono text-sm">{trip.groupSize}</span>
+                </div>
+                <input
+                  id="group-size"
+                  type="range"
+                  min={1}
+                  max={12}
+                  value={trip.groupSize}
+                  onChange={(e) => {
+                    const n = Number(e.target.value);
                     setTrip((t) => ({
                       ...t,
-                      groupType: g,
-                      // Sync the count to the chosen group type.
-                      groupSize:
-                        g === "Solo" ? 1 : g === "Couple" ? 2 : t.groupSize < 2 ? 3 : t.groupSize,
-                    }))
-                  }
-                  className="rounded-lg border px-3.5 py-2 text-sm transition-all"
-                  style={
-                    trip.groupType === g
-                      ? { borderColor: "#00E5C3", color: "#00E5C3", background: "rgba(0,229,195,0.08)" }
-                      : { borderColor: "#334155", color: "#94a3b8" }
-                  }
-                >
-                  {g}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div>
-            <label className="mb-2 block text-xs text-slate-400">Dietary restrictions</label>
-            <div className="flex flex-wrap gap-2">
-              {[...DIETARY_OPTIONS, "None"].map((d) => {
-                const on = d === "None" ? !trip.dietary.length : trip.dietary.includes(d);
-                return (
-                  <button
-                    key={d}
-                    onClick={() => {
-                      if (d === "None") setTrip({ ...trip, dietary: [] });
-                      else
-                        setTrip({
-                          ...trip,
-                          dietary: on
-                            ? trip.dietary.filter((x) => x !== d)
-                            : [...trip.dietary, d],
-                        });
-                    }}
-                    className="rounded-full border px-3 py-1.5 text-xs transition-all"
-                    style={
-                      on
-                        ? { borderColor: "#34D399", color: "#34D399", background: "rgba(52,211,153,0.08)" }
-                        : { borderColor: "#334155", color: "#94a3b8" }
-                    }
-                  >
-                    {d}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-          <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-300">
-            <input
-              type="checkbox"
-              checked={trip.mobility}
-              onChange={(e) => setTrip({ ...trip, mobility: e.target.checked })}
-              className="accent-teal-400"
-            />
-            Mobility / accessibility needs (we&apos;ll skip strenuous hikes &amp; stair-heavy sites)
-          </label>
-        </div>
-      )}
-
-      {/* Step 2: Experiences (10 sliders) in a 2-column grid to keep it short. */}
-      {step === 2 && (
-        <div className="wp-scroll max-h-[58vh] overflow-y-auto pr-2">
-          <div className="mb-3 flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full" style={{ background: SLIDER_GROUPS[0].color }} />
-            <h3 className="text-xs uppercase tracking-widest text-slate-400">
-              {SLIDER_GROUPS[0].label}
-            </h3>
-          </div>
-          <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
-            {SLIDER_GROUPS[0].sliders.map((s) => (
-              <PrefSlider
-                key={s.key}
-                def={s}
-                color={SLIDER_GROUPS[0].color}
-                value={prefs[s.key]}
-                onChange={(v) => setPrefs({ ...prefs, [s.key]: v })}
-              />
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Step 3: Pace & Style, Practical, Accommodation. */}
-      {step === 3 && (
-        <div className="wp-scroll max-h-[58vh] space-y-5 overflow-y-auto pr-2">
-          {SLIDER_GROUPS.slice(1).map((g) => (
-            <div key={g.label}>
-              <div className="mb-3 flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full" style={{ background: g.color }} />
-                <h3 className="text-xs uppercase tracking-widest text-slate-400">{g.label}</h3>
+                      groupSize: n,
+                      // Moving off 1 leaves "Solo"; landing on 1 means Solo.
+                      groupType: n === 1 ? "Solo" : t.groupType === "Solo" ? "Friends" : t.groupType,
+                    }));
+                  }}
+                  className="via-slider"
+                  style={{ ["--p" as string]: `${((trip.groupSize - 1) / 11) * 100}%` }}
+                />
               </div>
-              {g.sliders.map((s) => (
+              <fieldset>
+                <legend className={LABEL}>Group type</legend>
+                <div className="flex flex-wrap gap-2">
+                  {GROUP_TYPES.map((g) => (
+                    <button
+                      key={g}
+                      aria-pressed={trip.groupType === g}
+                      onClick={() =>
+                        setTrip((t) => ({
+                          ...t,
+                          groupType: g,
+                          // Sync the count to the chosen group type.
+                          groupSize: g === "Solo" ? 1 : g === "Couple" ? 2 : t.groupSize < 2 ? 3 : t.groupSize,
+                        }))
+                      }
+                      className={chip(trip.groupType === g)}
+                    >
+                      {g}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+              <fieldset>
+                <legend className={LABEL}>Dietary restrictions</legend>
+                <div className="flex flex-wrap gap-2">
+                  {[...DIETARY_OPTIONS, "None"].map((d) => {
+                    const on = d === "None" ? !trip.dietary.length : trip.dietary.includes(d);
+                    return (
+                      <button
+                        key={d}
+                        aria-pressed={on}
+                        onClick={() => {
+                          if (d === "None") setTrip({ ...trip, dietary: [] });
+                          else
+                            setTrip({
+                              ...trip,
+                              dietary: on ? trip.dietary.filter((x) => x !== d) : [...trip.dietary, d],
+                            });
+                        }}
+                        className={chip(on)}
+                      >
+                        {d}
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+              <label className="flex cursor-pointer items-start gap-3 text-[15px]">
+                <input
+                  type="checkbox"
+                  checked={trip.mobility}
+                  onChange={(e) => setTrip({ ...trip, mobility: e.target.checked })}
+                  className="mt-0.5 h-[18px] w-[18px] accent-emerald"
+                />
+                Mobility or accessibility needs (we&apos;ll skip strenuous hikes and stair-heavy sites)
+              </label>
+            </div>
+          )}
+
+          {step === 2 && (
+            <div className="grid gap-x-12 sm:grid-cols-2">
+              {SLIDER_GROUPS[0].sliders.map((s) => (
                 <PrefSlider
                   key={s.key}
                   def={s}
-                  color={g.color}
                   value={prefs[s.key]}
                   onChange={(v) => setPrefs({ ...prefs, [s.key]: v })}
                 />
               ))}
             </div>
-          ))}
-        </div>
-      )}
+          )}
 
-      {step === 4 && (
-        <div className="space-y-4">
-          <div>
-            <label className="mb-1 block text-xs text-slate-400">
-              Daily budget per person (USD):{" "}
-              <span className="font-mono text-amber-400">${trip.budget}</span>
-            </label>
-            <input
-              type="range"
-              min={30}
-              max={600}
-              step={10}
-              value={trip.budget}
-              onChange={(e) => setTrip({ ...trip, budget: Number(e.target.value) })}
-              className="wp-slider w-full"
-              style={{ ["--c" as string]: "#F5A623", ["--p" as string]: `${((trip.budget - 30) / 570) * 100}%` }}
-            />
-            <div className="mt-0.5 flex justify-between text-[10px] text-slate-500">
-              <span>$30 hostel life</span>
-              <span>$600 la dolce vita</span>
-            </div>
-          </div>
-          <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2.5 text-sm text-amber-200/80">
-            Estimated trip total:{" "}
-            <strong>${(trip.budget * totalDays * trip.groupSize).toLocaleString()}</strong> (
-            {trip.groupSize} traveler{trip.groupSize > 1 ? "s" : ""} × {totalDays} days)
-          </div>
-        </div>
-      )}
-
-      {step === 5 && (
-        <div className="space-y-3">
-          <div className="space-y-2 rounded-xl border border-slate-700 bg-slate-900/50 p-4 text-sm">
-            <Row k="Country" v={`${flavor.flag} ${flavor.name}`} />
-            <Row
-              k="Dates"
-              v={`${formatDate(trip.startDate)} → ${formatDate(trip.endDate)} (${totalDays} days)`}
-            />
-            <Row
-              k="Route"
-              v={`${trip.startCity || "Rome"} → ${trip.returnTrip ? trip.startCity || "Rome" : trip.endCity || "open"}`}
-            />
-            <Row
-              k="Group"
-              v={`${trip.groupSize} · ${trip.groupType}${trip.dietary.length ? " · " + trip.dietary.join(", ") : ""}`}
-            />
-            <Row
-              k="Flights"
-              v={`${trip.originAirport || "—"} → ${trip.arrivalAirport || "—"} · arrive ${trip.arrivalTime.toLowerCase()}${trip.flightCode ? ` · ${trip.flightCode}` : ""}`}
-            />
-            <Row k="Budget" v={`$${trip.budget}/day/person`} />
-            <Row k="Top priorities" v={topPriorities(prefs)} />
-          </div>
-          {status !== "authenticated" && (
-            <div className="rounded-lg border border-slate-700 px-3 py-2.5 text-xs text-slate-400">
-              🔒 Sign in with Google to generate and save this trip.
+          {step === 3 && (
+            <div className="space-y-10">
+              {SLIDER_GROUPS.slice(1).map((g) => (
+                <section key={g.label}>
+                  <p className="via-label mb-5">{g.label}</p>
+                  <div className="grid gap-x-12 sm:grid-cols-2">
+                    {g.sliders.map((s) => (
+                      <PrefSlider
+                        key={s.key}
+                        def={s}
+                        value={prefs[s.key]}
+                        onChange={(v) => setPrefs({ ...prefs, [s.key]: v })}
+                      />
+                    ))}
+                  </div>
+                </section>
+              ))}
             </div>
           )}
-        </div>
-      )}
 
-      <div className="mt-7 flex justify-between">
-        <button
-          onClick={() => setStep(Math.max(0, step - 1))}
-          disabled={step === 0}
-          className="rounded-full border border-slate-700 px-5 py-2.5 text-sm text-slate-300 hover:border-slate-500 disabled:opacity-30"
-        >
-          Back
-        </button>
-        {step < STEPS.length - 1 ? (
-          <button
-            onClick={next}
-            disabled={!stepValid}
-            className="rounded-full px-6 py-2.5 text-sm font-semibold disabled:opacity-30"
-            style={{ background: "#00E5C3", color: "#06281f" }}
-          >
-            Continue →
-          </button>
-        ) : (
-          <button
-            onClick={onGenerate}
-            className="rounded-full px-6 py-2.5 text-sm font-semibold transition-transform hover:scale-105"
-            style={{ background: "#00E5C3", color: "#06281f", boxShadow: "0 0 30px rgba(0,229,195,0.3)" }}
-          >
-            {status === "authenticated" ? "✨ Generate My Itinerary" : "Sign in & Generate"}
-          </button>
-        )}
+          {step === 4 && (
+            <div className="space-y-8">
+              <div>
+                <div className="mb-4 flex items-baseline justify-between">
+                  <label htmlFor="budget" className="text-base font-medium">Daily budget per person (USD)</label>
+                  <span className="font-mono text-sm">${trip.budget}</span>
+                </div>
+                <input
+                  id="budget"
+                  type="range"
+                  min={30}
+                  max={600}
+                  step={10}
+                  value={trip.budget}
+                  onChange={(e) => setTrip({ ...trip, budget: Number(e.target.value) })}
+                  className="via-slider"
+                  style={{ ["--p" as string]: `${((trip.budget - 30) / 570) * 100}%` }}
+                />
+                <div className="mt-3 flex justify-between text-sm text-graphite-500">
+                  <span>$30 · hostel life</span>
+                  <span>$600 · la dolce vita</span>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-baseline justify-between gap-4 rounded bg-linen px-5 py-5">
+                <span className="text-[15px] text-graphite-600">
+                  {trip.groupSize} traveler{trip.groupSize > 1 ? "s" : ""} × {totalDays} days
+                </span>
+                <span className="text-2xl tracking-tight">
+                  ${(trip.budget * totalDays * trip.groupSize).toLocaleString()}{" "}
+                  <span className="text-sm text-graphite-500">estimated total</span>
+                </span>
+              </div>
+            </div>
+          )}
+
+          {step === 5 && (
+            <div className="space-y-4">
+              <dl className="border-t border-ink">
+                <Row k="Country" v={flavor.name} />
+                <Row k="Dates" v={`${formatDate(trip.startDate)} → ${formatDate(trip.endDate)} · ${totalDays} days`} />
+                <Row
+                  k="Route"
+                  v={`${trip.startCity || "Rome"} → ${trip.returnTrip ? trip.startCity || "Rome" : trip.endCity || "open"}`}
+                />
+                <Row
+                  k="Group"
+                  v={`${trip.groupSize} · ${trip.groupType}${trip.dietary.length ? " · " + trip.dietary.join(", ") : ""}`}
+                />
+                <Row
+                  k="Flights"
+                  v={`${trip.originAirport || "—"} → ${trip.arrivalAirport || "—"} · arrive ${trip.arrivalTime.toLowerCase()}${trip.flightCode ? ` · ${trip.flightCode}` : ""}`}
+                />
+                <Row k="Budget" v={`$${trip.budget} per day, per person`} />
+                <Row k="Top priorities" v={topPriorities(prefs)} />
+              </dl>
+              {status !== "authenticated" && (
+                <p className="text-sm text-graphite-500">Sign in with Google to generate and save this trip.</p>
+              )}
+            </div>
+          )}
+
+          <div className="mt-12 flex items-center justify-between border-t border-line pt-8">
+            <Button variant="outline" onClick={() => setStep(Math.max(0, step - 1))} disabled={step === 0}>
+              Back
+            </Button>
+            {step < STEPS.length - 1 ? (
+              <Button variant="ink" arrow onClick={next} disabled={!stepValid}>
+                Continue
+              </Button>
+            ) : (
+              <Button variant="primary" arrow onClick={onGenerate}>
+                {status === "authenticated" ? "Generate itinerary" : "Sign in and generate"}
+              </Button>
+            )}
+          </div>
+        </main>
       </div>
       {toast}
     </div>
@@ -600,9 +586,9 @@ export function Wizard({ initialCountries }: { initialCountries: string[] }) {
 
 function Row({ k, v }: { k: string; v: string }) {
   return (
-    <div className="flex justify-between gap-4">
-      <span className="shrink-0 text-slate-500">{k}</span>
-      <span className="text-right text-slate-200">{v}</span>
+    <div className="grid grid-cols-[140px_1fr] gap-6 border-b border-line py-4 text-[15px]">
+      <dt className="text-graphite-500">{k}</dt>
+      <dd>{v}</dd>
     </div>
   );
 }

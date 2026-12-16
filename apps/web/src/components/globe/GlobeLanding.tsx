@@ -7,16 +7,19 @@ import * as THREE from "three";
 import { GLOBE_COUNTRIES } from "@via/core/constants";
 import { useToast } from "@/components/ui/Toast";
 import { LaunchTransition } from "@/components/globe/LaunchTransition";
+import { SiteHeader } from "@/components/ui/SiteHeader";
+import { Button } from "@/components/ui/primitives";
 
 // react-globe.gl touches `window`, so it must load client-only.
 const Globe = dynamic(() => import("react-globe.gl"), { ssr: false });
 
 type GlobeCountry = (typeof GLOBE_COUNTRIES)[number];
 
-const navyGlobeMaterial = new THREE.MeshPhongMaterial({
-  color: 0x0d1a33,
-  emissive: 0x060d1c,
-  shininess: 8,
+// Monochrome globe: near-black sphere, graphite land, sand for live countries.
+const inkGlobeMaterial = new THREE.MeshPhongMaterial({
+  color: 0x141415,
+  emissive: 0x0a0a0a,
+  shininess: 4,
 });
 
 export function GlobeLanding() {
@@ -68,7 +71,7 @@ export function GlobeLanding() {
   const onPointClick = (point: object) => {
     const c = point as GlobeCountry;
     if (c.active) toggle(c.code);
-    else show(`${c.name} — coming in Phase 2. Italy is live!`);
+    else show(`${c.name} is coming soon.`);
   };
 
   const destinationLabel = selected
@@ -83,37 +86,40 @@ export function GlobeLanding() {
   };
 
   return (
-    <div className="relative h-screen w-full overflow-hidden">
+    <div className="relative h-screen w-full overflow-hidden bg-ink">
       <div ref={containerRef} className="absolute inset-0">
         {size.width > 0 && (
           <Globe
             width={size.width}
             height={size.height}
             backgroundColor="rgba(0,0,0,0)"
-            globeMaterial={navyGlobeMaterial}
-            showAtmosphere
-            atmosphereColor="#00E5C3"
-            atmosphereAltitude={0.18}
+            globeMaterial={inkGlobeMaterial}
+            showAtmosphere={false}
             polygonsData={landPolygons}
             polygonAltitude={0.006}
-            polygonCapColor={() => "rgba(36,60,99,0.75)"}
+            polygonCapColor={() => "rgba(55,55,57,0.85)"}
             polygonSideColor={() => "rgba(0,0,0,0)"}
-            polygonStrokeColor={() => "rgba(0,229,195,0.35)"}
+            polygonStrokeColor={() => "rgba(142,143,147,0.35)"}
             pointsData={points}
             pointLat={(d: object) => (d as GlobeCountry).lat}
             pointLng={(d: object) => (d as GlobeCountry).lng}
-            pointColor={(d: object) => ((d as GlobeCountry).active ? "#00E5C3" : "#39557a")}
+            pointColor={(d: object) => {
+              const c = d as GlobeCountry;
+              if (selected.includes(c.code)) return "#FFFFFF";
+              return c.active ? "#E3DACA" : "#5C5D61";
+            }}
             pointAltitude={(d: object) => ((d as GlobeCountry).active ? 0.06 : 0.02)}
             pointRadius={(d: object) => ((d as GlobeCountry).active ? 0.6 : 0.4)}
             pointLabel={(d: object) => {
               const c = d as GlobeCountry;
-              return `<div style="font-family:Inter,sans-serif;color:#e2e8f0">
-                <strong>${c.name}</strong><br/>${c.active ? "🟢 Live — tap to select" : "🔒 Phase 2"}
+              return `<div style="font-family:var(--font-sans),sans-serif;background:#0A0A0A;border:1px solid #373739;border-radius:4px;padding:8px 10px;color:#fff">
+                <div style="font-size:14px;font-weight:500">${c.name}</div>
+                <div style="font-size:12px;color:#BBBDC2;margin-top:2px">${c.active ? "Live · click to select" : "Coming soon"}</div>
               </div>`;
             }}
             onPointClick={onPointClick}
             ringsData={rings}
-            ringColor={() => "#00E5C3"}
+            ringColor={() => (t: number) => `rgba(227,218,202,${1 - t})`}
             ringMaxRadius={4}
             ringPropagationSpeed={1.4}
             ringRepeatPeriod={1200}
@@ -121,53 +127,50 @@ export function GlobeLanding() {
         )}
       </div>
 
-      <div className="pointer-events-none absolute left-0 right-0 top-0 p-6">
-        <h1 className="wp-display text-4xl tracking-tight text-white md:text-5xl">
-          Via<span style={{ color: "#00E5C3" }}>.</span>
-        </h1>
-        <p className="mt-1 max-w-md text-sm text-slate-400 md:text-base">
-          Spin the globe. Pick a country. We&apos;ll build the trip around what you actually
-          love.
-        </p>
+      <div className="pointer-events-none absolute inset-x-0 top-0 px-6 pt-8 md:px-10">
+        <div className="pointer-events-auto mx-auto max-w-[1280px]">
+          <SiteHeader tone="light" cta={false} />
+        </div>
+        <div className="mx-auto max-w-[1280px] pt-16">
+          <p className="pb-4 font-mono text-[13px] text-graphite-400">step 01 — destination</p>
+          <h1 className="max-w-[560px] text-[clamp(40px,5vw,64px)] font-light leading-none tracking-tightest text-white">
+            Where are you going?
+          </h1>
+          <p className="mt-5 max-w-[420px] text-[17px] leading-[1.45] text-graphite-200">
+            Spin the globe and click a sand-colored marker. Grey ones are coming soon.
+          </p>
+        </div>
       </div>
 
-      <div className="absolute bottom-0 left-0 right-0 flex flex-col items-center gap-3 p-5">
-        <div className="flex flex-wrap justify-center gap-2">
-          {selected.map((code) => {
-            const c = GLOBE_COUNTRIES.find((g) => g.code === code);
-            return (
-              <button
-                key={code}
-                onClick={() => toggle(code)}
-                className="rounded-full border px-3 py-1.5 text-sm font-medium transition-all"
-                style={{
-                  background: "rgba(0,229,195,0.12)",
-                  borderColor: "#00E5C3",
-                  color: "#00E5C3",
-                }}
-              >
-                {c?.name} ✕
-              </button>
-            );
-          })}
-          {!selected.length && (
-            <span className="text-sm text-slate-500">
-              Tap the glowing marker — Italy is live
-            </span>
-          )}
+      <div className="absolute inset-x-0 bottom-0 border-t border-graphite-600 bg-ink/80 backdrop-blur-[16px]">
+        <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-4 px-6 py-5 md:px-10">
+          <div className="flex min-h-10 items-center gap-3">
+            <span className="font-mono text-[12px] uppercase tracking-label text-graphite-400">Destination</span>
+            {selected.length ? (
+              selected.map((code) => {
+                const c = GLOBE_COUNTRIES.find((g) => g.code === code);
+                return (
+                  <button
+                    key={code}
+                    onClick={() => toggle(code)}
+                    aria-label={`Remove ${c?.name ?? code}`}
+                    className="inline-flex h-10 items-center gap-2 rounded bg-white px-3 text-[15px] font-medium text-ink"
+                  >
+                    {c?.name}
+                    <svg aria-hidden="true" viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.5">
+                      <path d="M4 4l8 8M12 4l-8 8" />
+                    </svg>
+                  </button>
+                );
+              })
+            ) : (
+              <span className="text-[15px] text-graphite-200">None selected yet</span>
+            )}
+          </div>
+          <Button variant="primary" arrow disabled={!selected.length} onClick={plan}>
+            Plan this trip
+          </Button>
         </div>
-        <button
-          disabled={!selected.length}
-          onClick={plan}
-          className="rounded-full px-8 py-3 text-base font-semibold transition-all hover:scale-105 disabled:cursor-not-allowed disabled:opacity-30"
-          style={{
-            background: "#00E5C3",
-            color: "#06281f",
-            boxShadow: selected.length ? "0 0 40px rgba(0,229,195,0.35)" : "none",
-          }}
-        >
-          Plan This Trip →
-        </button>
       </div>
       {toast}
       {launching && <LaunchTransition destinationLabel={destinationLabel} />}

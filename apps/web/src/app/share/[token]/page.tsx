@@ -4,6 +4,8 @@ import { loadSharedItinerary } from "@via/db/persist";
 import { dbToTripInput } from "@via/db/trip-mapping";
 import { countryFlavor } from "@via/core/constants";
 import { ItineraryView } from "@/components/itinerary/ItineraryView";
+import { Logo, ButtonLink } from "@/components/ui/primitives";
+import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
@@ -18,13 +20,21 @@ export default async function SharePage({ params }: { params: { token: string } 
   const primaryCode = t.countries[0] ?? "IT";
 
   return (
-    <main className="flex min-h-screen flex-col">
-      <div className="mx-auto mt-4 w-full max-w-2xl px-5">
-        <div className="rounded-lg border border-amber-500/25 bg-amber-500/5 p-4">
-          <p className="text-sm text-amber-200">
-            This itinerary was shared with you. You can view it but not edit it.
-          </p>
-        </div>
+    <main className="min-h-screen bg-white">
+      <div className="border-b border-line">
+        <header className="mx-auto flex max-w-[1280px] items-center justify-between gap-6 px-6 py-6 md:px-10">
+          <Link href="/" aria-label="Via home">
+            <Logo />
+          </Link>
+          <ButtonLink href="/globe" variant="ink" size="sm" arrow>
+            Plan your own
+          </ButtonLink>
+        </header>
+      </div>
+      <div className="bg-sand">
+        <p className="mx-auto max-w-[1280px] px-6 py-3 text-[15px] md:px-10">
+          This itinerary was shared with you. You can view it but not edit it.
+        </p>
       </div>
       <ItineraryView
         tripId={shared.trip.id}
@@ -32,6 +42,7 @@ export default async function SharePage({ params }: { params: { token: string } 
         engineModel="shared"
         events={[]}
         cityCoords={{}}
+        readOnly
         headline={{
           start: t.startDate,
           end: t.endDate,

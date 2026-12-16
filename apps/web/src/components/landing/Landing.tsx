@@ -1,124 +1,148 @@
-"use client";
+import { GLOBE_COUNTRIES } from "@via/core/constants";
+import { SiteHeader } from "@/components/ui/SiteHeader";
+import { ButtonLink, SectionHead, Chip, Logo } from "@/components/ui/primitives";
 
-import { useSession, signIn, signOut } from "@/lib/auth-client";
-import { useRouter } from "next/navigation";
-
-const FEATURES = [
+const STEPS = [
   {
-    icon: "🌍",
-    title: "Pick on a 3D globe",
-    body: "Spin an interactive globe and choose your destination. Italy and 9 more of the world's most-visited countries are live.",
+    n: "01",
+    title: "Pick a country on the globe",
+    body: "Spin the globe and choose where you're going. Ten of the world's most-visited countries are live.",
   },
   {
-    icon: "🎚️",
-    title: "Tune 16 preferences",
-    body: "Slide what you care about — food, hikes, nightlife, budget, pace, hidden gems — and we weight the whole trip around it.",
+    n: "02",
+    title: "Tell us what matters",
+    body: "Sixteen sliders for food, hikes, nightlife, pace, budget and where you sleep. The whole trip is weighted around them.",
   },
   {
-    icon: "✨",
-    title: "AI day-by-day plan",
-    body: "Get a structured itinerary grounded in a real database of experiences and live events — not generic hallucinated fluff.",
+    n: "03",
+    title: "Get a day-by-day plan",
+    body: "Built from a database of real experiences and live local events, not generic suggestions.",
   },
   {
-    icon: "🔁",
-    title: "Lock & regenerate",
-    body: "Love a day? Lock it. Regenerate the rest. Every plan is saved to your account to revisit and refine.",
+    n: "04",
+    title: "Lock what you love",
+    body: "Keep the days you like and regenerate the rest. Every trip is saved to your account.",
   },
 ];
 
-export function Landing() {
-  const { status, data } = useSession();
-  const router = useRouter();
-  const authed = status === "authenticated";
+const SAMPLE = [
+  { when: "09:00", what: "Uffizi Gallery", note: "Book the first slot to skip the queue" },
+  { when: "13:00", what: "Lunch at Mercato Centrale", note: "Ground-floor stalls, food hall upstairs" },
+  { when: "19:30", what: "Sunset at Piazzale Michelangelo", note: "20 minute walk across the Arno" },
+];
 
-  const enter = () => {
-    if (authed) router.push("/globe");
-    else void signIn({ callbackUrl: "/globe" });
-  };
+export function Landing() {
+  const live = GLOBE_COUNTRIES.filter((c) => c.active);
 
   return (
-    <div className="min-h-screen">
-      <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
-        <span className="wp-display text-2xl text-white">
-          Via<span style={{ color: "#00E5C3" }}>.</span>
-        </span>
-        <div className="flex items-center gap-3">
-          {authed ? (
-            <>
-              <span className="hidden text-sm text-slate-400 sm:inline">{data?.user?.name}</span>
-              <button
-                onClick={() => router.push("/globe")}
-                className="rounded-full px-5 py-2 text-sm font-semibold transition-transform hover:scale-105"
-                style={{ background: "#00E5C3", color: "#06281f" }}
-              >
-                Enter app →
-              </button>
-              <button
-                onClick={() => void signOut({ callbackUrl: "/" })}
-                className="text-sm text-slate-400 hover:text-slate-200"
-              >
-                Sign out
-              </button>
-            </>
-          ) : (
-            <button
-              onClick={() => void signIn({ callbackUrl: "/globe" })}
-              disabled={status === "loading"}
-              className="rounded-full border border-slate-600 px-5 py-2 text-sm font-medium text-slate-100 transition-colors hover:border-teal-400 hover:text-teal-300 disabled:opacity-40"
-            >
-              Log in
-            </button>
-          )}
-        </div>
-      </header>
+    <div className="min-h-screen bg-white">
+      <section className="via-grid-dark bg-ink text-white">
+        <div className="mx-auto max-w-[1280px] px-6 pb-24 pt-8 md:px-10 md:pb-32">
+          <SiteHeader tone="light" />
 
-      <main className="mx-auto max-w-6xl px-6">
-        <section className="flex flex-col items-center pt-16 text-center md:pt-24">
-          <span
-            className="mb-5 rounded-full border px-3 py-1 text-xs font-medium"
-            style={{ borderColor: "rgba(0,229,195,0.4)", color: "#7df0dc", background: "rgba(0,229,195,0.06)" }}
-          >
-            AI travel planning · 10 countries live
-          </span>
-          <h1 className="wp-display max-w-3xl text-4xl leading-tight text-white md:text-6xl">
-            Plan trips you&apos;ll <span style={{ color: "#00E5C3" }}>actually love.</span>
-          </h1>
-          <p className="mt-5 max-w-xl text-base text-slate-400 md:text-lg">
-            Pick a country on a glowing 3D globe, set your travel style with sliders, and get a
-            personalized day-by-day itinerary built from real experiences and live local events.
-          </p>
-          <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row">
-            <button
-              onClick={enter}
-              disabled={status === "loading"}
-              className="rounded-full px-8 py-3 text-base font-semibold transition-all hover:scale-105 disabled:opacity-40"
-              style={{ background: "#00E5C3", color: "#06281f", boxShadow: "0 0 40px rgba(0,229,195,0.35)" }}
-            >
-              {authed ? "Plan a trip →" : "Get started — it's free"}
-            </button>
-            {!authed && (
-              <span className="text-xs text-slate-500">Sign in with Google · no credit card</span>
-            )}
+          <div className="grid gap-16 pt-24 md:pt-32 lg:grid-cols-12 lg:gap-10">
+            <div className="via-rise lg:col-span-7">
+              <p className="pb-6 font-mono text-[13px] text-graphite-400">ai travel planning · {live.length} countries live</p>
+              <h1 className="text-[clamp(52px,8vw,104px)] font-light leading-[0.96] tracking-tightest">
+                Plan trips you&apos;ll actually love.
+              </h1>
+              <p className="mt-8 max-w-[560px] text-lg leading-[1.45] text-graphite-200 md:text-xl">
+                Pick a country on the globe, tell us what you care about, and get a day-by-day
+                itinerary built from real places and live events.
+              </p>
+              <div className="mt-10 flex flex-wrap items-center gap-x-8 gap-y-4">
+                <ButtonLink href="/globe" variant="primary" arrow>
+                  Plan a trip
+                </ButtonLink>
+                <a
+                  href="#how"
+                  className="border-b border-graphite-400 pb-0.5 text-[15px] text-graphite-200 transition-colors duration-200 hover:border-white hover:text-white"
+                >
+                  How it works
+                </a>
+              </div>
+              <p className="mt-6 text-sm text-graphite-400">Free · sign in with Google</p>
+            </div>
+
+            <div className="via-rise lg:col-span-5 lg:pt-6" style={{ animationDelay: "120ms" }}>
+              <article className="rounded border border-graphite-600 bg-[#111112]">
+                <div className="flex items-baseline justify-between gap-4 border-b border-graphite-600 px-6 py-5">
+                  <div className="flex items-baseline gap-4">
+                    <span className="font-mono text-[13px] text-graphite-400">Day 03</span>
+                    <span className="text-2xl tracking-tight">Florence</span>
+                  </div>
+                  <span className="font-mono text-[11px] uppercase tracking-label text-graphite-400">Example</span>
+                </div>
+                <ul>
+                  {SAMPLE.map((s) => (
+                    <li key={s.when} className="grid grid-cols-[64px_1fr] gap-4 border-b border-graphite-600 px-6 py-4 last:border-0">
+                      <span className="font-mono text-[13px] text-graphite-400">{s.when}</span>
+                      <div>
+                        <p className="text-[16px] font-medium">{s.what}</p>
+                        <p className="mt-1 text-sm text-graphite-400">{s.note}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                <div className="flex flex-wrap gap-2 border-t border-graphite-600 px-6 py-4">
+                  <Chip tone="sand">Train from Rome · 1h 35m</Chip>
+                  <span className="inline-flex items-center rounded bg-emerald px-2.5 py-1 text-[13px] text-white">
+                    Live event
+                  </span>
+                </div>
+              </article>
+            </div>
           </div>
-        </section>
+        </div>
+      </section>
 
-        <section className="grid grid-cols-1 gap-4 py-20 sm:grid-cols-2 lg:grid-cols-4">
-          {FEATURES.map((f) => (
-            <div
-              key={f.title}
-              className="rounded-2xl border border-slate-800 p-5"
-              style={{ background: "linear-gradient(165deg, rgba(20,32,60,0.5), rgba(10,15,30,0.7))" }}
-            >
-              <div className="mb-3 text-3xl">{f.icon}</div>
-              <h3 className="wp-display mb-1.5 text-lg text-white">{f.title}</h3>
-              <p className="text-sm leading-relaxed text-slate-400">{f.body}</p>
+      <section id="how" className="mx-auto max-w-[1280px] px-6 py-24 md:px-10 md:py-32">
+        <SectionHead index="001" title="How it works" />
+        <div className="mt-14 grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
+          {STEPS.map((s) => (
+            <div key={s.n} className="flex flex-col gap-3 border-t border-ink pt-6">
+              <span className="font-mono text-[13px] text-graphite-500">{s.n}</span>
+              <h3 className="text-2xl font-normal leading-[1.15] tracking-tight">{s.title}</h3>
+              <p className="text-[15px] leading-[1.5] text-graphite-500">{s.body}</p>
             </div>
           ))}
-        </section>
-      </main>
+        </div>
+      </section>
 
-      <footer className="mx-auto max-w-6xl px-6 py-10 text-center text-xs text-slate-600">
-        Via · built with Next.js, Prisma, and Claude
+      <section className="via-grid border-y border-line bg-linen">
+        <div className="mx-auto max-w-[1280px] px-6 py-24 md:px-10 md:py-32">
+          <SectionHead index="002" title="Where you can go" />
+          <div className="mt-14 grid gap-px overflow-hidden rounded border border-sand bg-sand sm:grid-cols-2 lg:grid-cols-5">
+            {live.map((c, i) => (
+              <div key={c.code} className="flex min-h-[140px] flex-col justify-between bg-white p-6">
+                <span className="font-mono text-[12px] text-graphite-500">{String(i + 1).padStart(3, "0")}</span>
+                <span className="text-2xl tracking-tight">{c.name}</span>
+              </div>
+            ))}
+          </div>
+          <p className="mt-8 max-w-[640px] text-[15px] leading-[1.5] text-graphite-500">
+            Every plan is grounded in a curated set of experiences for each country, plus events
+            happening on your dates.
+          </p>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-[1280px] px-6 py-24 md:px-10 md:py-32">
+        <div className="flex flex-col items-start gap-10 md:flex-row md:items-end md:justify-between">
+          <h2 className="max-w-[760px] text-[clamp(40px,6vw,72px)] font-light leading-[1] tracking-tightest">
+            Your next trip starts on the globe.
+          </h2>
+          <ButtonLink href="/globe" variant="primary" arrow>
+            Plan a trip
+          </ButtonLink>
+        </div>
+      </section>
+
+      <footer className="border-t border-line">
+        <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-4 px-6 py-10 text-sm text-graphite-500 md:px-10">
+          <Logo className="!text-xl" />
+          <span>Built with Next.js, Supabase and Claude</span>
+        </div>
       </footer>
     </div>
   );

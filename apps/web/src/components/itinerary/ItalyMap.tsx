@@ -76,25 +76,19 @@ export function ItalyMap({
 
   return (
     <div className="flex justify-center">
-      <svg viewBox="0 0 360 500" className="w-full max-w-sm">
-        <defs>
-          <linearGradient id="routeG" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#00E5C3" />
-            <stop offset="100%" stopColor="#34D399" />
-          </linearGradient>
-        </defs>
+      <svg viewBox="0 0 360 500" className="w-full max-w-md" role="img" aria-label="Map of the trip route">
         {[MAINLAND, SICILY, SARDINIA].map((p, i) => (
-          <path key={i} d={polygon(p)} fill="#13213d" stroke="#27406b" strokeWidth="1" />
+          <path key={i} d={polygon(p)} fill="#FFFFFF" stroke="#BBBDC2" strokeWidth="1" />
         ))}
         {pathD && (
           <path
             d={pathD}
             fill="none"
-            stroke="url(#routeG)"
-            strokeWidth="2.5"
+            stroke="#0A0A0A"
+            strokeWidth="1.5"
             strokeDasharray="6 5"
             strokeLinecap="round"
-            className="wp-route"
+            className="via-route"
           />
         )}
         {placed.map(({ s, i, x, y, labelY }) => {
@@ -107,18 +101,18 @@ export function ItalyMap({
                   y1={y}
                   x2={x + 12}
                   y2={labelY}
-                  stroke="#27406b"
+                  stroke="#8E8F93"
                   strokeWidth="0.75"
                 />
               )}
-              <circle cx={x} cy={y} r="9" fill="#0A0F1E" stroke="#00E5C3" strokeWidth="1.5" />
-              <text x={x} y={y + 3.5} textAnchor="middle" fontSize="9" fill="#00E5C3" fontWeight="700">
+              <circle cx={x} cy={y} r="9" fill="#0E3B2C" />
+              <text x={x} y={y + 3.5} textAnchor="middle" fontSize="9" fill="#FFFFFF" fontWeight="500">
                 {i + 1}
               </text>
-              <text x={x + 14} y={labelY + 2} fontSize="10" fill="#cbd5e1">
+              <text x={x + 14} y={labelY + 2} fontSize="10" fill="#0A0A0A">
                 {s.city}
               </text>
-              <text x={x + 14} y={labelY + 12.5} fontSize="8" fill="#64748b">
+              <text x={x + 14} y={labelY + 12.5} fontSize="8" fill="#5C5D61">
                 Day {s.firstDay}
                 {s.lastDay !== s.firstDay ? `–${s.lastDay}` : ""}
               </text>

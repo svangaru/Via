@@ -39,8 +39,10 @@ as *Google Auth Platform* on newer accounts):
 2. **Audience**: External. While the app is in *Testing*, add your Google account
    under test users (or publish the app).
 3. **Clients → Create client → Web application**, name it `Via`:
-   - Authorized JavaScript origins: `http://localhost:3000` and
-     `https://<your-vercel-url>`
+   - Authorized JavaScript origins: `http://localhost:3000`,
+     `https://<your-vercel-url>`, and any branch preview URL you want to sign
+     in on (e.g. `https://<project>-git-<branch>-<vercel-team>.vercel.app`).
+     Google allows no wildcards here, so other preview URLs use the fallback.
    - Authorized redirect URIs: Supabase's callback,
      `https://<project-ref>.supabase.co/auth/v1/callback` (copy it from step 4)
 4. Copy the client ID and secret (Google shows the secret only once).
@@ -58,10 +60,17 @@ as *Google Auth Platform* on newer accounts):
    - `NEXT_PUBLIC_SUPABASE_URL` = `https://<project-ref>.supabase.co`
    - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` = the **publishable** key
      (`sb_publishable_…`). Never the `sb_secret_…` key.
+   - `NEXT_PUBLIC_GOOGLE_CLIENT_ID` = the Google client ID from step 4 (public;
+     no secret goes in the app).
 
-Sign-in flow: the app sends the user to Google through Supabase, Supabase sends
-them back to `/auth/callback`, which sets the session cookies. A trigger on
-`auth.users` creates the matching row in `users`.
+Sign-in flow: `/auth/signin` shows Google's own button (Google Identity
+Services). Google returns an ID token straight to the page, which hands it to
+Supabase with `signInWithIdToken` (plus a nonce), so Google's consent screen
+names your site instead of `<project-ref>.supabase.co`. If the button can't
+load (no client ID, or an origin Google doesn't allow), the page falls back to
+the redirect flow: Google → Supabase → `/auth/callback`, which sets the session
+cookies. Either way a trigger on `auth.users` creates the matching row in
+`users`.
 
 ## 3. Anthropic API key
 

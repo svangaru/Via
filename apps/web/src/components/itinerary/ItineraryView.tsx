@@ -1,14 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { formatDate } from "@via/core/dates";
 import type { ItineraryDay } from "@via/core/itinerary/schema";
 import type { EventContext } from "@via/core/types";
 import { DayCard } from "@/components/itinerary/DayCard";
 import { CountryMap } from "@/components/itinerary/CountryMap";
 import { ItalyMap } from "@/components/itinerary/ItalyMap";
-import { MiniGlobe } from "@/components/ui/MiniGlobe";
 import { useToast } from "@/components/ui/Toast";
 
 interface RegenResponse {
@@ -24,6 +23,7 @@ export function ItineraryView({
   events,
   cityCoords,
   headline,
+  readOnly = false,
 }: {
   tripId: string;
   initialDays: ItineraryDay[];
@@ -37,8 +37,9 @@ export function ItineraryView({
     countryName: string;
     countryCode: string;
   };
+  /** Read-only views (shared links) hide editing controls. */
+  readOnly?: boolean;
 }) {
-  const router = useRouter();
   const { show, toast } = useToast();
   const [days, setDays] = useState<ItineraryDay[]>(initialDays);
   const [locks, setLocks] = useState<Set<number>>(new Set());
@@ -85,104 +86,122 @@ export function ItineraryView({
   };
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-5 py-6">
-      <div className="mb-5 flex items-center justify-between">
-        <button
-          onClick={() => router.push(`/plan`)}
-          className="text-sm text-slate-400 hover:text-teal-300"
-        >
-          ← Edit prefs
-        </button>
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => setShowEvents(!showEvents)}
-            className="rounded-full border border-amber-500/40 px-3 py-1.5 text-xs text-amber-300 hover:bg-amber-500/10"
-          >
-            ⚡ live_events ({events.length})
-          </button>
-          <MiniGlobe onClick={() => router.push("/globe")} />
-        </div>
-      </div>
-
-      <div className="mb-5">
-        <h2 className="wp-display text-3xl text-white">{headline.countryName}, your way</h2>
-        <p className="mt-1 text-sm text-slate-400">
-          {formatDate(headline.start)} → {formatDate(headline.end)} · {days.length} days ·{" "}
-          {headline.groupSize} traveler{headline.groupSize > 1 ? "s" : ""} · est.{" "}
-          <span className="font-mono text-amber-300">${Math.round(total).toLocaleString()}</span>
-          /person
-        </p>
-        <p className="mt-1 font-mono text-[11px] text-slate-600">
-          engine: {engineModel === "mock" ? "mock generator (preference-weighted)" : `${engineModel} (live API)`}
-        </p>
-      </div>
-
-      {showEvents && (
-        <div className="mb-5 rounded-xl border border-amber-500/25 bg-amber-500/5 p-3.5">
-          <p className="mb-2 font-mono text-[10px] text-amber-500/70">
-            live_events · partition IT · sources: eventbrite, residentadvisor, tourism-boards
-          </p>
-          <div className="space-y-1.5">
-            {events.map((e) => (
-              <div key={e.id} className="flex justify-between gap-3 text-xs">
-                <span className="text-amber-100">
-                  {e.name} <span className="text-slate-500">· {e.city}</span>
-                </span>
-                <span className="shrink-0 font-mono text-slate-500">
-                  {e.start}
-                  {e.end !== e.start ? `→${e.end}` : ""}
-                </span>
-              </div>
-            ))}
-            {!events.length && <p className="text-xs text-slate-500">No events during these dates.</p>}
+    <div className="bg-white">
+      <section className="border-b border-line">
+        <div className="mx-auto max-w-[1280px] px-6 pb-12 pt-10 md:px-10 md:pb-16">
+          {!readOnly && (
+            <div className="mb-12 flex flex-wrap gap-x-8 gap-y-2 text-[15px] text-graphite-500">
+              <Link href="/plan" className="transition-colors hover:text-ink">
+                ← Edit preferences
+              </Link>
+              <Link href="/globe" className="transition-colors hover:text-ink">
+                Back to globe
+              </Link>
+            </div>
+          )}
+          <p className="via-label mb-5">Your itinerary</p>
+          <h1 className="text-[clamp(44px,7vw,96px)] font-light leading-[0.96] tracking-tightest">
+            {headline.countryName}, your way.
+          </h1>
+          <dl className="mt-10 grid grid-cols-2 gap-px overflow-hidden rounded border border-line bg-line md:grid-cols-4">
+            <Stat k="Dates" v={`${formatDate(headline.start)} → ${formatDate(headline.end)}`} />
+            <Stat k="Length" v={`${days.length} days`} />
+            <Stat k="Travelers" v={String(headline.groupSize)} />
+            <Stat k="Est. per person" v={`$${Math.round(total).toLocaleString()}`} />
+          </dl>
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
+            <p className="font-mono text-[12px] text-graphite-500">
+              engine: {engineModel === "mock" ? "mock generator (preference-weighted)" : engineModel === "shared" ? "shared view" : `${engineModel} (live)`}
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              {!readOnly && (
+                <button
+                  onClick={() => setShowEvents(!showEvents)}
+                  aria-expanded={showEvents}
+                  className="inline-flex h-10 items-center gap-2 rounded border border-graphite-200 px-4 text-[15px] transition-colors hover:border-ink"
+                >
+                  Live events
+                  <span className="rounded bg-emerald px-1.5 font-mono text-[12px] text-white">{events.length}</span>
+                </button>
+              )}
+              {showMap && (
+                <div className="inline-flex h-10 rounded border border-graphite-200 p-1" role="tablist" aria-label="View">
+                  {([
+                    ["days", "Days"],
+                    ["map", "Map"],
+                  ] as const).map(([v, label]) => (
+                    <button
+                      key={v}
+                      role="tab"
+                      aria-selected={view === v}
+                      onClick={() => setView(v)}
+                      className={`rounded-[2px] px-4 text-[15px] transition-colors ${view === v ? "bg-ink text-white" : "text-graphite-500 hover:text-ink"}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      )}
 
-      {showMap && (
-        <div className="mb-5 space-y-3">
-          <div
-            className="flex w-fit gap-1 rounded-full border border-slate-800 p-1"
-            style={{ background: "rgba(10,15,30,0.8)" }}
-          >
-            {([
-              ["days", "📋 Day view"],
-              ["map", "🗺️ Map view"],
-            ] as const).map(([v, label]) => (
-              <button
-                key={v}
-                onClick={() => setView(v)}
-              className="rounded-full px-4 py-1.5 text-xs font-medium transition-all"
-              style={view === v ? { background: "#00E5C3", color: "#06281f" } : { color: "#94a3b8" }}
-            >
-              {label}
-            </button>
-          ))}
-          </div>
+          {showEvents && (
+            <div className="mt-6 rounded bg-linen p-5">
+              <p className="via-label mb-4">Events during your dates</p>
+              <ul className="divide-y divide-sand">
+                {events.map((e) => (
+                  <li key={e.id} className="flex justify-between gap-4 py-3 text-[15px]">
+                    <span>
+                      {e.name} <span className="text-graphite-500">· {e.city}</span>
+                    </span>
+                    <span className="shrink-0 font-mono text-[13px] text-graphite-500">
+                      {e.start}
+                      {e.end !== e.start ? ` → ${e.end}` : ""}
+                    </span>
+                  </li>
+                ))}
+                {!events.length && <li className="py-3 text-[15px] text-graphite-500">No events during these dates.</li>}
+              </ul>
+            </div>
+          )}
         </div>
-      )}
+      </section>
 
-      {showMap && view === "map" ? (
-        useMapbox ? (
-          <CountryMap days={days} cityCoords={cityCoords} countryName={headline.countryName} />
-        ) : (
-          <ItalyMap days={days} cityCoords={cityCoords} />
-        )
-      ) : (
-        <div className="space-y-4 pb-10">
-          {days.map((d) => (
-            <DayCard
-              key={d.day_number}
-              day={d}
-              locked={locks.has(d.day_number)}
-              onLock={() => toggleLock(d.day_number)}
-              onRegen={() => regenerate(d.day_number)}
-              regenLoading={regenDay === d.day_number}
-            />
-          ))}
+      <section className="via-grid bg-linen">
+        <div className="mx-auto max-w-[1280px] px-6 py-12 md:px-10 md:py-16">
+          {showMap && view === "map" ? (
+            useMapbox ? (
+              <CountryMap days={days} cityCoords={cityCoords} countryName={headline.countryName} />
+            ) : (
+              <ItalyMap days={days} cityCoords={cityCoords} />
+            )
+          ) : (
+            <div className="mx-auto max-w-[920px] space-y-6">
+              {days.map((d) => (
+                <DayCard
+                  key={d.day_number}
+                  day={d}
+                  locked={locks.has(d.day_number)}
+                  onLock={() => toggleLock(d.day_number)}
+                  onRegen={() => regenerate(d.day_number)}
+                  regenLoading={regenDay === d.day_number}
+                  readOnly={readOnly}
+                />
+              ))}
+            </div>
+          )}
         </div>
-      )}
+      </section>
       {toast}
+    </div>
+  );
+}
+
+function Stat({ k, v }: { k: string; v: string }) {
+  return (
+    <div className="bg-white px-5 py-4">
+      <dt className="via-label">{k}</dt>
+      <dd className="mt-2 text-lg tracking-tight">{v}</dd>
     </div>
   );
 }

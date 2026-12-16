@@ -13,8 +13,8 @@ export function useToast() {
 
   const toast = msg ? (
     <div
-      className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full border border-slate-600 px-4 py-2.5 text-sm text-slate-100 shadow-xl"
-      style={{ background: "rgba(14,23,48,0.95)", backdropFilter: "blur(8px)" }}
+      role="status"
+      className="fixed bottom-28 left-1/2 z-50 -translate-x-1/2 rounded border border-graphite-600 bg-ink px-4 py-3 text-[15px] text-white"
     >
       {msg}
     </div>

@@ -3,8 +3,7 @@
 import { useEffect, useState } from "react";
 import { majorCities } from "@via/core/constants";
 
-const FIELD =
-  "w-full bg-slate-900/70 border border-slate-700 rounded-lg px-3 py-2.5 text-slate-100 text-sm focus:border-teal-400 focus:outline-none disabled:opacity-50";
+const FIELD = "via-field";
 const OTHER = "__other__";
 
 type Status = "idle" | "checking" | "valid" | "invalid" | "unknown";
@@ -31,6 +30,7 @@ export function CityField({
   const [custom, setCustom] = useState(value !== "" && !cities.includes(value));
   const [status, setStatus] = useState<Status>("idle");
   const [displayName, setDisplayName] = useState("");
+  const id = `city-${label.toLowerCase().replace(/\W+/g, "-")}`;
 
   // Reset mode when the country changes.
   useEffect(() => {
@@ -74,8 +74,11 @@ export function CityField({
 
   return (
     <div>
-      <label className="mb-1 block text-xs text-slate-400">{label}</label>
+      <label htmlFor={id} className="mb-2 block text-sm font-medium text-ink">
+        {label}
+      </label>
       <select
+        id={id}
         className={FIELD}
         disabled={disabled}
         value={custom ? OTHER : value}
@@ -101,25 +104,26 @@ export function CityField({
         <div className="mt-2">
           <input
             className={FIELD}
+            aria-label={`${label}, custom`}
             placeholder="Type a city"
             value={value}
             disabled={disabled}
             onChange={(e) => onChange(e.target.value)}
           />
           {status === "checking" && (
-            <p className="mt-1 text-[11px] text-slate-500">Checking…</p>
+            <p className="mt-2 text-sm text-graphite-500">Checking…</p>
           )}
           {status === "valid" && (
-            <p className="mt-1 text-[11px] text-teal-400">✓ {displayName || "Found"}</p>
+            <p className="mt-2 text-sm text-emerald">Found: {displayName || value}</p>
           )}
           {status === "invalid" && (
-            <p className="mt-1 text-[11px] text-amber-400">
-              ✗ Couldn&apos;t find that city — double-check the spelling
+            <p className="mt-2 text-sm text-graphite-600">
+              Couldn&apos;t find that city. Check the spelling
             </p>
           )}
           {status === "unknown" && (
-            <p className="mt-1 text-[11px] text-slate-500">
-              Couldn&apos;t verify right now — you can still continue
+            <p className="mt-2 text-sm text-graphite-500">
+              Couldn&apos;t verify right now. You can still continue
             </p>
           )}
         </div>
