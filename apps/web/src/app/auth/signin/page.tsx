@@ -1,12 +1,13 @@
 "use client";
 
-import { signIn } from "next-auth/react";
+import { signIn } from "@/lib/auth-client";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 
 function SignInContent() {
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get("callbackUrl") || "/";
+  const callbackUrl = searchParams.get("callbackUrl") || "/globe";
+  const failed = searchParams.get("error") === "signin_failed";
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
@@ -18,9 +19,7 @@ function SignInContent() {
 
         <div className="space-y-6 rounded-lg border border-slate-700 bg-slate-800/50 p-8 backdrop-blur">
           <button
-            onClick={() =>
-              signIn("google", { callbackUrl, redirect: true })
-            }
+            onClick={() => void signIn({ callbackUrl })}
             className="flex w-full items-center justify-center gap-3 rounded-lg bg-white px-6 py-3 font-medium text-slate-900 transition-transform hover:scale-105"
           >
             <svg className="h-5 w-5" viewBox="0 0 24 24">
@@ -44,20 +43,11 @@ function SignInContent() {
             Sign in with Google
           </button>
 
-          <div className="relative">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-slate-600" />
-            </div>
-            <div className="relative flex justify-center text-sm">
-              <span className="bg-slate-800/50 px-2 text-gray-400">
-                Phase A: Google only
-              </span>
-            </div>
-          </div>
-
-          <p className="text-center text-sm text-gray-400">
-            GitHub + Magic Link coming in Phase B
-          </p>
+          {failed && (
+            <p className="text-center text-sm text-red-300">
+              Sign-in didn&apos;t complete. Please try again.
+            </p>
+          )}
         </div>
 
         <p className="text-center text-xs text-gray-500">

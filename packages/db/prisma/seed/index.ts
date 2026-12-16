@@ -48,6 +48,9 @@ async function seedCountry(seed: CountrySeed): Promise<void> {
   await prisma.$executeRawUnsafe(
     `CREATE TABLE IF NOT EXISTS "${partition}" PARTITION OF "country_experiences" FOR VALUES IN ('${country.id}')`,
   );
+  // Partitions are tables too, so Supabase's API would expose them; RLS with no
+  // policy closes that. Reads go through country_experiences and its policies.
+  await prisma.$executeRawUnsafe(`ALTER TABLE "${partition}" ENABLE ROW LEVEL SECURITY`);
 
   for (const e of seed.experiences) {
     await prisma.countryExperience.create({

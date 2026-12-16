@@ -86,11 +86,12 @@ model LiveEvent {
   @@map("live_events")
 }
 
+// One row per Supabase Auth user: id = auth.users.id. A trigger on auth.users
+// creates, updates (lastLogin) and deletes it; see migration
+// 20261216160000_supabase_auth_rls.
 model User {
   id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   email            String   @unique
-  // `name` and `image` are the field names the NextAuth Prisma adapter writes;
-  // @map keeps the SPEC-style column names.
   name             String?  @map("displayName") @db.VarChar(100)
   image            String?  @map("avatarUrl") @db.Text
   homeCountry      String?  @db.Char(2)
@@ -98,10 +99,7 @@ model User {
   preferredCurrency String? @db.VarChar(10)
   createdAt        DateTime @default(now())
   lastLogin        DateTime?
-  emailVerified    DateTime?
 
-  accounts         Account[]
-  sessions         Session[]
   trips            Trip[]
   collaborations   TripCollaborator[]
   generationLogs   GenerationLog[]
@@ -131,40 +129,7 @@ model GenerationLog {
   @@map("generation_logs")
 }
 
-model Account {
-  id                 String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId             String  @db.Uuid
-  type               String
-  provider           String
-  providerAccountId  String
-  // Snake_case field names are what the NextAuth Prisma adapter writes;
-  // @map preserves the existing camelCase columns (no DB migration needed).
-  refresh_token      String? @map("refreshToken") @db.Text
-  access_token       String? @map("accessToken") @db.Text
-  expires_at         Int?    @map("expiresAt")
-  token_type         String? @map("tokenType")
-  scope              String?
-  id_token           String? @map("idToken") @db.Text
-  session_state      String? @map("sessionState")
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([provider, providerAccountId])
-  @@index([userId])
-  @@map("accounts")
-}
-
-model Session {
-  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  sessionToken String   @unique
-  userId       String   @db.Uuid
-  expires      DateTime
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  @@map("sessions")
-}
 
 model Trip {
   id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid

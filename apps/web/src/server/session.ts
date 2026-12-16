@@ -1,10 +1,14 @@
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/server/auth";
+import { getSupabaseServerClient } from "@/server/supabase";
 
-/** Returns the signed-in user's id, or null when unauthenticated. */
+/**
+ * Returns the signed-in user's id (their Supabase Auth id, which is also
+ * users.id), or null when unauthenticated. getClaims() verifies the session
+ * token's signature, so the id can be trusted.
+ */
 export async function getCurrentUserId(): Promise<string | null> {
-  const session = await getServerSession(authOptions);
-  return session?.user?.id ?? null;
+  const { data, error } = await getSupabaseServerClient().auth.getClaims();
+  if (error || !data) return null;
+  return typeof data.claims.sub === "string" ? data.claims.sub : null;
 }
 
 /** Thrown by route handlers to short-circuit with a specific HTTP status. */

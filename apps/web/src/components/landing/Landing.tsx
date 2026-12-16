@@ -1,6 +1,6 @@
 "use client";
 
-import { useSession, signIn, signOut } from "next-auth/react";
+import { useSession, signIn, signOut } from "@/lib/auth-client";
 import { useRouter } from "next/navigation";
 
 const FEATURES = [
@@ -33,7 +33,7 @@ export function Landing() {
 
   const enter = () => {
     if (authed) router.push("/globe");
-    else signIn("google", { callbackUrl: "/globe" });
+    else void signIn({ callbackUrl: "/globe" });
   };
 
   return (
@@ -54,7 +54,7 @@ export function Landing() {
                 Enter app →
               </button>
               <button
-                onClick={() => signOut({ callbackUrl: "/" })}
+                onClick={() => void signOut({ callbackUrl: "/" })}
                 className="text-sm text-slate-400 hover:text-slate-200"
               >
                 Sign out
@@ -62,7 +62,7 @@ export function Landing() {
             </>
           ) : (
             <button
-              onClick={() => signIn("google", { callbackUrl: "/globe" })}
+              onClick={() => void signIn({ callbackUrl: "/globe" })}
               disabled={status === "loading"}
               className="rounded-full border border-slate-600 px-5 py-2 text-sm font-medium text-slate-100 transition-colors hover:border-teal-400 hover:text-teal-300 disabled:opacity-40"
             >

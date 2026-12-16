@@ -27,11 +27,13 @@ role key, no project URL.
    ```
    Vercel never runs migrations. Run `pnpm db:deploy` yourself whenever you add one.
 
-## 2. Google OAuth
+## 2. Google login (Supabase Auth)
 
-[console.cloud.google.com](https://console.cloud.google.com) → pick or create a
-project → **APIs & Services → OAuth consent screen** (shown as *Google Auth
-Platform* on newer accounts).
+Supabase Auth runs the Google sign-in; the app never sees Google's secret.
+
+**Google Cloud** ([console.cloud.google.com](https://console.cloud.google.com)
+→ pick or create a project → **APIs & Services → OAuth consent screen**, shown
+as *Google Auth Platform* on newer accounts):
 
 1. **Branding**: app name **Via**, your support email.
 2. **Audience**: External. While the app is in *Testing*, add your Google account
@@ -39,13 +41,27 @@ Platform* on newer accounts).
 3. **Clients → Create client → Web application**, name it `Via`:
    - Authorized JavaScript origins: `http://localhost:3000` and
      `https://<your-vercel-url>`
-   - Authorized redirect URIs: `http://localhost:3000/api/auth/callback/google`
-     and `https://<your-vercel-url>/api/auth/callback/google`
-4. Copy the client ID and secret right away (Google shows the secret only once)
-   into `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+   - Authorized redirect URIs: Supabase's callback,
+     `https://<project-ref>.supabase.co/auth/v1/callback` (copy it from step 4)
+4. Copy the client ID and secret (Google shows the secret only once).
 
-You only know the Vercel URL after the first deploy (step 5). Come back then
-and add it here.
+**Supabase**:
+
+4. **Authentication → Sign In / Providers → Google**: turn it on, paste the
+   client ID and secret, and copy the **Callback URL** shown there into the
+   Google client (step 3).
+5. **Authentication → URL Configuration**:
+   - Site URL: `https://<your-vercel-url>`
+   - Redirect URLs: `http://localhost:3000/**`, `https://<your-vercel-url>/**`,
+     and `https://*-<vercel-team>.vercel.app/**` so preview deployments can sign in
+6. Env vars, from **Connect → App Frameworks** (or Project Settings → API Keys):
+   - `NEXT_PUBLIC_SUPABASE_URL` = `https://<project-ref>.supabase.co`
+   - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` = the **publishable** key
+     (`sb_publishable_…`). Never the `sb_secret_…` key.
+
+Sign-in flow: the app sends the user to Google through Supabase, Supabase sends
+them back to `/auth/callback`, which sets the session cookies. A trigger on
+`auth.users` creates the matching row in `users`.
 
 ## 3. Anthropic API key
 
@@ -58,31 +74,26 @@ mock engine.
 `claude-sonnet-5-5`, and update `MODEL_INPUT_USD_PER_MTOK` /
 `MODEL_OUTPUT_USD_PER_MTOK` so the logged cost estimates stay right.
 
-## 4. NextAuth
-
-- `NEXTAUTH_SECRET`: generate one with `openssl rand -base64 32`.
-- `NEXTAUTH_URL`: `http://localhost:3000` locally; your Vercel URL in production.
-
-## 5. Vercel
+## 4. Vercel
 
 1. vercel.com → **Add New → Project** → import `svangaru/Via`. Set **Root
    Directory** to `apps/web` and keep the other defaults: Vercel installs the
    whole workspace from the repo root (`packages/db` runs `prisma generate` on
    install), then runs `next build` in `apps/web`.
-2. Add the env vars from steps 1–4. Set `GENERATION_ENGINE=live` (or `mock` for
-   zero API cost).
+2. Add the env vars from steps 1–3, ticking **Production** and **Preview** for
+   each. Set `GENERATION_ENGINE=live` (or `mock` for zero API cost).
 3. **Storage → Marketplace → Upstash for Redis** → connect it to the project.
    It injects `KV_REST_API_URL` / `KV_REST_API_TOKEN`, which
    [`packages/integrations/src/redis.ts`](../packages/integrations/src/redis.ts) reads, so you can leave the
    `UPSTASH_REDIS_REST_*` vars blank. Without Redis, rate limiting and caches
    fall back to per-instance memory.
-4. Deploy, then set `NEXTAUTH_URL` to the deployed URL, add that URL to the
-   Google client (step 2), and redeploy.
+4. Deploy, then add the deployed URL to Supabase's URL Configuration and the
+   Google client's JavaScript origins (step 2).
 
 To copy Vercel's env vars down for local use, run `vercel env pull .env.local`
 at the repo root. Every script loads the root `.env.local` first, then `.env`.
 
-## 6. Smoke test
+## 5. Smoke test
 
 - `/` loads; **Log in** → Google → lands on `/globe`.
 - Pick a country → wizard → **Generate** → itinerary at `/trip/[id]`.

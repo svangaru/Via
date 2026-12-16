@@ -49,11 +49,11 @@ Dependency direction: `core` ← `db` ← `ml` (types only) / `integrations` ←
 
 ## Phase 1 — Supabase Auth + RLS (replaces NextAuth)
 
-- [ ] Supabase Auth with Google; remove NextAuth, its tables and `NEXTAUTH_*` env vars
-- [ ] `users` profile row linked to `auth.users` (trigger on sign-up)
-- [ ] User-facing reads/writes through the Supabase client with the user's session, so RLS applies; Prisma keeps schema, migrations, seed and server-only jobs
-- [ ] RLS policies: trips and children readable by collaborators, editable by owner/editor, viewer read-only; share links read-only
-- [ ] Middleware gates `/plan`, `/trip/*`, `/globe`
+- [x] Supabase Auth with Google; remove NextAuth, its tables and `NEXTAUTH_*` env vars
+- [x] `users` profile row linked to `auth.users` (triggers on sign-up, sign-in, delete)
+- [x] RLS on every table (incl. partitions and `_prisma_migrations`), so Supabase's API, Realtime and the future iPhone app only see what policies allow. The web server keeps using Prisma (table owner, bypasses RLS) and checks access in code; moving its queries under RLS is a later option
+- [x] RLS policies: trips and children readable by collaborators, editable by owner/editor, viewer read-only; share links stay server-side
+- [x] Middleware refreshes the session; `/plan`, `/trip/*`, `/globe` redirect to sign-in
 - [ ] **(you)** Supabase → Authentication → Google: paste the Google client ID/secret; add Supabase's callback URL to the Google OAuth client
 
 ## Redesign (between Phase 1 and Phase 2)

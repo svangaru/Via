@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { useSession, signIn } from "next-auth/react";
+import { useSession, signIn } from "@/lib/auth-client";
 import {
   SLIDER_GROUPS,
   DEFAULT_PREFS,
@@ -182,7 +182,7 @@ export function Wizard({ initialCountries }: { initialCountries: string[] }) {
       setResumeGeneration();
       saveWizardState({ trip, prefs, step });
       const callbackUrl = `/plan?countries=${trip.countries.join(",")}`;
-      signIn("google", { callbackUrl });
+      void signIn({ callbackUrl });
       return;
     }
     void runGeneration();
