@@ -88,4 +88,18 @@ describe("mockGenerate", () => {
     expect(days[0].day_theme).toMatch(/Arrival/);
     expect(days[0].morning.activity).toMatch(/Arrive at FCO/);
   });
+
+  it("never borrows activities from far-away cities", () => {
+    const days = mockGenerate({ ...ctx(), prefs: { ...DEFAULT_PREFS, pace: 1 } }, experiences, events);
+    const cityOf = new Map(experiences.map((e) => [e.name, e]));
+    for (const d of days) {
+      for (const slot of [d.morning, d.afternoon, d.evening]) {
+        const e = cityOf.get(slot.activity);
+        if (!e || e.city === d.city) continue;
+        const home = experiences.find((x) => x.city === d.city)!;
+        const km = Math.hypot(e.lat - home.lat, e.lng - home.lng) * 111;
+        expect(km).toBeLessThan(200);
+      }
+    }
+  });
 });
