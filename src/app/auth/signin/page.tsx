@@ -12,7 +12,7 @@ function SignInContent() {
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
       <div className="w-full max-w-md space-y-8 px-6">
         <div className="text-center">
-          <h1 className="text-4xl font-bold text-white">WanderPlan</h1>
+          <h1 className="text-4xl font-bold text-white">Via</h1>
           <p className="mt-2 text-gray-400">Plan your next adventure</p>
         </div>
 

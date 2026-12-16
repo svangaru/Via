@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from "react";
 import * as THREE from "three";
 
 /* ============================================================
-   WANDERPLAN — Interactive Prototype (Italy MVP)
+   VIA — Interactive Prototype (Italy MVP)
    Globe → Wizard → AI Generation (live Claude + mock fallback)
    → Itinerary (day cards / SVG map view) · mock auth ·
    simulated scraper feed (live_events)
@@ -226,7 +226,7 @@ function mockGenerate(trip, prefs) {
 async function claudeGenerateChunk(trip, prefs, dayStart, dayEnd, priorCities) {
   const eventsCtx = LIVE_EVENTS.filter((e) => e.end >= trip.startDate && e.start <= trip.endDate);
   const dbCtx = ITALY_EXPERIENCES.map((e) => ({ name: e.name, city: e.city, category: e.category, cost_usd: e.cost, hours: e.hours, popularity: e.pop }));
-  const prompt = `You are WanderPlan's travel curator. Generate days ${dayStart}–${dayEnd} of a ${daysBetween(trip.startDate, trip.endDate)}-day Italy trip.
+  const prompt = `You are Via's travel curator. Generate days ${dayStart}–${dayEnd} of a ${daysBetween(trip.startDate, trip.endDate)}-day Italy trip.
 
 TRIP: ${trip.startDate} to ${trip.endDate}. Start city: ${trip.startCity || "Rome"}. End city: ${trip.endCity || trip.startCity || "Rome"}. Group: ${trip.groupSize} (${trip.groupType}). Budget/day/person: $${trip.budget}.
 ${priorCities.length ? `Cities already covered on earlier days (continue the route logically, no backtracking): ${priorCities.join(" → ")}.` : ""}
@@ -406,7 +406,7 @@ function GlobeScreen({ selected, onToggle, onPlan, onToast }) {
       <div ref={mountRef} className="absolute inset-0 cursor-grab active:cursor-grabbing" />
       <div className="absolute top-0 left-0 right-0 p-6 pointer-events-none">
         <h1 className="wp-display text-4xl md:text-5xl text-white tracking-tight">
-          Wander<span style={{ color: "#00E5C3" }}>Plan</span>
+          Via<span style={{ color: "#00E5C3" }}>.</span>
         </h1>
         <p className="text-slate-400 mt-1 text-sm md:text-base max-w-md">
           Spin the globe. Pick up to 5 countries. We'll build the trip around what you actually love.
@@ -660,7 +660,7 @@ function AuthModal({ onClose, onLogin }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-5" style={{ background: "rgba(4,8,18,0.8)", backdropFilter: "blur(6px)" }}>
       <div className="w-full max-w-sm rounded-2xl border border-slate-700 p-6" style={{ background: "linear-gradient(160deg,#0e1730,#0a0f1e)" }}>
-        <h3 className="wp-display text-xl text-white mb-1">Welcome to WanderPlan</h3>
+        <h3 className="wp-display text-xl text-white mb-1">Welcome to Via</h3>
         <p className="text-slate-500 text-xs mb-5">Prototype auth — sessions are simulated, no real OAuth call is made. The repo version wires NextAuth.</p>
         <div className="space-y-2.5">
           <button onClick={() => onLogin({ name: "Traveler", email: "you@gmail.com", provider: "google" })}
@@ -913,7 +913,7 @@ function Toast({ msg }) {
 }
 
 /* ----------------------- APP ----------------------- */
-export default function WanderPlan() {
+export default function Via() {
   const [screen, setScreen] = useState("globe");
   const [selected, setSelected] = useState([]);
   const [user, setUser] = useState(null);
@@ -1015,7 +1015,7 @@ export default function WanderPlan() {
       {/* header (hidden on globe screen) */}
       {screen !== "globe" && (
         <div className="flex items-center justify-between px-5 pt-4 max-w-2xl mx-auto w-full">
-          <span className="wp-display text-lg text-white">Wander<span style={{ color: "#00E5C3" }}>Plan</span></span>
+          <span className="wp-display text-lg text-white">Via<span style={{ color: "#00E5C3" }}>.</span></span>
           {user ? (
             <div className="flex items-center gap-2 text-xs text-slate-400">
               <span className="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-bold" style={{ background: "rgba(0,229,195,0.15)", color: "#00E5C3", border: "1px solid rgba(0,229,195,0.4)" }}>

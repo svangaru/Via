@@ -1,4 +1,4 @@
-# CLAUDE.md — WanderPlan
+# CLAUDE.md — Via
 
 AI-powered travel planner: pick countries on a 3D globe, set preference sliders, get an AI-generated day-by-day itinerary grounded in a Postgres "experiences" database plus scraped live events.
 
@@ -6,8 +6,9 @@ AI-powered travel planner: pick countries on a 3D globe, set preference sliders,
 
 ## Repo orientation
 
-- `SPEC.md` — full product spec: schema, features, AI prompt architecture, scraper design, phased rollout. **Read this first.** It is the source of truth for data shapes and behavior.
-- `prototype/wanderplan-prototype.jsx` — working single-file React prototype from claude.ai. This is the **UX/visual reference**: screens, flow, slider groups, day-card layout, map view, generation states, copy tone. Port its look and flow; do not port its architecture (it mocks auth, inlines the DB as JS arrays, and calls the Anthropic API client-side — all of which must become real here).
+- `docs/SPEC.md` — full product spec: schema, features, AI prompt architecture, scraper design, phased rollout. **Read this first.** It is the source of truth for data shapes and behavior.
+- `docs/setup.md` — accounts, env vars and deploy steps (Supabase, Google OAuth, Anthropic, Vercel, Upstash).
+- `prototype/via-prototype.jsx` — working single-file React prototype from claude.ai. This is the **UX/visual reference**: screens, flow, slider groups, day-card layout, map view, generation states, copy tone. Port its look and flow; do not port its architecture (it mocks auth, inlines the DB as JS arrays, and calls the Anthropic API client-side — all of which must become real here).
 
 ## Stack (decided — don't relitigate)
 
@@ -16,7 +17,7 @@ Next.js 14 App Router + TypeScript · Tailwind + Framer Motion · react-globe.gl
 ## Architecture rules
 
 1. **Anthropic API calls are server-side only** (`/api/generate`), key in `ANTHROPIC_API_KEY` env. Never expose client-side. Stream responses to the client (SSE or AI SDK streaming). Use a real `max_tokens` budget (8k+) and generate the full itinerary in one structured call — the prototype's 2-day chunking was a sandbox workaround, drop it.
-2. **Itinerary output is structured JSON** validated with Zod against the day shape in SPEC.md §AI Prompt Architecture. On parse failure: one retry with the validation error appended, then surface a graceful error. Persist `raw_prompt` + `raw_response` to `itineraries` for debuggability.
+2. **Itinerary output is structured JSON** validated with Zod against the day shape in docs/SPEC.md §AI Prompt Architecture. On parse failure: one retry with the validation error appended, then surface a graceful error. Persist `raw_prompt` + `raw_response` to `itineraries` for debuggability.
 3. **DB grounding before generation**: `/api/generate` must query `country_experiences` (per selected country) + `live_events` overlapping trip dates and inject both into the prompt context. The DB is the grounding layer; the model does routing/narrative.
 4. **Partitioning**: Prisma can't declare PostgreSQL partitions — write the partitioned DDL for `country_experiences` (LIST partition by `country_id`) in a raw SQL migration, and keep the Prisma schema mapped to it. Document the add-a-country runbook (new partition + seed) in `docs/`.
 5. **Scraper is a separate workspace/process** (`apps/scraper` or `scraper/`), never imported by the Next.js app. It writes to `live_events` and Redis (`events:{country_code}:{YYYY-MM}`, 24h TTL). The web app only reads.
@@ -38,7 +39,7 @@ pnpm lint && pnpm typecheck
 
 ### Phase A — Foundation
 - [ ] Scaffold Next.js 14 (App Router, TS strict, Tailwind), pnpm, ESLint/Prettier
-- [ ] Prisma schema for all tables in SPEC.md; raw-SQL migration for partitioned `country_experiences`
+- [ ] Prisma schema for all tables in docs/SPEC.md; raw-SQL migration for partitioned `country_experiences`
 - [ ] Seed script: Italy country row + ≥24 experiences (port from prototype `ITALY_EXPERIENCES`, expand toward 50 with lat/lng, costs, seasons) + 6 sample `live_events` (port `LIVE_EVENTS`)
 - [ ] NextAuth (Google) + `users` table wiring + session middleware
 

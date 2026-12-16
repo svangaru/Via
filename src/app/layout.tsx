@@ -3,7 +3,7 @@ import "./globals.css";
 import { Providers } from "@/components/providers";
 
 export const metadata: Metadata = {
-  title: "WanderPlan — AI Travel Planner",
+  title: "Via — AI Travel Planner",
   description:
     "Pick countries on a globe, set preferences, get an AI-generated day-by-day itinerary",
 };

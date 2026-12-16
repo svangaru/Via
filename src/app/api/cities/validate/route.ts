@@ -37,7 +37,7 @@ export async function GET(req: Request) {
       `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&featuretype=city` +
       `&city=${encodeURIComponent(q)}&countrycodes=${country}`;
     const res = await fetch(url, {
-      headers: { "User-Agent": "WanderPlan/1.0 (travel planner demo)" },
+      headers: { "User-Agent": "Via/1.0 (travel planner demo)" },
       // Nominatim is slow-ish; cap the wait.
       signal: AbortSignal.timeout(5000),
     });

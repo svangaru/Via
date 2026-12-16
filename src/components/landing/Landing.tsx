@@ -40,7 +40,7 @@ export function Landing() {
     <div className="min-h-screen">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
         <span className="wp-display text-2xl text-white">
-          Wander<span style={{ color: "#00E5C3" }}>Plan</span>
+          Via<span style={{ color: "#00E5C3" }}>.</span>
         </span>
         <div className="flex items-center gap-3">
           {authed ? (
@@ -118,7 +118,7 @@ export function Landing() {
       </main>
 
       <footer className="mx-auto max-w-6xl px-6 py-10 text-center text-xs text-slate-600">
-        WanderPlan · built with Next.js, Prisma, and Claude
+        Via · built with Next.js, Prisma, and Claude
       </footer>
     </div>
   );

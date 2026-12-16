@@ -38,7 +38,7 @@ export default async function TripPage({ params }: { params: { id: string } }) {
     <main className="flex min-h-screen flex-col">
       <header className="mx-auto flex w-full max-w-2xl items-center justify-between px-5 pt-4">
         <span className="wp-display text-lg text-white">
-          Wander<span style={{ color: "#00E5C3" }}>Plan</span>
+          Via<span style={{ color: "#00E5C3" }}>.</span>
         </span>
       </header>
       <ItineraryView

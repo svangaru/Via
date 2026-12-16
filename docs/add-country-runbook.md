@@ -1,6 +1,6 @@
 # Add a New Country — Runbook
 
-This document describes how to add a new country to WanderPlan.
+This document describes how to add a new country to Via.
 
 ## Overview
 
@@ -123,4 +123,4 @@ Target for Phase C (after MVP launch):
 4. Japan
 5. Thailand
 
-See `SPEC.md` for full list of 30 launch countries.
+See [SPEC.md](SPEC.md) for full list of 30 launch countries.

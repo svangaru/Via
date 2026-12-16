@@ -123,7 +123,7 @@ export function GlobeLanding() {
 
       <div className="pointer-events-none absolute left-0 right-0 top-0 p-6">
         <h1 className="wp-display text-4xl tracking-tight text-white md:text-5xl">
-          Wander<span style={{ color: "#00E5C3" }}>Plan</span>
+          Via<span style={{ color: "#00E5C3" }}>.</span>
         </h1>
         <p className="mt-1 max-w-md text-sm text-slate-400 md:text-base">
           Spin the globe. Pick a country. We&apos;ll build the trip around what you actually

@@ -10,15 +10,25 @@ import type {
 
 /**
  * Live generation via the Anthropic API (server-side only). The model id is
- * env-configurable and defaults to a Haiku-class model to keep cost low; bump
- * ANTHROPIC_MODEL to a Sonnet-class id for higher-quality itineraries.
+ * env-configurable and defaults to Claude Haiku 5.5 to keep cost low; set
+ * ANTHROPIC_MODEL to claude-sonnet-5-5 for higher-quality itineraries.
  *
  * Validation: the response is parsed with Zod; on failure we retry exactly once
  * with the validation error appended (per CLAUDE.md), then give up so the caller
  * can fall back to the mock engine.
  */
 
-export const DEFAULT_MODEL = "claude-haiku-4-5-20251001";
+export const DEFAULT_MODEL = "claude-haiku-5-5";
+
+/**
+ * Claude Haiku 5.5 thinks by default, and thinking tokens count against
+ * max_tokens. Our budgets (GUARDRAILS) are sized for the JSON output alone, so
+ * thinking is switched off for Haiku. Opus/Sonnet 5.5 reject `disabled`, so any
+ * other model keeps its defaults.
+ */
+export function thinkingParamsFor(model: string): { thinking?: { type: "disabled" } } {
+  return model.startsWith("claude-haiku-5") ? { thinking: { type: "disabled" } } : {};
+}
 
 export interface LiveResult {
   itinerary: Itinerary;
@@ -51,6 +61,7 @@ async function callModel(
   const stream = client.messages.stream({
     model,
     max_tokens: maxTokens,
+    ...thinkingParamsFor(model),
     messages: [{ role: "user", content: prompt }],
   });
 

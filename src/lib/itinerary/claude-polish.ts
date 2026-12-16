@@ -13,6 +13,7 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import { itinerarySchema, type Itinerary, type ItineraryDay } from "./schema";
+import { DEFAULT_MODEL, thinkingParamsFor } from "./claude-engine";
 import type { TripInput, Preferences } from "@/lib/types";
 
 export interface PolishResult {
@@ -114,12 +115,13 @@ export async function polishWithClaude(
 
   const client = new Anthropic({ apiKey });
   const prompt = buildPolishPrompt(skeleton, trip, prefs);
-  const model = process.env.ANTHROPIC_MODEL || "claude-haiku-4-5-20251001";
+  const model = process.env.ANTHROPIC_MODEL || DEFAULT_MODEL;
 
   try {
     const message = await client.messages.create({
       model,
       max_tokens: maxTokens,
+      ...thinkingParamsFor(model),
       messages: [
         {
           role: "user",

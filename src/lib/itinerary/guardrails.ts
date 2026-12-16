@@ -63,10 +63,10 @@ export function liveAllowedForLength(totalDays: number): boolean {
   return totalDays <= GUARDRAILS.maxLiveDays;
 }
 
-/** Rough Anthropic cost estimate (Haiku-class pricing) for logging only. */
+/** Rough Anthropic cost estimate (Claude Haiku 5.5 pricing by default) for logging only. */
 function estimateCostUsd(inputTokens: number, outputTokens: number): number {
-  const inPerM = Number(process.env.MODEL_INPUT_USD_PER_MTOK ?? "1.0");
-  const outPerM = Number(process.env.MODEL_OUTPUT_USD_PER_MTOK ?? "5.0");
+  const inPerM = Number(process.env.MODEL_INPUT_USD_PER_MTOK ?? "0.1");
+  const outPerM = Number(process.env.MODEL_OUTPUT_USD_PER_MTOK ?? "0.5");
   return (inputTokens / 1_000_000) * inPerM + (outputTokens / 1_000_000) * outPerM;
 }
 
