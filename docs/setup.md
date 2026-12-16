@@ -22,10 +22,10 @@ role key, no project URL.
    contains `@ : / ? # %`, URL-encode it (or pick a password without them).
 4. Create the tables and load the data:
    ```bash
-   pnpm prisma migrate deploy   # apply every migration, partitions included
-   pnpm db:seed                 # Italy + experiences + sample events
+   pnpm db:deploy   # apply every migration, partitions included
+   pnpm db:seed     # countries, experiences, sample events
    ```
-   Vercel never runs migrations. Run `migrate deploy` yourself whenever you add one.
+   Vercel never runs migrations. Run `pnpm db:deploy` yourself whenever you add one.
 
 ## 2. Google OAuth
 
@@ -65,21 +65,22 @@ mock engine.
 
 ## 5. Vercel
 
-1. vercel.com → **Add New → Project** → import `svangaru/Via`. Keep the default
-   settings: `pnpm install` runs `prisma generate` via `postinstall`, then
-   `next build`.
+1. vercel.com → **Add New → Project** → import `svangaru/Via`. Set **Root
+   Directory** to `apps/web` and keep the other defaults: Vercel installs the
+   whole workspace from the repo root (`packages/db` runs `prisma generate` on
+   install), then runs `next build` in `apps/web`.
 2. Add the env vars from steps 1–4. Set `GENERATION_ENGINE=live` (or `mock` for
    zero API cost).
 3. **Storage → Marketplace → Upstash for Redis** → connect it to the project.
    It injects `KV_REST_API_URL` / `KV_REST_API_TOKEN`, which
-   [`src/lib/redis.ts`](../src/lib/redis.ts) reads, so you can leave the
+   [`packages/integrations/src/redis.ts`](../packages/integrations/src/redis.ts) reads, so you can leave the
    `UPSTASH_REDIS_REST_*` vars blank. Without Redis, rate limiting and caches
    fall back to per-instance memory.
 4. Deploy, then set `NEXTAUTH_URL` to the deployed URL, add that URL to the
    Google client (step 2), and redeploy.
 
-To copy Vercel's env vars down for local use: `vercel env pull .env.local`
-(Next.js loads `.env.local` over `.env`).
+To copy Vercel's env vars down for local use, run `vercel env pull .env.local`
+at the repo root. Every script loads the root `.env.local` first, then `.env`.
 
 ## 6. Smoke test
 

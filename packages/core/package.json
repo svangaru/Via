@@ -1,0 +1,24 @@
+{
+  "name": "@via/core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Pure domain logic: types, constants, dates, itinerary schema, prompt, mock engine",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "lint": "eslint src --ext .ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "eslint": "^8",
+    "eslint-config-next": "14.2.25",
+    "typescript": "^5",
+    "vitest": "^4.1.8"
+  }
+}

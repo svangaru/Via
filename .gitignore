@@ -1,17 +1,17 @@
 # dependencies
-/node_modules
+node_modules/
 /.pnp
 .pnp.js
 
 # testing
-/coverage
+coverage/
 
 # next.js
-/.next/
-/out/
+.next/
+out/
 
 # production
-/build
+build/
 
 # env & secrets — never commit. Only .env.example is tracked.
 .env
@@ -29,7 +29,7 @@ yarn-error.log*
 pnpm-debug.log*
 
 # vercel
-.vercel
+.vercel/
 
 # typescript
 *.tsbuildinfo

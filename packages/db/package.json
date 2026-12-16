@@ -1,0 +1,37 @@
+{
+  "name": "@via/db",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Prisma schema, migrations, seed, client and database access",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "lint": "eslint src --ext .ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "postinstall": "prisma generate",
+    "generate": "prisma generate",
+    "migrate": "dotenv -e ../../.env.local -e ../../.env -- prisma migrate dev",
+    "migrate:deploy": "dotenv -e ../../.env.local -e ../../.env -- prisma migrate deploy",
+    "seed": "dotenv -e ../../.env.local -e ../../.env -- tsx prisma/seed/index.ts",
+    "studio": "dotenv -e ../../.env.local -e ../../.env -- prisma studio"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.19.3",
+    "@via/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "dotenv-cli": "^8.0.0",
+    "eslint": "^8",
+    "eslint-config-next": "14.2.25",
+    "prisma": "^6.19.3",
+    "tsx": "^4.22.4",
+    "typescript": "^5",
+    "vitest": "^4.1.8"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed/index.ts"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "name": "@via/integrations",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Clients for external services: Claude, Upstash Redis, rate limiting, cost guardrails",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "lint": "eslint src --ext .ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.104.1",
+    "@upstash/redis": "^1.41.1",
+    "@via/core": "workspace:*",
+    "@via/db": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "eslint": "^8",
+    "eslint-config-next": "14.2.25",
+    "typescript": "^5",
+    "vitest": "^4.1.8"
+  }
+}

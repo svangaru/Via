@@ -1,0 +1,13 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# Dependencies allowed to run install scripts (pnpm 10 blocks them by default).
+# Prisma downloads its engines and generates the client; esbuild and
+# unrs-resolver fetch native binaries.
+onlyBuiltDependencies:
+  - "@prisma/client"
+  - "@prisma/engines"
+  - esbuild
+  - prisma
+  - unrs-resolver

@@ -1,0 +1,153 @@
+# Via build plan
+
+Built from *WanderPlan build checklist* (Dec 15, 2026) and the current code.
+Decisions (Dec 16, 2026):
+- pnpm monorepo (layout below); ML lives in `packages/ml`
+- Supabase Auth with Row Level Security (RLS), replacing NextAuth
+- Sliders 0–10, default 5 (0 = leave the category out)
+- All 10 seeded countries stay live; Italy gets the most depth
+- Claude Sonnet 5.5 for full itineraries; Claude Haiku 5.5 for single-day swaps and link parsing
+- Frontend redesign right after Phases 0–1, before feature work
+- One branch per phase; try it on the Vercel preview URL, then merge into `main`
+
+Each phase ends with something deployable. Items marked **(you)** need an
+account, key or console setting that only you can do.
+
+---
+
+## Phase 0 — Monorepo restructure ✅
+
+No behaviour change; the site works the same.
+
+```
+Via/
+├── apps/
+│   └── web/                 Next.js site: pages, components, API routes
+│       └── src/server/      server-only glue: auth, sessions, generate/regenerate
+├── packages/
+│   ├── core/                pure logic: types, constants, dates, itinerary schema,
+│   │                        prompt, mock engine, request schemas
+│   ├── db/                  Prisma schema, migrations, seed, client, DB access
+│   ├── ml/                  scoring + rules→embeddings→Claude cascade (no network, no DB)
+│   ├── integrations/        Claude, Upstash Redis, rate limiting, cost guardrails
+│   └── config/              shared tsconfig
+├── docs/                    SPEC, setup, build plan, prototype, runbooks
+├── package.json             workspace root; scripts fan out with `pnpm -r`
+├── pnpm-workspace.yaml
+└── .env.example             one .env at the root serves every package
+```
+
+Dependency direction: `core` ← `db` ← `ml` (types only) / `integrations` ← `apps/web`.
+`core` and `ml` never import Next.js, a database client or a network client;
+`ml` receives the Claude polish step as a function (`cascadePlan(..., { polish })`).
+
+- [x] pnpm workspaces; root scripts (`dev`, `build`, `test`, `lint`, `typecheck`, `db:*`) work from the root
+- [x] Code moved into packages; imports use `@via/core/…`, `@via/db/…`, `@via/ml/…`, `@via/integrations/…`
+- [x] Typecheck, lint, all 53 tests, production build and a local smoke test pass
+- [ ] Vercel: set Root Directory to `apps/web` **(you)**
+- Later: `apps/ios` (iPhone app); optional `ml/` folder for Python offline evaluation; Turborepo if builds get slow
+
+## Phase 1 — Supabase Auth + RLS (replaces NextAuth)
+
+- [ ] Supabase Auth with Google; remove NextAuth, its tables and `NEXTAUTH_*` env vars
+- [ ] `users` profile row linked to `auth.users` (trigger on sign-up)
+- [ ] User-facing reads/writes through the Supabase client with the user's session, so RLS applies; Prisma keeps schema, migrations, seed and server-only jobs
+- [ ] RLS policies: trips and children readable by collaborators, editable by owner/editor, viewer read-only; share links read-only
+- [ ] Middleware gates `/plan`, `/trip/*`, `/globe`
+- [ ] **(you)** Supabase → Authentication → Google: paste the Google client ID/secret; add Supabase's callback URL to the Google OAuth client
+
+## Redesign (between Phase 1 and Phase 2)
+
+- [ ] New visual design for landing, globe, wizard, trip view, sign-in and share page
+- [ ] Shared UI components in `apps/web` so later screens (votes, wish lists, quick plans) reuse them
+
+## Phase 2 — Data model
+
+- [ ] Enums: `setting`, `price_level` (under $15 · $15–50 · $50–120 · over $120 per person), `group_fit`, `effort`, `time_of_day`
+- [ ] Columns on experiences: `duration_hours`, `kid_friendly`, `wheelchair_accessible`, `dietary_options[]`, `best_months[]`
+- [ ] `tags` + `experience_tags` for vibe tags (romantic, hidden gem, iconic, photogenic, local favorite)
+- [ ] Booking: `requires_booking`, `book_ahead_days`, `booking_url`, `booking_notes`, `last_verified_at`; seed hard-to-book places first (Last Supper, Uffizi, Colosseum underground, Borghese)
+- [ ] Time: `timezone` (IANA) on cities and places; events as `timestamptz` + venue zone; itinerary times local + city zone
+- [ ] `google_place_id` on every experience
+- [ ] Sliders → `smallint` 0–10, check constraint, default 5 (convert existing 0–100 data and scoring code)
+- [ ] Backfill tags for all 10 countries (Italy first and deepest)
+- [ ] Frontend: format itinerary times in destination zone; "book by" date on each day
+
+## Phase 3 — Cost guardrails and caching
+
+- [ ] `api_usage` table (per checklist, `cost_usd_micros`, index on `(user_id, created_at)`) replaces `generation_logs`
+- [ ] Price table per model; cost computed at write time; daily per-user totals view
+- [ ] Upstash Ratelimit: 5 full generations, 20 single-day regenerations per user per day (today: 10/40, in memory)
+- [ ] `max_tokens` cap on every call; Sonnet 5.5 for full itineraries, Haiku 5.5 for single-day swaps and parsing (separate env vars)
+- [ ] Prompt order: country context first so Claude's prompt cache hits; log cache read/write tokens
+- [ ] Redis: built country context with sliding TTL; whole itineraries by hash of country + dates + sliders
+- [ ] **(you)** Upstash for Redis via Vercel Marketplace; monthly spend limit in the Anthropic console; budget alerts on Google Cloud and Mapbox
+
+## Phase 4 — Live data (Vercel Cron + `packages/integrations`)
+
+Events
+- [ ] **(you)** Ticketmaster Discovery API key
+- [ ] Daily cron: events for live countries, next 6 months; dedupe on name + start date + city; Redis per country/month, 24 h
+- [ ] Hand-seed recurring Italy festivals and sagre; match events to trip days by city + date overlap
+- [ ] Remove the Eventbrite scraper plans (`scraper:run` placeholder)
+
+Weather (Open-Meteo, credit line wherever shown)
+- [ ] `weather_snapshots` table; historical averages at generation time
+- [ ] Daily cron for trips starting within 14 days; forecasts cached in Redis for a few hours
+- [ ] Swap rules: rain probability / heat vs each day's `setting` tags → suggestion (never automatic)
+
+Opening hours (Google Places API, New)
+- [ ] **(you)** Enable Places API (New), budget alert, daily quota cap
+- [ ] Field mask: hours, special hours, business status only (check SKU tier first)
+- [ ] Weekly refresh; recheck every place in a trip 7 days before start; flag closed-day and closure conflicts
+- [ ] Check Google's caching terms for non-ID fields
+
+## Phase 5 — Group features
+
+- [ ] Invite by link; owner/editor/viewer enforced by RLS
+- [ ] Per-person sliders; AI blends them and labels whose day is whose
+- [ ] Thumbs up/down per activity; plan updates from votes
+- [ ] Availability: friends mark dates; app suggests best window
+- [ ] Per-person cost estimate; budget level the whole group can afford
+- [ ] Live updates with Supabase Realtime; comments per day
+- [ ] Weather swap approval UI; book-by reminders to the group
+- [ ] Calendar export (.ics); share page preview image (Open Graph)
+
+## Phase 6 — Wish lists
+
+- [ ] `wishlist_items`; heart button on activity cards, community trips, quick plans
+- [ ] Paste a TikTok/Instagram link to add a place (cheap model parses it)
+- [ ] Private by default, shared per trip; group view merges lists with counts
+- [ ] Generation ranks places on several friends' lists first (`packages/ml`)
+
+## Phase 7 — Quick 1-day plans (beta, 5 US cities)
+
+- [ ] NYC, Chicago, Miami, LA, San Diego with IANA zones and service areas; "Beta" label
+- [ ] "Plan near me" button → location popup (never on page load), one-line reason, city picker fallback
+- [ ] Round coordinates to ~1 km; store only city + zone
+- [ ] Curated places per city with the same tags; Google Places nearby search to fill gaps (cached, logged)
+- [ ] Inputs: time window, distance mode, group, sliders; live weather, open now, events today
+- [ ] Shareable like full trips
+
+## Phase 8 — Community trips
+
+- [ ] "Make public" (hide names; exact dates optional); browse by country, length, budget, tags
+- [ ] Like, save (→ wish list), copy with own dates/group/sliders; group vote between trips
+- [ ] Ranking: likes + copies weighted to recent activity; new-trip boost; report + hide until reviewed
+- [ ] RLS: public trips readable by anyone, editable only by owner
+
+## Phase 9 — Learning from usage (`packages/ml`)
+
+- [ ] `interactions` table, index on `(target_type, target_id)`; log like, save, vote, copy, swap, kept, rating, view
+- [ ] Bayesian-average popularity per experience and trip; blend with slider fit
+- [ ] Keep slots for less-known places, more when the hidden-gems slider is high
+- [ ] Embeddings in Supabase `pgvector`; per-user taste vectors; similar-place recommendations (replaces the placeholder in `embeddings.ts`)
+- [ ] Weekly offline evaluation: recommended vs random places, liked/kept rate
+
+## Later / not committed
+
+Swap for similar nearby · rest days by pace · travel-day handling · packing list ·
+local practical notes · crowd/safety notes · expense splitting · trip recap ·
+Today view · offline PWA · "running late" reshuffle · iPhone app with share
+sheet · PredictHQ · Supabase Pro at public launch · Open-Meteo paid plan once
+the app earns money.

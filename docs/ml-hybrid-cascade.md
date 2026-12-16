@@ -10,7 +10,7 @@
 
 ### Layer 1: Rule-Based Scoring (Current) ✅
 
-**File:** `src/lib/itinerary/scoring.ts`
+**File:** `packages/ml/src/scoring.ts`
 
 Deterministic scoring function that ranks experiences based on user preferences and metadata:
 
@@ -63,7 +63,7 @@ score = Σ(preference_weight × slider / 100)
 
 ### Layer 2: Embeddings Refinement (Scaffolded)
 
-**File:** `src/lib/itinerary/cascade.ts::refineWithEmbeddings()`
+**File:** `packages/ml/src/cascade.ts::refineWithEmbeddings()`
 
 **Placeholder:** Currently returns the Layer 1 output unchanged.
 
@@ -86,7 +86,7 @@ score = Σ(preference_weight × slider / 100)
 
 ### Layer 3: Claude Fallback (Scaffolded)
 
-**File:** `src/lib/itinerary/cascade.ts::refineWithClaude()`
+**File:** `packages/ml/src/cascade.ts::refineWithClaude()`
 
 **Placeholder:** Currently returns Layer 1/2 output unchanged.
 
@@ -124,7 +124,7 @@ Return the optimized itinerary as JSON."
 
 ## Testing
 
-**File:** `src/lib/itinerary/scoring.test.ts`
+**File:** `packages/ml/src/scoring.test.ts`
 
 25 tests covering:
 
@@ -159,9 +159,9 @@ npm test
 
 ## Files
 
-- `src/lib/itinerary/scoring.ts` — scoring engine + quality calc
-- `src/lib/itinerary/scoring.test.ts` — comprehensive tests
-- `src/lib/itinerary/cascade.ts` — orchestrator + Layer 1–3 stubs
+- `packages/ml/src/scoring.ts` — scoring engine + quality calc
+- `packages/ml/src/scoring.test.ts` — comprehensive tests
+- `packages/ml/src/cascade.ts` — orchestrator + Layer 1–3 stubs
 - (Layer 3 integration TBD in `/api/generate`)
 
 ---

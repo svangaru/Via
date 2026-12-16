@@ -9,19 +9,19 @@ Mexico, Japan, Greece, Thailand, Portugal). The architecture already supports
 multi-country:
 - `country_experiences` is **LIST-partitioned by `countryId`** (one partition per
   country, plus a `DEFAULT` safety-net partition). The partitioned DDL lives in
-  `prisma/migrations/20260616120000_partition_country_experiences/`.
+  `packages/db/prisma/migrations/20260616120000_partition_country_experiences/`.
 - The seed creates each country's partition automatically — no migration needed
   to add a country anymore.
 - Globe, wizard, mock-engine flavor, and the itinerary view are country-aware via
-  `COUNTRY_FLAVOR` in `src/lib/constants.ts`.
+  `COUNTRY_FLAVOR` in `packages/core/src/constants.ts`.
 
 ## Step 1: Add the country data file
 
-Create `prisma/seed/countries/{name}.ts` exporting a `CountrySeed` (see the
-`CountrySeed` type in `prisma/seed/lib/types.ts`). Costs/coords are plain numbers.
+Create `packages/db/prisma/seed/countries/{name}.ts` exporting a `CountrySeed` (see the
+`CountrySeed` type in `packages/db/prisma/seed/lib/types.ts`). Costs/coords are plain numbers.
 
 ```typescript
-// prisma/seed/countries/croatia.ts
+// packages/db/prisma/seed/countries/croatia.ts
 import type { CountrySeed } from "../lib/types";
 
 export const croatia: CountrySeed = {
@@ -45,7 +45,7 @@ export const croatia: CountrySeed = {
 };
 ```
 
-Then register it in `prisma/seed/countries/index.ts`:
+Then register it in `packages/db/prisma/seed/countries/index.ts`:
 
 ```typescript
 import { croatia } from "./croatia";
@@ -57,7 +57,7 @@ Run `pnpm db:seed`. The seed upserts the country, **creates its partition**
 
 ## Step 2: Add country-aware flavor + globe entry
 
-In `src/lib/constants.ts`:
+In `packages/core/src/constants.ts`:
 - Add a `COUNTRY_FLAVOR["HR"]` entry (name, flag, transport mode/note, accom area,
   local tips) so the mock engine and UI aren't generic for it.
 - In `GLOBE_COUNTRIES`, set the country's `active: true` (or add it if missing).

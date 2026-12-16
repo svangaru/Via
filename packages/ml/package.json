@@ -1,0 +1,26 @@
+{
+  "name": "@via/ml",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Experience scoring, the rules\u2192embeddings\u2192Claude cascade, and future recommendations. No network or DB access.",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "lint": "eslint src --ext .ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@via/core": "workspace:*",
+    "@via/db": "workspace:*"
+  },
+  "devDependencies": {
+    "@prisma/client": "^6.19.3",
+    "@types/node": "^20",
+    "eslint": "^8",
+    "eslint-config-next": "14.2.25",
+    "typescript": "^5",
+    "vitest": "^4.1.8"
+  }
+}
