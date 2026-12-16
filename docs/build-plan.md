@@ -56,10 +56,11 @@ Dependency direction: `core` ← `db` ← `ml` (types only) / `integrations` ←
 - [x] Middleware refreshes the session; `/plan`, `/trip/*`, `/globe` redirect to sign-in
 - [ ] **(you)** Supabase → Authentication → Google: paste the Google client ID/secret; add Supabase's callback URL to the Google OAuth client
 
-## Redesign (between Phase 1 and Phase 2)
+## Redesign (between Phase 1 and Phase 2) ✅
 
-- [ ] New visual design for landing, globe, wizard, trip view, sign-in and share page
-- [ ] Shared UI components in `apps/web` so later screens (votes, wish lists, quick plans) reuse them
+- [x] New visual design for landing, globe, wizard, trip view, sign-in and share page (ink, graphite, linen, sand, one emerald accent; Inter Tight + JetBrains Mono)
+- [x] Shared UI components in `apps/web` (`components/ui/primitives.tsx`, `SiteHeader.tsx`) so later screens (votes, wish lists, quick plans) reuse them
+- [x] Google Identity Services sign-in (`signInWithIdToken`) so Google's consent screen shows the site's domain
 
 ## Phase 2 — Data model
 
