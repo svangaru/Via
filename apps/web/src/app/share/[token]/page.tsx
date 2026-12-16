@@ -21,6 +21,10 @@ export default async function SharePage({ params }: { params: { token: string } 
   const t = dbToTripInput(shared.trip, shared.trip.preferences);
   const primaryCode = t.countries[0] ?? "IT";
   const { experiences } = await assembleGroundingContext(t.countries, t.startDate, t.endDate);
+  const cityCoords: Record<string, { lat: number; lng: number }> = {};
+  for (const e of experiences) {
+    if (!(e.city in cityCoords)) cityCoords[e.city] = { lat: e.lat, lng: e.lng };
+  }
 
   return (
     <main className="min-h-screen bg-white">
@@ -44,7 +48,8 @@ export default async function SharePage({ params }: { params: { token: string } 
         initialDays={shared.days}
         engineModel="shared"
         events={[]}
-        cityCoords={{}}
+        cityCoords={cityCoords}
+        mapboxToken={process.env.NEXT_PUBLIC_MAPBOX_TOKEN || null}
         bookings={bookingIndex(experiences)}
         timezones={shared.timezones}
         readOnly

@@ -24,6 +24,7 @@ export function ItineraryView({
   events,
   cityCoords,
   headline,
+  mapboxToken = null,
   bookings = {},
   timezones = {},
   readOnly = false,
@@ -40,6 +41,8 @@ export function ItineraryView({
     countryName: string;
     countryCode: string;
   };
+  /** Mapbox public token, read on the server at request time. */
+  mapboxToken?: string | null;
   /** Places that need booking ahead, keyed by experience name. */
   bookings?: Record<string, BookingInfo>;
   /** IANA zone per day number. */
@@ -60,11 +63,12 @@ export function ItineraryView({
     return tz ? formatZone(tz, date) : null;
   };
   const total = days.reduce((s, d) => s + (d.daily_total_cost_usd || 0), 0);
-  // Show map if Mapbox token is available (works for all countries)
-  // Otherwise, show SVG map for Italy only
-  const hasMapboxToken = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
-  const showMap = hasMapboxToken || headline.countryCode === "IT";
-  const useMapbox = hasMapboxToken;
+  // Mapbox globe for every country when a token is configured; otherwise the
+  // built-in SVG map, which only exists for Italy.
+  // If Mapbox refuses the token (e.g. billing), Italy falls back to the built-in map.
+  const [mapboxFailed, setMapboxFailed] = useState(false);
+  const useMapbox = Boolean(mapboxToken) && !(mapboxFailed && headline.countryCode === "IT");
+  const showMap = useMapbox || headline.countryCode === "IT";
 
   const toggleLock = (dayNumber: number) => {
     setLocks((prev) => {
@@ -185,7 +189,7 @@ export function ItineraryView({
         <div className="mx-auto max-w-[1280px] px-6 py-12 md:px-10 md:py-16">
           {showMap && view === "map" ? (
             useMapbox ? (
-              <CountryMap days={days} cityCoords={cityCoords} countryName={headline.countryName} />
+              <CountryMap days={days} cityCoords={cityCoords} countryName={headline.countryName} token={mapboxToken!} onFail={() => setMapboxFailed(true)} />
             ) : (
               <ItalyMap days={days} cityCoords={cityCoords} />
             )
