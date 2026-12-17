@@ -9,6 +9,7 @@ import { MiniRouteMap } from "@/components/profile/MiniRouteMap";
 import { Button } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/Toast";
 import { ROLE_LABEL } from "@via/core/roles";
+import { countryImage, imageIndexFor } from "@via/core/country-images";
 
 type Panel = null | "duplicate" | "delete" | "leave";
 
@@ -59,7 +60,12 @@ export function TripCard({ trip }: { trip: ProfileTrip }) {
   return (
     <article className="flex flex-col overflow-hidden rounded border border-line bg-white">
       <Link href={href} className="block" aria-label={`Open ${title}`}>
-        <MiniRouteMap stops={trip.stops} className="w-full" />
+        <MiniRouteMap
+          stops={trip.stops}
+          photo={countryImage(trip.countries[0]?.code ?? "", imageIndexFor(trip.id))}
+          sizes="(min-width: 1024px) 400px, (min-width: 640px) 50vw, 100vw"
+          className="w-full"
+        />
       </Link>
       <div className="flex flex-1 flex-col gap-3 p-5">
         <div>

@@ -4,6 +4,7 @@ import type { PlanCard } from "@via/ml/options";
 import { MiniRouteMap } from "@/components/profile/MiniRouteMap";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { Button } from "@/components/ui/primitives";
+import { countryImage } from "@via/core/country-images";
 
 export interface ShownOption {
   id: string;
@@ -51,7 +52,12 @@ export function PlanChooser({
         <div className={`mt-10 grid gap-6 ${options.length >= 3 ? "lg:grid-cols-3" : options.length === 2 ? "md:grid-cols-2" : ""}`}>
           {options.map(({ id, card }, i) => (
             <article key={id} className="flex flex-col border border-line" aria-label={`Route ${i + 1}`}>
-              <MiniRouteMap stops={card.stops} className="w-full" />
+              <MiniRouteMap
+                stops={card.stops}
+                photo={countryImage(card.stops[0]?.countryCode ?? "", i)}
+                sizes="(min-width: 1024px) 400px, (min-width: 768px) 50vw, 100vw"
+                className="w-full"
+              />
               <div className="flex flex-1 flex-col p-6">
                 <p className="text-[15px] font-medium leading-snug">
                   {card.stops
