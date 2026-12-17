@@ -47,6 +47,16 @@ describe("dayLeanings", () => {
     expect(out[4]).toBeUndefined();
   });
 
+  it("caps how many days one person gets, keeping their strongest", () => {
+    const days = Array.from({ length: 8 }, (_, i) => ({
+      day_number: i + 1,
+      categories: i === 5 ? ["cultural", "cultural", "cultural"] : ["cultural", "food"],
+    }));
+    const out = dayLeanings(days, voices, base);
+    expect(Object.values(out).filter((l) => l.name === "Ana")).toHaveLength(2);
+    expect(out[6]?.name).toBe("Ana");
+  });
+
   it("labels nothing with one person", () => {
     expect(dayLeanings([{ day_number: 1, categories: ["beach"] }], [voices[0]], base)).toEqual({});
   });

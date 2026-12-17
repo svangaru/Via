@@ -69,7 +69,10 @@ const THEME: Partial<Record<PrefKey, string>> = {
  * Days that suit one person clearly more than the others ("Day 3 is for Sam's
  * beach day"). A day leans to someone when the places' categories score at
  * least 2 points (of 10) higher on their sliders than on the others' average.
- * Only with two or more people's sliders.
+ * Each person keeps only their strongest days, at most one in every two trip
+ * days shared among the people (2 each on an 8-day trip for two), so a city
+ * full of museums doesn't label every day for the museum lover. Only with two
+ * or more people's sliders.
  */
 export function dayLeanings(
   days: { day_number: number; categories: string[] }[],
@@ -77,7 +80,8 @@ export function dayLeanings(
   base: Preferences,
 ): Record<number, DayLeaning> {
   if (voices.length < 2) return {};
-  const out: Record<number, DayLeaning> = {};
+  const perPerson = Math.max(1, Math.floor(days.length / (2 * voices.length)));
+  const candidates: { day: number; voice: number; margin: number; theme: string }[] = [];
   for (const day of days) {
     const keys = day.categories.map((c) => CATEGORY_TO_PREF[c]).filter((k): k is PrefKey => !!k);
     if (keys.length === 0) continue;
@@ -100,7 +104,15 @@ export function dayLeanings(
     const top = [...counts.entries()].sort(
       (a, b) => b[1] - a[1] || (voices[best].prefs[b[0]] ?? 0) - (voices[best].prefs[a[0]] ?? 0),
     )[0][0];
-    out[day.day_number] = { userId: voices[best].userId, name: voices[best].name, theme: THEME[top] ?? "favourite" };
+    candidates.push({ day: day.day_number, voice: best, margin, theme: THEME[top] ?? "favourite" });
+  }
+  const out: Record<number, DayLeaning> = {};
+  const used = new Map<number, number>();
+  for (const c of candidates.sort((a, b) => b.margin - a.margin || a.day - b.day)) {
+    if ((used.get(c.voice) ?? 0) >= perPerson) continue;
+    used.set(c.voice, (used.get(c.voice) ?? 0) + 1);
+    const v = voices[c.voice];
+    out[c.day] = { userId: v.userId, name: v.name, theme: c.theme };
   }
   return out;
 }
