@@ -80,6 +80,11 @@ Migration `20261217120000_phase2_data_model`; seed details in `packages/db/prism
 
 ## Phase 3 — Cost guardrails and caching
 
+First, while the data model is still fresh (groundwork for Phase 10, no UI yet):
+- [ ] Migration: `trip_mode` enum on `trips` (default `default`; values for all nine modes)
+- [ ] `trip_mode_answers` table: `trip_id`, `user_id`, `mode`, `answers` (JSON); keyed by user so group modes need no migration later; RLS like other trip children
+- [ ] `modes` on experiences, backfilled from existing tags and categories (photography → photography, beach/wellness → relaxing, and so on)
+
 Also: record which cascade layer (rules / embeddings / claude) produced each trip; `modelVersion` names the Claude model today even when Claude never ran.
 
 
@@ -92,6 +97,9 @@ Also: record which cascade layer (rules / embeddings / claude) produced each tri
 - [ ] **(you)** Upstash for Redis via Vercel Marketplace; monthly spend limit in the Anthropic console; budget alerts on Google Cloud and Mapbox
 
 ## Phase 4 — Live data (Vercel Cron + `packages/integrations`)
+
+Scheduled jobs run on Vercel Cron (daily or weekly, which the Hobby plan allows). Move a job to
+Upstash QStash only if it needs retries, fan-out per trip or runs longer than a function can.
 
 Events
 - [ ] **(you)** Ticketmaster Discovery API key
@@ -135,6 +143,7 @@ Opening hours (Google Places API, New)
 - [ ] Round coordinates to ~1 km; store only city + zone
 - [ ] Curated places per city with the same tags; Google Places nearby search to fill gaps (cached, logged)
 - [ ] Inputs: time window, distance mode, group, sliders; live weather, open now, events today
+- [ ] Mapbox Directions for walk/transit/drive times between stops (costs logged in `api_usage`); Mapbox Search Box for the city and place pickers
 - [ ] Shareable like full trips
 
 ## Phase 8 — Community trips
@@ -151,6 +160,39 @@ Opening hours (Google Places API, New)
 - [ ] Keep slots for less-known places, more when the hidden-gems slider is high
 - [ ] Embeddings in Supabase `pgvector`; per-user taste vectors; similar-place recommendations (replaces the placeholder in `embeddings.ts`)
 - [ ] Weekly offline evaluation: recommended vs random places, liked/kept rate
+
+## Phase 10 — Trip modes
+
+The user picks a reason for the trip first; the globe lights up the best places for that reason on
+their dates, and the itinerary follows that activity's rhythm. One engine runs every mode from a
+config. Configs for all nine modes; two or three launch first (recommended: Relaxing, Cultural,
+Photography, since they reuse existing data). Data groundwork lands at the start of Phase 3.
+
+| Mode | Key questions | What changes | New data |
+| --- | --- | --- | --- |
+| Default | none | today's flow | none |
+| Relaxing | pace, how many bases | low pace, 1–2 bases, few transfers, open afternoons | none |
+| Cultural / new country | first visit? | etiquette, phrases, festivals on your dates, sights plus local spots | none |
+| Romantic | occasion | dinner reservations, sunset spots, boutique stays | none |
+| Photography | landscape/street/astro; drone | golden and blue hour, cloud cover, moon phase, crowd-free times, drone rules | sun/moon times (computed); drone rules per country |
+| Skiing / snowboarding | skill, park or backcountry, gear, lift pass | early starts, rest days, après-ski, snowfall | resorts table |
+| Mountaineering | experience, guided or not, altitude history | acclimatization and weather buffer days, huts, permits, guides | curated peaks, routes, huts, permits |
+| Camping | car, backpacking or glamping | campsite each night, permit dates, gear list, fire rules | campgrounds table |
+| Golf | handicap, rounds, walking or cart | tee times, book-ahead dates, green fees, non-golf time | courses table |
+
+Mode config (Zod, in `packages/core`): `questions`, `slider_presets` (values and hidden sliders),
+`destination_scoring` (season-aware globe ranking), `data_sources`, `generator_rules`, `day_shape`.
+
+- [ ] Mode config type and registry in `packages/core`
+- [ ] "What's this trip for?" step before the globe (Default keeps today's flow)
+- [ ] Destination scoring per mode drives globe highlighting, season-aware
+- [ ] A few mode questions; slider presets and hidden sliders per mode
+- [ ] Generator (cascade + prompt) reads each mode's rules and day shape
+- [ ] Sun and moon times per day from coordinates and date (photography)
+- [ ] Mountaineering safety: always recommend guides, clear "not a safety source" note, no route advice beyond curated data
+- [ ] Log which modes get picked (feeds Phase 9)
+- [ ] **(you)** Decide which two or three modes launch first
+- Later: mixed-reason group trips and a romantic surprise mode (partner's view hides the plan); answers are already stored per user
 
 ## Later / not committed
 
