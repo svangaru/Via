@@ -29,6 +29,17 @@ export function dateOverlaps(d: string, start: string, end: string): boolean {
   return d >= start && d <= end;
 }
 
+/**
+ * Today's date as `YYYY-MM-DD` in the runtime's own time zone (the traveler's,
+ * when called in the browser). Not UTC: late evening in the US is still today.
+ */
+export function todayIso(now: Date = new Date()): string {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
 /** Convert a JS Date (from Prisma DATE) to an ISO `YYYY-MM-DD` string. */
 export function toIsoDate(date: Date): string {
   return date.toISOString().slice(0, 10);

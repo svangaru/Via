@@ -12,7 +12,8 @@ import {
   defaultCity,
 } from "@via/core/constants";
 import { CityField } from "@/components/wizard/CityField";
-import { formatDate, daysBetween } from "@via/core/dates";
+import { formatDate, daysBetween, addDays, todayIso } from "@via/core/dates";
+import { AIRPORT_CODE } from "@via/core/api/schemas";
 import type { Preferences, TripInput, GenerationEngine } from "@via/core/types";
 import { streamPost } from "@/lib/sse-client";
 import {
@@ -39,6 +40,11 @@ const STEP_BLURBS = [
 ];
 
 const FIELD = "via-field";
+
+/** "a, b and c" */
+function listJoin(items: string[]): string {
+  return items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
 const LABEL = "mb-2 block text-sm font-medium text-ink";
 
 type GenEvent =
@@ -62,9 +68,12 @@ export function Wizard({ initialCountries }: { initialCountries: string[] }) {
   const [hydrated, setHydrated] = useState(false);
   const [resumePending, setResumePending] = useState(false);
 
+  // "Today" is the traveler's local date. The server's guess is replaced on
+  // mount so the field never starts on yesterday (or tomorrow) near midnight.
+  const [today, setToday] = useState(() => todayIso());
   const [trip, setTrip] = useState<TripInput>({
-    startDate: "2026-06-20",
-    endDate: "2026-06-27",
+    startDate: todayIso(),
+    endDate: addDays(todayIso(), 7),
     startCity: defaultCity(initialCountries[0] ?? "IT") || "Rome",
     endCity: "",
     returnTrip: true,
@@ -84,12 +93,21 @@ export function Wizard({ initialCountries }: { initialCountries: string[] }) {
 
   // After mount, rehydrate any saved wizard state and resume intent.
   useEffect(() => {
+    const now = todayIso();
+    setToday(now);
     const savedState = loadWizardState();
+    // A saved draft whose start date has passed keeps its length but starts today.
+    const freshDates = (t: TripInput): TripInput => {
+      if (t.startDate >= now) return t;
+      const length = Math.max(1, daysBetween(t.startDate, t.endDate) - 1);
+      return { ...t, startDate: now, endDate: addDays(now, length) };
+    };
     if (savedState) {
-      setTrip(savedState.trip);
+      setTrip(freshDates(savedState.trip));
       setPrefs(savedState.prefs);
       setStep(savedState.step);
     }
+    else setTrip((t) => ({ ...t, startDate: now, endDate: addDays(now, 7) }));
     if (consumeResumeGeneration()) setResumePending(true);
     setHydrated(true);
   }, []);
@@ -102,12 +120,18 @@ export function Wizard({ initialCountries }: { initialCountries: string[] }) {
   const primaryCode = trip.countries[0] ?? "IT";
   const flavor = countryFlavor(primaryCode);
   const totalDays = daysBetween(trip.startDate, trip.endDate);
+  const originOk = AIRPORT_CODE.test(trip.originAirport);
+  const arrivalOk = AIRPORT_CODE.test(trip.arrivalAirport);
+  // What still blocks step 1, in plain words, shown next to Continue.
+  const step0Missing = [
+    trip.startDate < today && "a start date from today on",
+    (totalDays < 3 || totalDays > 365) && "an end date 2 to 364 days after the start",
+    !trip.startCity.trim() && "a start city",
+    !originOk && "your departing airport",
+    !arrivalOk && "your arriving airport",
+  ].filter((m): m is string => Boolean(m));
   const stepValid = [
-    totalDays >= 3 &&
-      totalDays <= 365 &&
-      trip.startCity.trim().length > 0 &&
-      trip.originAirport.trim().length > 0 &&
-      trip.arrivalAirport.trim().length > 0,
+    step0Missing.length === 0,
     trip.groupSize >= 1,
     true, // Experiences sliders
     true, // Style & Stays sliders
@@ -263,8 +287,18 @@ export function Wizard({ initialCountries }: { initialCountries: string[] }) {
                     id="start-date"
                     type="date"
                     className={FIELD}
+                    required
+                    min={today}
                     value={trip.startDate}
-                    onChange={(e) => setTrip({ ...trip, startDate: e.target.value })}
+                    onChange={(e) => {
+                      const startDate = e.target.value;
+                      // Keep the trip length when the start moves past the end.
+                      const endDate =
+                        startDate && startDate >= trip.endDate
+                          ? addDays(startDate, Math.max(2, totalDays - 1))
+                          : trip.endDate;
+                      setTrip({ ...trip, startDate, endDate });
+                    }}
                   />
                 </div>
                 <div>
@@ -273,6 +307,8 @@ export function Wizard({ initialCountries }: { initialCountries: string[] }) {
                     id="end-date"
                     type="date"
                     className={FIELD}
+                    required
+                    min={trip.startDate ? addDays(trip.startDate, 2) : today}
                     value={trip.endDate}
                     onChange={(e) => setTrip({ ...trip, endDate: e.target.value })}
                   />
@@ -307,26 +343,50 @@ export function Wizard({ initialCountries }: { initialCountries: string[] }) {
                 <p className="via-label mb-5">Flights</p>
                 <div className="grid gap-5 sm:grid-cols-2">
                   <div>
-                    <label htmlFor="origin" className={LABEL}>Departing airport</label>
+                    <label htmlFor="origin" className={LABEL}>
+                      Departing airport <span className="text-graphite-500">(required)</span>
+                    </label>
                     <input
                       id="origin"
                       className={FIELD}
                       placeholder="e.g. JFK"
+                      required
+                      autoComplete="off"
+                      spellCheck={false}
+                      aria-invalid={trip.originAirport.length === 3 && !originOk}
+                      aria-describedby="origin-hint"
                       value={trip.originAirport}
-                      maxLength={8}
-                      onChange={(e) => setTrip({ ...trip, originAirport: e.target.value.toUpperCase() })}
+                      maxLength={3}
+                      onChange={(e) =>
+                        setTrip({ ...trip, originAirport: e.target.value.toUpperCase().replace(/[^A-Z]/g, "") })
+                      }
                     />
+                    <p id="origin-hint" className="mt-1.5 text-xs text-graphite-500">
+                      3-letter airport code
+                    </p>
                   </div>
                   <div>
-                    <label htmlFor="arrival" className={LABEL}>Arriving airport</label>
+                    <label htmlFor="arrival" className={LABEL}>
+                      Arriving airport <span className="text-graphite-500">(required)</span>
+                    </label>
                     <input
                       id="arrival"
                       className={FIELD}
                       placeholder="e.g. FCO"
+                      required
+                      autoComplete="off"
+                      spellCheck={false}
+                      aria-invalid={trip.arrivalAirport.length === 3 && !arrivalOk}
+                      aria-describedby="arrival-hint"
                       value={trip.arrivalAirport}
-                      maxLength={8}
-                      onChange={(e) => setTrip({ ...trip, arrivalAirport: e.target.value.toUpperCase() })}
+                      maxLength={3}
+                      onChange={(e) =>
+                        setTrip({ ...trip, arrivalAirport: e.target.value.toUpperCase().replace(/[^A-Z]/g, "") })
+                      }
                     />
+                    <p id="arrival-hint" className="mt-1.5 text-xs text-graphite-500">
+                      3-letter airport code
+                    </p>
                   </div>
                 </div>
                 <div className="mt-5 grid gap-5 sm:grid-cols-3">
@@ -577,6 +637,9 @@ export function Wizard({ initialCountries }: { initialCountries: string[] }) {
               </Button>
             )}
           </div>
+          <p className="mt-4 min-h-[20px] text-right text-sm text-graphite-500" aria-live="polite">
+            {step === 0 && step0Missing.length > 0 ? `To continue, add ${listJoin(step0Missing)}.` : ""}
+          </p>
         </main>
       </div>
       {toast}
