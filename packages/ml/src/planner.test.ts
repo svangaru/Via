@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_PREFS } from "@via/core/constants";
 import { itinerarySchema } from "@via/core/itinerary/schema";
 import type { ExperienceContext, TripInput } from "@via/core/types";
-import { estimateLeg, planForPrompt, planToItinerary, planTrip, type PlanInput } from "./planner";
+import { estimateLeg, planForPrompt, planToItinerary, planTrip, usualStay, type PlanInput } from "./planner";
 
 /** A small made-up country: Alpha and Beta close together, Gamma far away. */
 function place(
@@ -176,5 +176,35 @@ describe("planToItinerary", () => {
       expect(d.daily_total_cost_usd).toBe(sum);
     }
     expect(itinerary[itinerary.length - 1].accommodation.est_cost_per_night_usd).toBe(0);
+  });
+});
+
+describe("city stay data", () => {
+  it("uses each city's typical stay, shifted a day by pace, never below its minimum", () => {
+    expect(usualStay({ city: "Rome", countryCode: "IT" }, 5)).toBe(3);
+    expect(usualStay({ city: "Rome", countryCode: "IT" }, 2)).toBe(4);
+    expect(usualStay({ city: "Rome", countryCode: "IT" }, 9)).toBe(2);
+    expect(usualStay({ city: "Siena", countryCode: "IT" }, 9)).toBe(1);
+    expect(usualStay({ city: "São Paulo", countryCode: "br" }, 5)).toBe(2);
+  });
+
+  it("falls back to the pace default for cities without data", () => {
+    expect(usualStay({ city: "Alpha", countryCode: "IT" }, 2)).toBe(4);
+    expect(usualStay({ city: "Alpha", countryCode: "IT" }, 5)).toBe(3);
+    expect(usualStay({ city: "Alpha", countryCode: "IT" }, 8)).toBe(2);
+  });
+});
+
+describe("estimateLeg", () => {
+  const prefs = { ...DEFAULT_PREFS };
+  const istanbul = { city: "Istanbul", countryCode: "TR", lat: 41.01, lng: 28.98 };
+  const goreme = { city: "Göreme", countryCode: "TR", lat: 38.64, lng: 34.83 };
+
+  it("flies when the ground trip would take over six hours", () => {
+    expect(estimateLeg(istanbul, goreme, prefs).mode).toBe("flight");
+  });
+
+  it("stays on the ground for travelers who avoid flying", () => {
+    expect(estimateLeg(istanbul, goreme, { ...prefs, minFlights: 9 }).mode).not.toContain("flight");
   });
 });

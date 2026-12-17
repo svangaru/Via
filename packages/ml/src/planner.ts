@@ -20,6 +20,7 @@
 
 import { addDays, daysBetween, dateOverlaps } from "@via/core/dates";
 import { countryFlavor } from "@via/core/constants";
+import { cityStay } from "@via/core/stays";
 import type { EventContext, ExperienceContext, Preferences, TripInput } from "@via/core/types";
 import type { Itinerary, ItineraryDay } from "@via/core/itinerary/schema";
 import { scorePlaces, type ScoredPlace } from "./scoring";
@@ -127,20 +128,25 @@ export function estimateLeg(
   const usual = countryFlavor(from.countryCode).transportMode.toLowerCase();
   const avoidsFlights = (prefs.minFlights ?? 5) >= 7;
 
-  let mode = usual;
-  if (usual.includes("flight") && km < 450) mode = "bus or car";
-  if (!usual.includes("flight") && km > 750 && !avoidsFlights) mode = "flight";
-  if (mode.includes("flight") && avoidsFlights) mode = usual.includes("flight") ? "bus or car" : usual;
-
-  let hours: number;
-  if (mode.includes("flight")) hours = 2.5 + km / 700;
-  else if (mode.includes("train")) hours = 0.5 + km / 110;
-  else if (mode.includes("ferry")) hours = 1 + km / 35;
-  else if (mode.includes("bus")) hours = 0.5 + km / 70;
-  else hours = km / 75;
+  const groundMode = usual.includes("flight") ? "bus or car" : usual;
+  const groundHours = legHours(groundMode, km);
+  // Fly when the ground trip is a long day (over 6 h) and far enough for a
+  // flight to save time, unless the traveler avoids flying.
+  const fly = !avoidsFlights && km >= 400 && groundHours > 6 && legHours("flight", km) < groundHours;
+  const mode = fly ? "flight" : groundMode;
+  let hours = fly ? legHours("flight", km) : groundHours;
   if (from.countryCode !== to.countryCode) hours += 1;
 
   return { from: from.city, to: to.city, km, hours: Math.round(hours * 10) / 10, mode };
+}
+
+/** Door-to-door hours by mode (flights include getting to and through airports). */
+function legHours(mode: string, km: number): number {
+  if (mode.includes("flight")) return 2.5 + km / 700;
+  if (mode.includes("train")) return 0.5 + km / 110;
+  if (mode.includes("ferry")) return 1 + km / 35;
+  if (mode.includes("bus")) return 0.5 + km / 70;
+  return km / 75;
 }
 
 /** Rough cost per person for a leg, USD. */
@@ -250,15 +256,22 @@ export const PLANNER_TUNING = {
   freeDay: 30,
   /** Penalty per day a base falls short of the pace's usual stay. */
   shortStay: 30,
-  /** Penalty per day a base runs past twice the usual stay. */
-  longStay: 15,
+  /** Penalty per day a base runs past its usual stay (doubled past twice the usual stay). */
+  longStay: 12,
+  /** Penalty for sleeping in a place people usually visit as a day trip. */
+  dayTripBase: 60,
 };
 
-/** Usual days per base for a pace (0 relaxed – 10 packed). */
-function usualStay(pace: number): number {
-  if (pace <= 3) return 4;
-  if (pace <= 6) return 3;
-  return 2;
+/**
+ * Usual days in a base: the city's typical stay from @via/core/stays, one
+ * more on relaxed trips (pace ≤ 3) and one fewer on packed ones (pace ≥ 7),
+ * never below its minimum. Cities without data use 4 / 3 / 2 by pace.
+ */
+export function usualStay(city: { city: string; countryCode: string }, pace: number): number {
+  const data = cityStay(city.countryCode, city.city);
+  if (!data) return pace <= 3 ? 4 : pace <= 6 ? 3 : 2;
+  const shift = pace <= 3 ? 1 : pace >= 7 ? -1 : 0;
+  return Math.max(data.min, data.typical + shift, 1);
 }
 
 /**
@@ -283,15 +296,17 @@ function poolsFor(bases: PlannedCity[], cities: PlannedCity[]): ScoredPlace[][] 
  * could hold. A stop's first day (arrival or travel) holds fewer places than
  * a full day, so places are counted by slot capacity, not three per day.
  */
-function marginalValue(pool: ScoredPlace[], daysSoFar: number, firstDayCap: number, perDay: number): number {
+function marginalValue(pool: ScoredPlace[], daysSoFar: number, firstDayCap: number, perDay: number, usual: number): number {
   const from = daysSoFar === 0 ? 0 : firstDayCap + (daysSoFar - 1) * perDay;
   const size = daysSoFar === 0 ? firstDayCap : perDay;
   const placesValue = pool.slice(from, from + size).reduce((s, p) => s + p.score, 0);
-  // Free time is worth something too: most in a city you've just arrived in,
-  // less each extra day there. Counted only for the part of the day that
-  // has no planned place.
+  // Free time is worth something too: in full up to the city's usual stay
+  // (a day exploring Lisbon is a real day even with no curated place left),
+  // then less each extra day. Counted only for the part of the day that has
+  // no planned place.
   const freeShare = size > 0 ? 1 - Math.min(size, Math.max(0, pool.length - from)) / size : 1;
-  return placesValue + PLANNER_TUNING.freeDay * freeShare / (daysSoFar + 1);
+  const decay = daysSoFar < usual ? 1 : 1 / (daysSoFar - usual + 2);
+  return placesValue + PLANNER_TUNING.freeDay * freeShare * decay;
 }
 
 /** Shares the days among stops, one at a time, to whichever gains most. */
@@ -301,11 +316,12 @@ function allocateDays(
   fixed: (number | null)[],
   firstDayCaps: number[],
   perDay: number,
+  usuals: number[],
 ): { days: number[]; utility: number } {
   const days = pools.map((_, i) => fixed[i] ?? 1);
   let utility = 0;
   pools.forEach((pool, i) => {
-    for (let k = 0; k < days[i]; k++) utility += marginalValue(pool, k, firstDayCaps[i], perDay);
+    for (let k = 0; k < days[i]; k++) utility += marginalValue(pool, k, firstDayCaps[i], perDay, usuals[i]);
   });
   let remaining = totalDays - days.reduce((a, b) => a + b, 0);
   while (remaining > 0) {
@@ -313,7 +329,7 @@ function allocateDays(
     let bestGain = -Infinity;
     pools.forEach((pool, i) => {
       if (fixed[i] !== null) return;
-      const gain = marginalValue(pool, days[i], firstDayCaps[i], perDay);
+      const gain = marginalValue(pool, days[i], firstDayCaps[i], perDay, usuals[i]);
       if (gain > bestGain) {
         bestGain = gain;
         bestIdx = i;
@@ -372,18 +388,25 @@ export function evaluateRoute(
   });
   const fixed = stopCities.map((_, i) => (withReturn && i === stopCities.length - 1 ? returnDays : null));
   const perDay = (prefs.pace ?? 5) <= 3 ? 2 : 3;
-  const { days, utility } = allocateDays(valuePools, totalDays, fixed, caps, perDay);
+  const pace = prefs.pace ?? 5;
+  const usual = stopCities.map((c) => usualStay(c, pace));
+  const { days, utility } = allocateDays(valuePools, totalDays, fixed, caps, perDay, usual);
   const moves = stopCities.length - 1;
-  const usual = usualStay(prefs.pace ?? 5);
-  // Short stays: every base (not the one-day return stop) below the usual stay.
-  const shortfall = days.reduce((sum, d, i) => sum + (fixed[i] === null ? Math.max(0, usual - d) : 0), 0);
-  const overstay = days.reduce((sum, d, i) => sum + (fixed[i] === null ? Math.max(0, d - usual * 2) : 0), 0);
+  // Short stays: every base (not the fixed return stop) below its usual stay.
+  const shortfall = days.reduce((sum, d, i) => sum + (fixed[i] === null ? Math.max(0, usual[i] - d) : 0), 0);
+  const overstay = days.reduce(
+    (sum, d, i) => sum + (fixed[i] === null ? Math.max(0, d - usual[i]) + Math.max(0, d - usual[i] * 2) : 0),
+    0,
+  );
+  // Day-trip places as a base (Versailles, Nara…), unless it's where the trip starts.
+  const dayTripBases = bases.filter((b, i) => i > 0 && cityStay(b.countryCode, b.city)?.dayTrip).length;
   const score =
     utility -
     travelHours * travelWeight(prefs) -
     moves * MOVE_COST -
     shortfall * PLANNER_TUNING.shortStay -
-    overstay * PLANNER_TUNING.longStay;
+    overstay * PLANNER_TUNING.longStay -
+    dayTripBases * PLANNER_TUNING.dayTripBase;
   return { bases, stopCities, pools, days, travelHours, score };
 }
 
