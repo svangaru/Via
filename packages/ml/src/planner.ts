@@ -189,19 +189,19 @@ function normalize(s: string): string {
 const EVENING_CATEGORIES = new Set(["nightlife", "music", "concert", "food", "food_festival"]);
 const MORNING_CATEGORIES = new Set(["hike", "nature", "adventure", "wildlife", "waterfall"]);
 
-function isEveningPlace(p: ExperienceContext): boolean {
+export function isEveningPlace(p: ExperienceContext): boolean {
   const times = p.best_time_of_day ?? [];
   if (times.includes("evening") || times.includes("night")) return true;
   if (times.length > 0) return false;
   return EVENING_CATEGORIES.has(p.category);
 }
 
-function isNightOnly(p: ExperienceContext): boolean {
+export function isNightOnly(p: ExperienceContext): boolean {
   return p.category === "nightlife";
 }
 
 /** How well a place suits a slot, added to its score. */
-function slotFit(p: ExperienceContext, slot: SlotName): number {
+export function slotFit(p: ExperienceContext, slot: SlotName): number {
   const times = p.best_time_of_day ?? [];
   let fit = times.includes(slot) ? 10 : 0;
   if (slot === "morning" && MORNING_CATEGORIES.has(p.category)) fit += 5;

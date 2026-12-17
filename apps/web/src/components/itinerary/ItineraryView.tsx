@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { formatDate, formatLocalDateTime, formatZone } from "@via/core/dates";
 import { bookingsForDay, type BookingInfo } from "@via/core/itinerary/booking";
 import type { ItineraryDay } from "@via/core/itinerary/schema";
@@ -14,6 +15,12 @@ import { useToast } from "@/components/ui/Toast";
 import type { DayTalk } from "@/components/itinerary/DayTalk";
 import type { DayComment, GroupView } from "@/server/group";
 import type { VoteTally } from "@via/core/group";
+import type { AltOption, DayFlex, MoveTarget, ReplanPreview, SlotName } from "@/components/itinerary/SlotFlex";
+
+/** Today's date (YYYY-MM-DD) in a zone. */
+function dateIn(zone: string): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
 
 interface RegenResponse {
   day?: ItineraryDay;
@@ -71,6 +78,80 @@ export function ItineraryView({
   const [votes, setVotes] = useState<Record<string, VoteTally>>(group?.votes ?? {});
   const [comments, setComments] = useState<Record<number, DayComment[]>>(group?.comments ?? {});
   const votable = new Set(group?.votable ?? []);
+  const router = useRouter();
+  // Each day's "today" in its own zone, worked out after mount (no date math in render).
+  const [todayByDay, setTodayByDay] = useState<Record<number, string>>({});
+  useEffect(() => {
+    const out: Record<number, string> = {};
+    for (const d of initialDays) out[d.day_number] = dateIn(timezones[d.day_number] ?? "UTC");
+    setTodayByDay(out);
+  }, [initialDays, timezones]);
+
+  const slotCall = async <T,>(payload: Record<string, unknown>): Promise<T | null> => {
+    try {
+      const res = await fetch(`/api/trips/${tripId}/slot`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Something went wrong");
+      return data as T;
+    } catch (err) {
+      show(err instanceof Error ? err.message : "Something went wrong");
+      return null;
+    }
+  };
+  const applyDays = (changed: ItineraryDay[]) => {
+    const byNumber = new Map(changed.map((d) => [d.day_number, d]));
+    setDays((arr) => arr.map((d) => byNumber.get(d.day_number) ?? d));
+    router.refresh(); // the version list gains the new version
+  };
+  const used = useMemo(() => new Set(days.flatMap((d) => [d.morning.activity, d.afternoon.activity, d.evening.activity])), [days]);
+
+  const flexFor = (d: ItineraryDay): DayFlex | null => {
+    if (readOnly) return null;
+    const today = todayByDay[d.day_number];
+    const dayNumber = d.day_number;
+    return {
+      started: !!today && d.date <= today,
+      today: !!today && d.date === today,
+      used,
+      alternatives: async (slot: SlotName, exclude: string[]) =>
+        (await slotCall<{ alternatives: AltOption[] }>({ action: "alternatives", dayNumber, slot, exclude }))?.alternatives ?? null,
+      swap: async (slot, to, reason) => {
+        const r = await slotCall<{ day: ItineraryDay }>({ action: "swap", dayNumber, slot, to, reason });
+        if (r) applyDays([r.day]);
+        return !!r;
+      },
+      redo: async (slot, turnedDown) => {
+        const r = await slotCall<{ day: ItineraryDay }>({ action: "redo", dayNumber, slot, turnedDown });
+        if (r) applyDays([r.day]);
+        return !!r;
+      },
+      skip: async (slot) => {
+        const r = await slotCall<{ day: ItineraryDay; moveTargets: MoveTarget[]; replacements: AltOption[] }>({ action: "skip", dayNumber, slot });
+        if (!r) return null;
+        applyDays([r.day]);
+        return { moveTargets: r.moveTargets, replacements: r.replacements };
+      },
+      move: async (slot, toDay, toSlot) => {
+        const r = await slotCall<{ days: ItineraryDay[] }>({ action: "move", dayNumber, slot, toDay, toSlot });
+        if (r) applyDays(r.days);
+        return !!r;
+      },
+      replanPreview: async () => {
+        const at = new Date().toISOString();
+        const r = await slotCall<{ preview: Omit<ReplanPreview, "at">; at: string }>({ action: "replan", dayNumber, at });
+        return r ? { ...r.preview, at: r.at } : null;
+      },
+      replanAccept: async (at) => {
+        const r = await slotCall<{ day: ItineraryDay }>({ action: "replan", dayNumber, at, accept: true });
+        if (r) applyDays([r.day]);
+        return !!r;
+      },
+    };
+  };
 
   const vote = async (placeName: string, value: -1 | 0 | 1) => {
     const before = votes[placeName] ?? { up: 0, down: 0, mine: 0 };
@@ -161,6 +242,7 @@ export function ItineraryView({
       if (!res.ok || !data.day) throw new Error(data.error ?? "Swap failed");
       setDays((arr) => arr.map((d) => (d.day_number === dayNumber ? data.day! : d)));
       dropOffer(dayNumber);
+      router.refresh();
     } catch (err) {
       show(err instanceof Error ? err.message : "Swap failed");
     } finally {
@@ -206,6 +288,7 @@ export function ItineraryView({
       if (!res.ok || !data.day) throw new Error(data.error ?? "Regeneration failed");
       setDays((arr) => arr.map((d) => (d.day_number === dayNumber ? data.day! : d)));
       dropOffer(dayNumber);
+      router.refresh();
     } catch (err) {
       show(err instanceof Error ? err.message : "Regeneration failed");
     } finally {
@@ -329,6 +412,7 @@ export function ItineraryView({
                   onDismissSwap={() => dropOffer(d.day_number)}
                   swapLoading={swapDay === d.day_number}
                   talk={talkFor(d.day_number)}
+                  flex={locks.has(d.day_number) ? null : flexFor(d)}
                   bookings={bookingsForDay(d, bookings)}
                   zoneLabel={
                     timezones[d.day_number] && timezones[d.day_number] !== tripZone

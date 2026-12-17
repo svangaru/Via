@@ -6,7 +6,7 @@ import { loadTripAs } from "@/server/trips";
 import { groupPlanning, withoutVotedOut } from "@/server/group";
 import { dbToTripInput } from "@via/db/trip-mapping";
 import { cachedGroundingContext } from "@via/integrations/cache";
-import { loadActiveItinerary, replaceItineraryDay } from "@via/db/persist";
+import { loadActiveItinerary, saveEditedVersion } from "@via/db/persist";
 import { regenerateDay } from "@/server/itinerary/regenerate";
 import {
   assertWithinQuota,
@@ -72,9 +72,16 @@ export async function POST(
       audit: { userId, tripId: params.id },
     });
 
-    await replaceItineraryDay({
-      itineraryId: active.itineraryId,
-      day: result.day,
+    // A new version (phase 5.5), so the traveler can switch back.
+    const before = active.days.find((d) => d.day_number === dayNumber);
+    const versionId = await saveEditedVersion({
+      tripId: params.id,
+      baseItineraryId: active.itineraryId,
+      days: active.days.map((d) =>
+        d.day_number === dayNumber ? { ...result.day, weather_note: result.day.weather_note ?? before?.weather_note, alternates: before?.alternates } : d,
+      ),
+      changedDays: [dayNumber],
+      changeNote: `Redid day ${dayNumber}`,
       experiences,
       events,
     });
@@ -82,7 +89,7 @@ export async function POST(
     await logGeneration({
       userId,
       tripId: params.id,
-      itineraryId: active.itineraryId,
+      itineraryId: versionId,
       kind: "day",
       engine: result.engine,
       source: result.source,
@@ -93,7 +100,7 @@ export async function POST(
       latencyMs: Date.now() - started, // whole request; Claude's own time is in api_usage
     });
 
-    return NextResponse.json({ day: result.day, engine: result.engine });
+    return NextResponse.json({ day: result.day, engine: result.engine, versionId });
   } catch (err) {
     if (err instanceof QuotaExceededError) {
       return NextResponse.json(

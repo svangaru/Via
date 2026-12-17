@@ -115,6 +115,7 @@ function itineraryDayToRow(itineraryId: string, day: ItineraryDay) {
     estimatedCostUsd: day.daily_total_cost_usd,
     tips: [day.local_tip].filter(Boolean),
     weatherNote: day.weather_note ?? null,
+    ...(day.alternates ? { alternates: day.alternates as Prisma.InputJsonValue } : {}),
   };
 }
 
@@ -234,6 +235,7 @@ function toWireDays(days: PersistedDay[]): Itinerary {
     local_tip: d.tips[0] ?? "",
     event_highlight: null,
     ...(d.weatherNote ? { weather_note: d.weatherNote } : {}),
+    ...(d.alternates ? { alternates: d.alternates as ItineraryDay["alternates"] } : {}),
   }));
 }
 
@@ -299,8 +301,10 @@ export interface ItineraryVersion {
   id: string;
   createdAt: string;
   isActive: boolean;
-  /** claude | planner | cache | mock | unknown */
+  /** claude | planner | cache | mock | edit | unknown */
   source: string;
+  /** What an edit changed; null for generated versions. */
+  note: string | null;
 }
 
 /** Every itinerary generated for a trip, newest first. */
@@ -308,13 +312,14 @@ export async function listItineraryVersions(tripId: string): Promise<ItineraryVe
   const rows = await prisma.itinerary.findMany({
     where: { tripId },
     orderBy: { generatedAt: "desc" },
-    select: { id: true, generatedAt: true, isActive: true, generationSource: true },
+    select: { id: true, generatedAt: true, isActive: true, generationSource: true, changeNote: true },
   });
   return rows.map((r) => ({
     id: r.id,
     createdAt: r.generatedAt.toISOString(),
     isActive: r.isActive,
     source: r.generationSource,
+    note: r.changeNote,
   }));
 }
 
@@ -327,4 +332,120 @@ export async function activateItinerary(tripId: string, itineraryId: string): Pr
     await tx.itinerary.update({ where: { id: itineraryId }, data: { isActive: true } });
     return true;
   });
+}
+
+/**
+ * Saves an edit (a slot swap, skip, move, re-plan, weather swap or day redo)
+ * as a new version of the trip (phase 5.5), so the traveler can switch back.
+ * `days` is the whole itinerary after the edit. Unchanged days keep their
+ * event links and zones; the new version becomes current and takes over the
+ * share link, so a link already sent keeps working.
+ */
+export async function saveEditedVersion(params: {
+  tripId: string;
+  /** The version that was edited (normally the current one). */
+  baseItineraryId: string;
+  days: Itinerary;
+  /** Days that changed (their links are worked out again). */
+  changedDays: number[];
+  changeNote: string;
+  experiences: ExperienceContext[];
+  events: EventContext[];
+}): Promise<string> {
+  const { tripId, baseItineraryId, days, changedDays, changeNote, experiences, events } = params;
+  const base = await prisma.itinerary.findFirst({
+    where: { id: baseItineraryId, tripId },
+    include: { days: { include: { events: true } } },
+  });
+  if (!base) throw new Error("Version not found");
+  const baseByDay = new Map(base.days.map((d) => [d.dayNumber, d]));
+  const changed = new Set(changedDays);
+  const expByName = new Map(experiences.map((e) => [e.name, e.id]));
+  const eventByName = new Map(events.map((e) => [e.name, e.id]));
+  const zoneFor = await dayTimezoneResolver(experiences);
+
+  const itineraryId = randomUUID();
+  const dayRows: Prisma.ItineraryDayCreateManyInput[] = [];
+  const placeLinks: Prisma.ItineraryDayExperienceCreateManyInput[] = [];
+  const eventLinks: Prisma.ItineraryDayEventCreateManyInput[] = [];
+  for (const day of days) {
+    const id = randomUUID();
+    const before = baseByDay.get(day.day_number);
+    dayRows.push({
+      id,
+      ...itineraryDayToRow(itineraryId, day),
+      weatherNote: day.weather_note ?? before?.weatherNote ?? null,
+      timezone: before?.timezone ?? zoneFor(day),
+      isLocked: before?.isLocked ?? false,
+      ...(day.alternates ? {} : before?.alternates ? { alternates: before.alternates as Prisma.InputJsonValue } : {}),
+    });
+    for (const experienceId of collectExperienceIds(day, expByName)) placeLinks.push({ itineraryDayId: id, experienceId });
+    if (changed.has(day.day_number) && day.event_highlight) {
+      const eventId = eventByName.get(day.event_highlight.name);
+      if (eventId) eventLinks.push({ itineraryDayId: id, eventId });
+    } else {
+      for (const link of before?.events ?? []) eventLinks.push({ itineraryDayId: id, eventId: link.eventId });
+    }
+  }
+
+  await prisma.$transaction(
+    async (tx) => {
+      await tx.itinerary.updateMany({ where: { tripId }, data: { isActive: false } });
+      // The share link follows the current version.
+      if (base.shareToken) await tx.itinerary.update({ where: { id: base.id }, data: { shareToken: null } });
+      await tx.itinerary.create({
+        data: {
+          id: itineraryId,
+          tripId,
+          modelVersion: base.modelVersion,
+          generationSource: "edit",
+          rawPrompt: "",
+          rawResponse: `[edit] ${changeNote}`,
+          changeNote: changeNote.slice(0, 200),
+          isActive: true,
+          shareToken: base.shareToken,
+          isShared: base.isShared,
+          sharedAt: base.sharedAt,
+        },
+        select: { id: true },
+      });
+      await tx.itineraryDay.createMany({ data: dayRows });
+      if (placeLinks.length) await tx.itineraryDayExperience.createMany({ data: placeLinks, skipDuplicates: true });
+      if (eventLinks.length) await tx.itineraryDayEvent.createMany({ data: eventLinks, skipDuplicates: true });
+    },
+    { timeout: 20_000, maxWait: 10_000 },
+  );
+  return itineraryId;
+}
+
+export type PlanChangeKind = "swap" | "slot_redo" | "skip" | "move" | "replan" | "weather_swap";
+/** "missed" (couldn't make it) is kept apart from "didnt_want" (a dislike) for phase 9. */
+export type PlanChangeReason = "didnt_want" | "missed" | "running_late" | "weather" | "other";
+
+export interface PlanChangeRecord {
+  tripId: string;
+  userId: string;
+  itineraryId: string | null;
+  dayNumber: number;
+  slot: "morning" | "afternoon" | "evening" | null;
+  kind: PlanChangeKind;
+  reason: PlanChangeReason;
+  oldPlace: string | null;
+  newPlace: string | null;
+}
+
+/** Logs slot changes for phase 9. Never throws: a logging failure must not undo the edit. */
+export async function logPlanChanges(rows: PlanChangeRecord[]): Promise<void> {
+  if (!rows.length) return;
+  try {
+    await prisma.planChange.createMany({
+      data: rows.map((r) => ({
+        ...r,
+        oldPlace: r.oldPlace?.slice(0, 200) ?? null,
+        newPlace: r.newPlace?.slice(0, 200) ?? null,
+      })),
+    });
+  } catch (err) {
+    console.error("[plan changes] could not log:", err instanceof Error ? err.message : err);
+  }
 }

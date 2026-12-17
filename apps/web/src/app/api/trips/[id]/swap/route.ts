@@ -4,7 +4,7 @@ import { requireUserId, HttpError } from "@/server/session";
 import { loadTripAs } from "@/server/trips";
 import { dbToTripInput } from "@via/db/trip-mapping";
 import { cachedGroundingContext } from "@via/integrations/cache";
-import { loadActiveItinerary, replaceItineraryDay } from "@via/db/persist";
+import { loadActiveItinerary, logPlanChanges, saveEditedVersion } from "@via/db/persist";
 import { applySwap, suggestSwap, usedPlaceNames } from "@via/core/weather-swap";
 
 export const dynamic = "force-dynamic";
@@ -39,8 +39,20 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     }
 
     const updated = applySwap(day, swap, place);
-    await replaceItineraryDay({ itineraryId: active.itineraryId, day: updated, experiences, events });
-    return NextResponse.json({ day: updated });
+    // A new version (phase 5.5), so the traveler can switch back.
+    const versionId = await saveEditedVersion({
+      tripId: params.id,
+      baseItineraryId: active.itineraryId,
+      days: active.days.map((d) => (d.day_number === dayNumber ? updated : d)),
+      changedDays: [dayNumber],
+      changeNote: `Day ${dayNumber} ${slot}: ${swap.from} → ${swap.to} (weather)`,
+      experiences,
+      events,
+    });
+    await logPlanChanges([
+      { tripId: params.id, userId, itineraryId: versionId, dayNumber, slot, kind: "weather_swap", reason: "weather", oldPlace: swap.from, newPlace: swap.to },
+    ]);
+    return NextResponse.json({ day: updated, versionId });
   } catch (err) {
     if (err instanceof HttpError) return NextResponse.json({ error: err.message }, { status: err.status });
     const message = err instanceof Error ? err.message : "Unexpected error";

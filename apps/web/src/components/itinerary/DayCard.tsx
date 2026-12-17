@@ -5,14 +5,31 @@ import type { ItineraryDay } from "@via/core/itinerary/schema";
 import type { DayBooking } from "@via/core/itinerary/booking";
 import type { SwapSuggestion } from "@via/core/weather-swap";
 import { DayComments, VoteButtons, type DayTalk } from "@/components/itinerary/DayTalk";
+import { ReplanToday, SlotControls, type DayFlex, type SlotName } from "@/components/itinerary/SlotFlex";
 
-function Slot({ label, slot, talk }: { label: string; slot: ItineraryDay["morning"]; talk?: DayTalk | null }) {
+function Slot({
+  label,
+  name,
+  day,
+  talk,
+  flex,
+}: {
+  label: string;
+  name: SlotName;
+  day: ItineraryDay;
+  talk?: DayTalk | null;
+  flex?: DayFlex | null;
+}) {
+  const slot = day[name];
   const votable = talk?.votable.has(slot.activity);
   return (
-    <div className="grid grid-cols-1 gap-2 border-b border-line px-6 py-5 sm:grid-cols-[120px_1fr_auto] sm:gap-6 md:px-8">
+    <div className="grid grid-cols-1 gap-2 border-b border-line px-6 py-5 sm:grid-cols-[120px_1fr_auto] sm:gap-x-6 sm:gap-y-3 md:px-8">
       <span className="via-label pt-0.5">{label}</span>
       <div className="min-w-0">
-        <p className="text-[17px] font-medium leading-snug">{slot.activity}</p>
+        <p className={`text-[17px] font-medium leading-snug ${slot.skipped ? "text-graphite-500 line-through" : ""}`}>{slot.activity}</p>
+        {slot.skipped && (
+          <span className="mt-1 inline-flex items-center rounded bg-sand px-2 py-0.5 text-[12px] text-ink">Missed</span>
+        )}
         {slot.tips && <p className="mt-1 text-[15px] leading-[1.45] text-graphite-500">{slot.tips}</p>}
       </div>
       <div className="flex flex-col gap-2 sm:items-end">
@@ -21,6 +38,7 @@ function Slot({ label, slot, talk }: { label: string; slot: ItineraryDay["mornin
         </span>
         {talk && votable && <VoteButtons name={slot.activity} tally={talk.votes[slot.activity]} onVote={talk.onVote} />}
       </div>
+      {flex && <SlotControls day={day} slot={name} label={label} flex={flex} />}
     </div>
   );
 }
@@ -68,6 +86,7 @@ export function DayCard({
   onDismissSwap,
   swapLoading = false,
   talk = null,
+  flex = null,
 }: {
   day: ItineraryDay;
   locked: boolean;
@@ -85,6 +104,8 @@ export function DayCard({
   swapLoading?: boolean;
   /** The group's votes, comments and who the day suits (current version only). */
   talk?: DayTalk | null;
+  /** Slot changes (phase 5.5); null for viewers, old versions and share pages. */
+  flex?: DayFlex | null;
 }) {
   return (
     <article
@@ -182,9 +203,10 @@ export function DayCard({
         </ul>
       )}
 
-      <Slot label="Morning" slot={day.morning} talk={talk} />
-      <Slot label="Afternoon" slot={day.afternoon} talk={talk} />
-      <Slot label="Evening" slot={day.evening} talk={talk} />
+      {flex?.today && <ReplanToday flex={flex} />}
+      <Slot label="Morning" name="morning" day={day} talk={talk} flex={flex} />
+      <Slot label="Afternoon" name="afternoon" day={day} talk={talk} flex={flex} />
+      <Slot label="Evening" name="evening" day={day} talk={talk} flex={flex} />
 
       <footer className="flex flex-wrap items-baseline justify-between gap-4 px-6 py-5 md:px-8">
         <span className="text-[15px] text-graphite-600">

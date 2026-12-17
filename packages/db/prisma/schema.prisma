@@ -141,6 +141,7 @@ model User {
   memberPrefs      TripMemberPreference[]
   activityVotes    ActivityVote[]
   dayComments      DayComment[]
+  planChanges      PlanChange[]
 
   @@map("users")
 }
@@ -243,6 +244,7 @@ model Trip {
   memberPrefs   TripMemberPreference[]
   votes         ActivityVote[]
   comments      DayComment[]
+  planChanges   PlanChange[]
 
   @@index([createdBy])
   @@map("trips")
@@ -308,6 +310,8 @@ model Itinerary {
   shareToken       String?   @unique @db.VarChar(32)
   isShared         Boolean   @default(false)
   sharedAt         DateTime?
+  /// Phase 5.5: what an edit changed ("Swapped Pantheon for Capitoline Museums"); null for generated versions.
+  changeNote       String?   @db.VarChar(200)
 
   trip    Trip              @relation(fields: [tripId], references: [id], onDelete: Cascade)
   days    ItineraryDay[]
@@ -338,6 +342,8 @@ model ItineraryDay {
   isLocked           Boolean  @default(false)
   /// IANA zone of the day's city; itinerary times are local to it.
   timezone           String   @default("UTC") @db.VarChar(64)
+  /// Phase 5.5: 1–2 backups per slot saved at generation ({morning, afternoon, evening} arrays).
+  alternates         Json?
 
   itinerary   Itinerary                @relation(fields: [itineraryId], references: [id], onDelete: Cascade)
   experiences ItineraryDayExperience[]
@@ -609,4 +615,29 @@ model DayComment {
 
   @@index([tripId, dayNumber, createdAt])
   @@map("day_comments")
+}
+
+/// Phase 5.5: every slot change, skip and re-plan, for learning in phase 9.
+/// kind: swap | slot_redo | skip | move | replan | weather_swap.
+/// reason keeps "missed" (couldn't make it) apart from "didnt_want" (a dislike).
+model PlanChange {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tripId      String   @db.Uuid
+  userId      String   @db.Uuid
+  /// The version the change produced.
+  itineraryId String?  @db.Uuid
+  dayNumber   Int
+  slot        String?  @db.VarChar(10)
+  kind        String   @db.VarChar(20)
+  reason      String   @db.VarChar(20)
+  oldPlace    String?  @db.VarChar(200)
+  newPlace    String?  @db.VarChar(200)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tripId, createdAt])
+  @@index([userId, createdAt])
+  @@map("plan_changes")
 }

@@ -93,8 +93,8 @@ export function VersionBar({
             >
               {versions.map((v, i) => (
                 <option key={v.id} value={v.id}>
-                  {v.isActive ? "Current" : `Version ${versions.length - i}`} ·{" "}
-                  {when(v.createdAt)}
+                  {v.isActive ? "Current" : `Version ${versions.length - i}`} · {when(v.createdAt)}
+                  {v.note ? ` · ${v.note.length > 60 ? `${v.note.slice(0, 59)}…` : v.note}` : ""}
                 </option>
               ))}
             </select>

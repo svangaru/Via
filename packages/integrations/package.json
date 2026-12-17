@@ -17,7 +17,8 @@
     "@upstash/redis": "^1.41.1",
     "@via/core": "workspace:*",
     "@via/db": "workspace:*",
-    "@via/ml": "workspace:*"
+    "@via/ml": "workspace:*",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@types/node": "^20",
