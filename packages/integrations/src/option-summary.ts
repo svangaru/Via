@@ -30,7 +30,7 @@ export async function summarizeOptions(
         model,
         max_tokens: 400,
         ...thinkingParamsFor(model),
-        system: "You compare travel routes for a trip planner. Facts only, taken from what you're given.",
+        system: "You write the one-line pitches on route cards for a travel planner: warm, witty and brief, and strictly true to the facts you're given.",
         messages: [{ role: "user", content: summaryPrompt(cards) }],
       },
       { timeout: timeoutMs },

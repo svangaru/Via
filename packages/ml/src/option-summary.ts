@@ -9,7 +9,7 @@
 
 import type { PlanCard } from "./options";
 
-export const SUMMARY_MAX_CHARS = 120;
+export const SUMMARY_MAX_CHARS = 150;
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -39,7 +39,7 @@ export function summaryPrompt(cards: PlanCard[]): string {
     return [
       `Route ${i + 1}: ${cities(c).join(" -> ")}`,
       `Stops: ${stops}`,
-      `Moves: ${c.moves}; travel between cities: ${Math.round(c.travelHours * 10) / 10} h; planned places: ${c.places}; est. cost per person: $${c.estCostUsd}`,
+      `Bases (different cities slept in): ${bases(c)}; moves: ${c.moves}; travel between cities: ${Math.round(c.travelHours * 10) / 10} h; planned places: ${c.places}; est. cost per person: $${c.estCostUsd}`,
     ].join("\n");
   });
   return [
@@ -47,7 +47,10 @@ export function summaryPrompt(cards: PlanCard[]): string {
     "",
     blocks.join("\n\n"),
     "",
-    `For each route write one line (at most 16 words) saying what sets it apart from the other${cards.length > 2 ? "s" : ""}: pace, number of bases, a city it alone includes or spends longer in, travel time or cost. Name real cities from the facts. The reader sees each line on its own card, so don't number or name the route ("Route 2", "This route"): start with the difference itself, e.g. "Only one with Göreme: two nights among the fairy chimneys, about 7 h of travel". Plain and factual: no hype, no emoji, no "perfect", "ideal" or "unforgettable".`,
+    `For each route write one line of at most 16 words (under 110 characters; longer lines get cut off) that tells a friend what sets it apart from the other${cards.length > 2 ? "s" : ""}: pace, number of bases, a city only it includes or lingers in, travel time or cost.`,
+    "Make it conversational and a little quippy, like a well-travelled friend talking you through the options: a wry aside or a playful turn of phrase is welcome, but the difference must be clear and every fact (cities, nights, hours, places) must come from the list above. Never invent places, events or prices, and use the base and move counts exactly as given.",
+    'Each line sits on its own shuffled card, so don\'t number or name the route ("Route 2", "This route"); lead with the point. Examples of the tone, from a different trip (don\'t reuse their wording): "One base, six nights: Kyoto gets your full attention and your suitcase gets a holiday." / "Swaps two Lisbon days for Porto\'s port cellars; the 3 h train is the price of admission."',
+    'No emoji, no exclamation marks, no stock travel words like "perfect", "ideal", "unforgettable", "hidden gem" or "bucket list".',
     `Reply with only a JSON array of ${cards.length} strings, in route order.`,
   ].join("\n");
 }
