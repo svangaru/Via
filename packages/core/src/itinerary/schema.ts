@@ -63,6 +63,8 @@ export const itineraryDaySchema = z.object({
   daily_total_cost_usd: z.number().nonnegative(),
   local_tip: z.string().default(""),
   event_highlight: eventHighlightSchema,
+  /** Added by the server from Open-Meteo after writing, never by Claude. */
+  weather_note: z.string().optional(),
 });
 
 export const itinerarySchema = z.array(itineraryDaySchema).min(1);

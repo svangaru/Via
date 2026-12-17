@@ -114,6 +114,7 @@ function itineraryDayToRow(itineraryId: string, day: ItineraryDay) {
       : null,
     estimatedCostUsd: day.daily_total_cost_usd,
     tips: [day.local_tip].filter(Boolean),
+    weatherNote: day.weather_note ?? null,
   };
 }
 
@@ -181,6 +182,8 @@ export async function replaceItineraryDay(params: {
 
       const row = {
         ...itineraryDayToRow(itineraryId, day),
+        // A redone day keeps its weather until the next refresh.
+        weatherNote: day.weather_note ?? existing.weatherNote,
         timezone: zoneFor(day),
       };
       await tx.itineraryDay.update({ where: { id: existing.id }, data: row });
@@ -230,6 +233,7 @@ function toWireDays(days: PersistedDay[]): Itinerary {
     daily_total_cost_usd: d.estimatedCostUsd ? Number(d.estimatedCostUsd) : 0,
     local_tip: d.tips[0] ?? "",
     event_highlight: null,
+    ...(d.weatherNote ? { weather_note: d.weatherNote } : {}),
   }));
 }
 

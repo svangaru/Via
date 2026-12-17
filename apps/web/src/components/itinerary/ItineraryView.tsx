@@ -209,6 +209,14 @@ export function ItineraryView({
                   }
                 />
               ))}
+              {days.some((d) => d.weather_note) && (
+                <p className="pt-2 text-center text-[13px] text-graphite-500">
+                  Weather data by{" "}
+                  <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-ink">
+                    Open-Meteo.com
+                  </a>
+                </p>
+              )}
             </div>
           )}
         </div>

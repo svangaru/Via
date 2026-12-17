@@ -170,6 +170,12 @@ export function DayCard({
         </span>
         <span className="font-mono text-[13px] tabular-nums">${Math.round(day.daily_total_cost_usd)} / day</span>
       </footer>
+      {day.weather_note && (
+        <p className="border-t border-line px-6 py-4 text-[15px] leading-[1.45] text-graphite-600 md:px-8">
+          <span className="via-label mr-3">Weather</span>
+          {day.weather_note}
+        </p>
+      )}
       {day.local_tip && (
         <p className="border-t border-line bg-linen px-6 py-4 text-[15px] leading-[1.45] text-graphite-600 md:px-8">
           <span className="via-label mr-3">Local tip</span>

@@ -15,6 +15,12 @@ import {
   setCachedItinerary,
 } from "@via/integrations/cache";
 import { NO_USAGE, type TokenUsage } from "@via/integrations/pricing";
+import {
+  cityDays,
+  cityPoints,
+  weatherNotes,
+  withWeather,
+} from "@via/integrations/weather";
 import type { GenerationSource } from "@via/integrations/usage";
 import type {
   GenerationContext,
@@ -69,7 +75,7 @@ export interface GenerateResult {
  *  3. mock, or when Claude fails: the planner's own itinerary.
  * The user always gets a result; a transient API failure never blocks planning.
  */
-export async function generateItinerary(params: {
+interface GenerateParams {
   ctx: GenerationContext;
   experiences: ExperienceContext[];
   events: EventContext[];
@@ -78,18 +84,41 @@ export async function generateItinerary(params: {
   /** False when the trip already has an itinerary (the user wants a new one). */
   useCache: boolean;
   onText?: (delta: string) => void;
-}): Promise<GenerateResult> {
-  const { ctx, experiences, events, requested, audit, useCache, onText } =
-    params;
-  const totalDays = daysBetween(ctx.trip.startDate, ctx.trip.endDate);
-  const engine = resolveEngine(requested, totalDays);
+}
 
+/**
+ * Weather goes on after writing (Open-Meteo, see @via/integrations/weather):
+ * it's fetched for the planned route while Claude writes, and never enters
+ * the prompt, so the prompt and its caches stay the same from day to day.
+ */
+export async function generateItinerary(
+  params: GenerateParams,
+): Promise<GenerateResult> {
+  const { ctx, experiences, events } = params;
   const plan = planTrip({
     trip: ctx.trip,
     prefs: ctx.prefs,
     experiences,
     events,
   });
+  const points = cityPoints(experiences);
+  const notesFor = (days: { city: string; date: string }[]) =>
+    weatherNotes(cityDays(days, points)).catch(() => new Map<string, string>());
+  const early = plan.days.length ? notesFor(plan.days) : null;
+
+  const result = await writeItinerary(params, plan);
+  const notes = await (early ?? notesFor(result.itinerary));
+  return { ...result, itinerary: withWeather(result.itinerary, notes) };
+}
+
+async function writeItinerary(
+  params: GenerateParams,
+  plan: ReturnType<typeof planTrip>,
+): Promise<GenerateResult> {
+  const { ctx, experiences, events, requested, audit, useCache, onText } =
+    params;
+  const totalDays = daysBetween(ctx.trip.startDate, ctx.trip.endDate);
+  const engine = resolveEngine(requested, totalDays);
   const offline = (
     source: GenerationSource,
     status: "ok" | "fallback",
