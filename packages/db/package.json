@@ -15,7 +15,8 @@
     "migrate": "dotenv -e ../../.env.local -e ../../.env -- prisma migrate dev",
     "migrate:deploy": "dotenv -e ../../.env.local -e ../../.env -- prisma migrate deploy",
     "seed": "dotenv -e ../../.env.local -e ../../.env -- tsx prisma/seed/index.ts",
-    "studio": "dotenv -e ../../.env.local -e ../../.env -- prisma studio"
+    "studio": "dotenv -e ../../.env.local -e ../../.env -- prisma studio",
+    "places:match": "dotenv -e ../../.env.local -e ../../.env -- tsx scripts/match-place-ids.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
