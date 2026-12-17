@@ -1,16 +1,18 @@
-import { prisma } from "@via/db/client";
+import { Ratelimit } from "@upstash/ratelimit";
+import { getRedis } from "./redis";
 import { hitRateLimit } from "./rate-limit";
+import type { GenerationKind } from "./usage";
 
 /**
- * Cost guardrails for AI generation. These exist to keep the Anthropic bill
- * bounded and to stop a single user from hammering the API key:
+ * Cost guardrails for AI generation, so the Anthropic bill stays bounded and
+ * one user can't drain the key:
  *
- *  - DAILY_FULL_GENERATIONS / DAILY_DAY_REGENERATIONS cap calls per user/day.
- *  - MAX_LIVE_DAYS forces the cheap mock engine for very long trips so we never
- *    send an enormous prompt/response to the live model.
- *  - LIVE_MAX_TOKENS bounds the output budget per call.
+ *  - per-user daily caps on full trips and day redos (UTC days), in Upstash
+ *    Redis via @upstash/ratelimit, or in memory when Redis is unavailable;
+ *  - MAX_LIVE_DAYS: longer trips use the planner alone (no Claude call);
+ *  - output token caps per call.
  *
- * All knobs are overridable via env so they can be tuned without a deploy.
+ * All knobs can be changed with env vars, without a code change.
  */
 
 function envInt(name: string, fallback: number): number {
@@ -20,17 +22,17 @@ function envInt(name: string, fallback: number): number {
 }
 
 export const GUARDRAILS = {
-  dailyFullGenerations: envInt("GEN_DAILY_FULL_LIMIT", 10),
-  dailyDayRegenerations: envInt("GEN_DAILY_DAY_LIMIT", 40),
-  /** Trips longer than this never use the live engine (cost ceiling). */
+  dailyFullGenerations: envInt("GEN_DAILY_FULL_LIMIT", 5),
+  dailyDayRegenerations: envInt("GEN_DAILY_DAY_LIMIT", 20),
+  /** Trips longer than this never call Claude (cost ceiling). */
   maxLiveDays: envInt("GEN_MAX_LIVE_DAYS", 21),
-  /** Output token budget for a full live generation. */
-  liveMaxTokens: envInt("GEN_LIVE_MAX_TOKENS", 8000),
-  /** Output token budget for a single-day regeneration. */
-  liveDayMaxTokens: envInt("GEN_LIVE_DAY_MAX_TOKENS", 1500),
+  /** Output token cap for a full trip (the budget scales with days up to this). */
+  liveMaxTokens: envInt("GEN_LIVE_MAX_TOKENS", 16000),
+  /** Output token cap for a single-day redo. */
+  liveDayMaxTokens: envInt("GEN_LIVE_DAY_MAX_TOKENS", 2000),
 } as const;
 
-export type GenerationKind = "full" | "day";
+export type { GenerationKind };
 
 export class QuotaExceededError extends Error {
   resetAt: number;
@@ -41,55 +43,54 @@ export class QuotaExceededError extends Error {
   }
 }
 
+const limiters = new Map<GenerationKind, Ratelimit>();
+function limiterFor(kind: GenerationKind, limit: number): Ratelimit | null {
+  const redis = getRedis();
+  if (!redis) return null;
+  let rl = limiters.get(kind);
+  if (!rl) {
+    rl = new Ratelimit({
+      redis,
+      limiter: Ratelimit.fixedWindow(limit, "1 d"),
+      prefix: `via:gen:${kind}`,
+      analytics: false,
+    });
+    limiters.set(kind, rl);
+  }
+  return rl;
+}
+
 /**
- * Throws QuotaExceededError if the user is over their daily cap for `kind`.
- * Called BEFORE any token-spending work so we reject early and for free.
+ * Throws QuotaExceededError if the user is over today's cap for `kind`.
+ * Call it BEFORE any token-spending work, so rejections are free.
  */
 export async function assertWithinQuota(userId: string, kind: GenerationKind): Promise<void> {
-  const limit =
-    kind === "full" ? GUARDRAILS.dailyFullGenerations : GUARDRAILS.dailyDayRegenerations;
-  const key = `gen:${kind}:${userId}:${new Date().toISOString().slice(0, 10)}`;
-  const result = await hitRateLimit(key, limit, 24 * 60 * 60);
-  if (!result.allowed) {
+  const limit = kind === "full" ? GUARDRAILS.dailyFullGenerations : GUARDRAILS.dailyDayRegenerations;
+  let allowed: boolean;
+  let resetAt: number;
+
+  const rl = limiterFor(kind, limit);
+  try {
+    if (!rl) throw new Error("no redis");
+    const res = await rl.limit(userId);
+    allowed = res.success;
+    resetAt = res.reset;
+  } catch {
+    const day = new Date().toISOString().slice(0, 10);
+    const res = await hitRateLimit(`gen:${kind}:${userId}:${day}`, limit, 24 * 60 * 60);
+    allowed = res.allowed;
+    resetAt = res.resetAt;
+  }
+
+  if (!allowed) {
     throw new QuotaExceededError(
-      `Daily ${kind === "full" ? "itinerary" : "day-regeneration"} limit reached (${limit}/day). Try again tomorrow.`,
-      result.resetAt,
+      `Daily ${kind === "full" ? "itinerary" : "day redo"} limit reached (${limit} a day). Try again tomorrow.`,
+      resetAt,
     );
   }
 }
 
-/** Whether a trip of `totalDays` may use the live engine under the cost ceiling. */
+/** Whether a trip of `totalDays` may call Claude under the cost ceiling. */
 export function liveAllowedForLength(totalDays: number): boolean {
   return totalDays <= GUARDRAILS.maxLiveDays;
-}
-
-/** Rough Anthropic cost estimate (Claude Haiku 5.5 pricing by default) for logging only. */
-function estimateCostUsd(inputTokens: number, outputTokens: number): number {
-  const inPerM = Number(process.env.MODEL_INPUT_USD_PER_MTOK ?? "0.1");
-  const outPerM = Number(process.env.MODEL_OUTPUT_USD_PER_MTOK ?? "0.5");
-  return (inputTokens / 1_000_000) * inPerM + (outputTokens / 1_000_000) * outPerM;
-}
-
-/** Durable audit row for every generation attempt (success or fallback). */
-export async function logGeneration(params: {
-  userId: string;
-  tripId?: string | null;
-  kind: GenerationKind;
-  engine: "mock" | "live";
-  inputTokens?: number;
-  outputTokens?: number;
-}): Promise<void> {
-  const inputTokens = params.inputTokens ?? 0;
-  const outputTokens = params.outputTokens ?? 0;
-  await prisma.generationLog.create({
-    data: {
-      userId: params.userId,
-      tripId: params.tripId ?? null,
-      kind: params.kind,
-      engine: params.engine,
-      inputTokens,
-      outputTokens,
-      costUsd: estimateCostUsd(inputTokens, outputTokens),
-    },
-  });
 }

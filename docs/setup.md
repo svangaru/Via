@@ -79,9 +79,11 @@ Create Key** (name it `via`). Copy it once into `ANTHROPIC_API_KEY`. Make sure
 **Billing** has credits, or live generation fails and the app falls back to the
 mock engine.
 
-`ANTHROPIC_MODEL` defaults to `claude-haiku-5-5`. For better itineraries use
-`claude-sonnet-5-5`, and update `MODEL_INPUT_USD_PER_MTOK` /
-`MODEL_OUTPUT_USD_PER_MTOK` so the logged cost estimates stay right.
+Full trips are written by `ANTHROPIC_MODEL_FULL` (default `claude-sonnet-5-5`)
+from the route planner's plan; day redos use `ANTHROPIC_MODEL_DAY` (default
+`claude-haiku-5-5`). The old `ANTHROPIC_MODEL` and `MODEL_*_USD_PER_MTOK` vars
+are no longer read: costs come from the price table in
+[`packages/integrations/src/pricing.ts`](../packages/integrations/src/pricing.ts) (update it if prices change).
 
 ## 4. Vercel
 
@@ -92,7 +94,7 @@ mock engine.
 2. Add the env vars from steps 1–3, ticking **Production** and **Preview** for
    each. Set `GENERATION_ENGINE=live` (or `mock` for zero API cost).
 3. **Storage → Marketplace → Upstash for Redis** → connect it to the project.
-   It injects `KV_REST_API_URL` / `KV_REST_API_TOKEN`, which
+   It injects `VIA_REDIS_KV_REST_API_URL` / `_TOKEN` (or unprefixed `KV_REST_API_*`), which
    [`packages/integrations/src/redis.ts`](../packages/integrations/src/redis.ts) reads, so you can leave the
    `UPSTASH_REDIS_REST_*` vars blank. Without Redis, rate limiting and caches
    fall back to per-instance memory.
@@ -110,7 +112,17 @@ at the repo root. Every script loads the root `.env.local` first, then `.env`.
 
 ## Optional cost guardrails
 
-These have defaults, so you only set them to override: `GEN_DAILY_FULL_LIMIT` (10),
-`GEN_DAILY_DAY_LIMIT` (40), `GEN_MAX_LIVE_DAYS` (21), `GEN_LIVE_MAX_TOKENS`
-(8000), `GEN_LIVE_DAY_MAX_TOKENS` (1500). `/api/generate` has
-`maxDuration = 60`s.
+These have defaults, so you only set them to override: `GEN_DAILY_FULL_LIMIT` (5),
+`GEN_DAILY_DAY_LIMIT` (20), `GEN_MAX_LIVE_DAYS` (21), `GEN_LIVE_MAX_TOKENS`
+(16000), `GEN_LIVE_DAY_MAX_TOKENS` (2000). `/api/generate` has
+`maxDuration = 300`s (Sonnet writing a two-week trip takes a couple of minutes;
+Claude is abandoned at 240 s and the planner's itinerary is used instead).
+
+## Usage audit
+
+Every Claude call is a row in `api_usage` (tokens incl. cache, cost in
+micro-dollars, latency, status); every generation request is a row in
+`generation_logs` (full or day, what made it: claude / planner / cache / mock,
+ok / fallback / rate_limited / error). The views `user_usage_daily` and
+`user_usage_totals` add them up per user, with trips and itineraries created.
+Set `ADMIN_EMAILS` and open `/admin/usage` to see them.

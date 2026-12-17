@@ -2,18 +2,15 @@ import { requireUserId, HttpError } from "@/server/session";
 import { generateSchema } from "@via/core/api/schemas";
 import { loadOwnedTrip } from "@/server/trips";
 import { dbToTripInput, dbToPrefs } from "@via/db/trip-mapping";
-import { assembleGroundingContext } from "@via/db/grounding";
+import { cachedGroundingContext } from "@via/integrations/cache";
 import { generateItinerary } from "@/server/itinerary/generate";
-import { persistItinerary } from "@via/db/persist";
-import {
-  assertWithinQuota,
-  logGeneration,
-  QuotaExceededError,
-} from "@via/integrations/guardrails";
-import { DEFAULT_MODEL } from "@via/integrations/claude-engine";
+import { persistItinerary, hasActiveItinerary } from "@via/db/persist";
+import { assertWithinQuota, QuotaExceededError } from "@via/integrations/guardrails";
+import { logGeneration } from "@via/integrations/usage";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+/** Sonnet writing a two-week trip can take a couple of minutes. */
+export const maxDuration = 300;
 
 /**
  * Streams itinerary generation progress to the client over SSE, then persists
@@ -41,6 +38,7 @@ export async function POST(req: Request) {
     await assertWithinQuota(userId, "full");
   } catch (err) {
     if (err instanceof QuotaExceededError) {
+      await logGeneration({ userId, tripId, kind: "full", engine, source: "none", status: "rate_limited" });
       return Response.json({ error: err.message, resetAt: err.resetAt }, { status: 429 });
     }
     throw err;
@@ -58,7 +56,7 @@ export async function POST(req: Request) {
 
       try {
         send({ type: "phase", message: `Querying experiences for your ${countryCode} trip…`, progress: 0.1 });
-        const { experiences, events } = await assembleGroundingContext(
+        const { experiences, events } = await cachedGroundingContext(
           tripInput.countries,
           tripInput.startDate,
           tripInput.endDate,
@@ -67,20 +65,27 @@ export async function POST(req: Request) {
         send({ type: "phase", message: "Scoring experiences against your preferences…", progress: 0.3 });
         send({ type: "phase", message: "Optimizing your route…", progress: 0.5 });
 
-        const result = await generateItinerary(
-          { trip: tripInput, prefs },
+        let announced = false;
+        const result = await generateItinerary({
+          ctx: { trip: tripInput, prefs },
           experiences,
           events,
-          engine,
-          () => send({ type: "phase", message: "Crafting your trip…", progress: 0.7 }),
-        );
+          requested: engine,
+          audit: { userId, tripId },
+          useCache: !(await hasActiveItinerary(tripId)),
+          onText: () => {
+            if (announced) return;
+            announced = true;
+            send({ type: "phase", message: "Writing your trip…", progress: 0.7 });
+          },
+        });
 
         send({ type: "phase", message: "Saving your trip…", progress: 0.9 });
         const itineraryId = await persistItinerary({
           tripId,
           itinerary: result.itinerary,
-          modelVersion:
-            result.engine === "live" ? process.env.ANTHROPIC_MODEL || DEFAULT_MODEL : "mock",
+          modelVersion: result.model ?? result.source,
+          generationSource: result.source,
           rawPrompt: result.rawPrompt,
           rawResponse: result.rawResponse,
           experiences,
@@ -90,10 +95,15 @@ export async function POST(req: Request) {
         await logGeneration({
           userId,
           tripId,
+          itineraryId,
           kind: "full",
           engine: result.engine,
-          inputTokens: result.usage.inputTokens,
-          outputTokens: result.usage.outputTokens,
+          source: result.source,
+          status: result.status,
+          model: result.model,
+          usage: result.usage,
+          costUsdMicros: result.costUsdMicros,
+          latencyMs: result.latencyMs,
         });
 
         send({
@@ -104,6 +114,7 @@ export async function POST(req: Request) {
           progress: 1,
         });
       } catch (err) {
+        await logGeneration({ userId, tripId, kind: "full", engine, source: "none", status: "error" });
         send({ type: "error", message: err instanceof Error ? err.message : "Generation failed" });
       } finally {
         controller.close();

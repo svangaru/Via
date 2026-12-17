@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUserId } from "@/server/session";
 import { loadOwnedTrip } from "@/server/trips";
 import { loadActiveItinerary } from "@via/db/persist";
-import { assembleGroundingContext } from "@via/db/grounding";
+import { cachedGroundingContext } from "@via/integrations/cache";
 import { dbToTripInput } from "@via/db/trip-mapping";
 import { countryFlavor } from "@via/core/constants";
 import { bookingIndex } from "@via/core/itinerary/booking";
@@ -22,7 +22,7 @@ export default async function TripPage({ params }: { params: { id: string } }) {
   if (!active) redirect("/plan");
 
   const tripInput = dbToTripInput(trip, trip.preferences);
-  const { experiences, events } = await assembleGroundingContext(
+  const { experiences, events } = await cachedGroundingContext(
     tripInput.countries,
     tripInput.startDate,
     tripInput.endDate,

@@ -1,49 +1,88 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { buildItineraryPrompt } from "@via/core/itinerary/prompt";
 import { itinerarySchema, type Itinerary } from "@via/core/itinerary/schema";
-import { GUARDRAILS } from "./guardrails";
-import type {
-  GenerationContext,
-  ExperienceContext,
-  EventContext,
-} from "@via/core/types";
+import { buildItineraryPrompt, promptForLog, type PromptParts } from "@via/core/itinerary/prompt";
+import type { GenerationContext, ExperienceContext, EventContext } from "@via/core/types";
+import { addUsage, claudeCostMicros, NO_USAGE, type TokenUsage } from "./pricing";
+import { logApiUsage } from "./usage";
 
 /**
- * Live generation via the Anthropic API (server-side only). The model id is
- * env-configurable and defaults to Claude Haiku 5.5 to keep cost low; set
- * ANTHROPIC_MODEL to claude-sonnet-5-5 for higher-quality itineraries.
+ * Live itinerary writing via the Anthropic API (server-side only).
  *
- * Validation: the response is parsed with Zod; on failure we retry exactly once
- * with the validation error appended (per CLAUDE.md), then give up so the caller
- * can fall back to the mock engine.
+ * Two jobs, two models:
+ *  - full trips: ANTHROPIC_MODEL_FULL, default Claude Sonnet 5.5, writes the
+ *    whole trip from the planner's route and day plan;
+ *  - day redos: ANTHROPIC_MODEL_DAY, default Claude Haiku 5.5.
+ *
+ * The response is validated with Zod; on failure we retry once with the error,
+ * then throw so the caller falls back to the planner's own itinerary. Every
+ * attempt is written to api_usage with its real token counts and cost.
  */
 
-export const DEFAULT_MODEL = "claude-haiku-5-5";
+export type ClaudeJob = "full" | "day";
+
+export const DEFAULT_MODELS: Record<ClaudeJob, string> = {
+  full: "claude-sonnet-5-5",
+  day: "claude-haiku-5-5",
+};
+
+export function modelFor(job: ClaudeJob): string {
+  const env = job === "full" ? process.env.ANTHROPIC_MODEL_FULL : process.env.ANTHROPIC_MODEL_DAY;
+  return env?.trim() || DEFAULT_MODELS[job];
+}
 
 /**
- * Claude Haiku 5.5 thinks by default, and thinking tokens count against
- * max_tokens. Our budgets (GUARDRAILS) are sized for the JSON output alone, so
- * thinking is switched off for Haiku. Opus/Sonnet 5.5 reject `disabled`, so any
- * other model keeps its defaults.
+ * Thinking off: our token budgets are sized for the JSON alone, and the plan
+ * already did the reasoning. Haiku 5.5 takes `disabled`; Sonnet 5.5 rejects
+ * it and takes `between_tools` instead (no thinking without tool calls).
+ * Other models keep their defaults.
  */
-export function thinkingParamsFor(model: string): { thinking?: { type: "disabled" } } {
-  return model.startsWith("claude-haiku-5") ? { thinking: { type: "disabled" } } : {};
+export function thinkingParamsFor(
+  model: string,
+): { thinking?: { type: "disabled" } | { type: "between_tools" } } {
+  if (model.startsWith("claude-haiku-5")) return { thinking: { type: "disabled" } };
+  if (model.startsWith("claude-sonnet-5-5")) return { thinking: { type: "between_tools" } };
+  return {};
+}
+
+/** Output budget: about 900 tokens a day plus headroom, capped. */
+export function maxTokensFor(days: number, cap: number): number {
+  return Math.min(cap, 1000 + days * 900);
 }
 
 export interface LiveResult {
   itinerary: Itinerary;
-  usage: { inputTokens: number; outputTokens: number };
+  model: string;
+  usage: TokenUsage;
+  costUsdMicros: number;
+  latencyMs: number;
   rawPrompt: string;
   rawResponse: string;
 }
 
-function getClient(): Anthropic {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) throw new Error("ANTHROPIC_API_KEY is not set");
-  return new Anthropic({ apiKey });
+export interface LiveOptions {
+  job: ClaudeJob;
+  /** The planner's plan (planForPrompt output). */
+  plan?: string;
+  dayStart?: number;
+  dayEnd?: number;
+  lockedSummary?: string;
+  maxTokens: number;
+  /** Give up after this long (the route's time limit minus a margin). */
+  timeoutMs?: number;
+  onText?: (delta: string) => void;
+  audit: { userId: string; tripId?: string | null };
 }
 
-function extractJsonArray(text: string): unknown {
+let client: Anthropic | undefined;
+function getClient(): Anthropic {
+  if (client) return client;
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) throw new Error("ANTHROPIC_API_KEY is not set");
+  client = new Anthropic({ apiKey });
+  return client;
+}
+
+export function extractJsonArray(text: string): unknown {
   const clean = text.replace(/```json|```/g, "").trim();
   const start = clean.indexOf("[");
   const end = clean.lastIndexOf("]");
@@ -51,84 +90,124 @@ function extractJsonArray(text: string): unknown {
   return JSON.parse(clean.slice(start, end + 1));
 }
 
-async function callModel(
-  client: Anthropic,
-  prompt: string,
-  maxTokens: number,
-  onText?: (delta: string) => void,
-): Promise<{ text: string; inputTokens: number; outputTokens: number }> {
-  const model = process.env.ANTHROPIC_MODEL || DEFAULT_MODEL;
-  const stream = client.messages.stream({
-    model,
-    max_tokens: maxTokens,
-    ...thinkingParamsFor(model),
-    messages: [{ role: "user", content: prompt }],
-  });
-
-  if (onText) stream.on("text", onText);
-
-  const final = await stream.finalMessage();
-  const text = final.content
-    .filter((b): b is Anthropic.TextBlock => b.type === "text")
-    .map((b) => b.text)
-    .join("");
-
+export function usageFrom(u: Anthropic.Usage): TokenUsage {
   return {
-    text,
-    inputTokens: final.usage.input_tokens,
-    outputTokens: final.usage.output_tokens,
+    inputTokens: u.input_tokens,
+    outputTokens: u.output_tokens,
+    cacheReadTokens: u.cache_read_input_tokens ?? 0,
+    cacheWriteTokens: u.cache_creation_input_tokens ?? 0,
   };
+}
+
+/** System blocks: instructions, then the catalog, each a cache breakpoint. */
+export function systemBlocks(parts: PromptParts): Anthropic.TextBlockParam[] {
+  return [
+    { type: "text", text: parts.instructions, cache_control: { type: "ephemeral" } },
+    { type: "text", text: parts.catalog, cache_control: { type: "ephemeral" } },
+  ];
+}
+
+async function callOnce(
+  model: string,
+  parts: PromptParts,
+  opts: LiveOptions,
+  signal: AbortSignal | undefined,
+): Promise<{ text: string; usage: TokenUsage; stopReason: string | null; latencyMs: number }> {
+  const started = Date.now();
+  const stream = getClient().messages.stream(
+    {
+      model,
+      max_tokens: opts.maxTokens,
+      ...thinkingParamsFor(model),
+      system: systemBlocks(parts),
+      messages: [{ role: "user", content: parts.user }],
+    },
+    { signal },
+  );
+  if (opts.onText) stream.on("text", opts.onText);
+
+  try {
+    const final = await stream.finalMessage();
+    const text = final.content
+      .filter((b): b is Anthropic.TextBlock => b.type === "text")
+      .map((b) => b.text)
+      .join("");
+    const usage = usageFrom(final.usage);
+    const latencyMs = Date.now() - started;
+    await logApiUsage({
+      ...opts.audit,
+      provider: "anthropic",
+      route: opts.job === "full" ? "generate" : "regen_day",
+      model,
+      usage,
+      costUsdMicros: claudeCostMicros(model, usage),
+      latencyMs,
+      status: "ok",
+    });
+    return { text, usage, stopReason: final.stop_reason, latencyMs };
+  } catch (err) {
+    // A failed or aborted stream may still have billed input; record what we know.
+    const partial = stream.currentMessage?.usage;
+    const usage = partial ? usageFrom(partial) : NO_USAGE;
+    await logApiUsage({
+      ...opts.audit,
+      provider: "anthropic",
+      route: opts.job === "full" ? "generate" : "regen_day",
+      model,
+      usage,
+      costUsdMicros: claudeCostMicros(model, usage),
+      latencyMs: Date.now() - started,
+      status: "error",
+    });
+    throw err;
+  }
 }
 
 export async function generateLive(
   ctx: GenerationContext,
   experiences: ExperienceContext[],
   events: EventContext[],
-  opts: {
-    maxTokens?: number;
-    dayStart?: number;
-    dayEnd?: number;
-    lockedSummary?: string;
-    customPrompt?: string;
-    onText?: (delta: string) => void;
-  } = {},
+  opts: LiveOptions,
 ): Promise<LiveResult> {
-  const client = getClient();
-  const maxTokens = opts.maxTokens ?? GUARDRAILS.liveMaxTokens;
+  const model = modelFor(opts.job);
+  const signal = opts.timeoutMs ? AbortSignal.timeout(opts.timeoutMs) : undefined;
+  const base = { plan: opts.plan, dayStart: opts.dayStart, dayEnd: opts.dayEnd, lockedSummary: opts.lockedSummary };
+  const firstParts = buildItineraryPrompt(ctx, experiences, events, base);
 
-  // If custom prompt is provided (e.g., for ML polish), use it; otherwise build standard prompt
-  const basePrompt = opts.customPrompt || buildItineraryPrompt(ctx, experiences, events, {
-    dayStart: opts.dayStart,
-    dayEnd: opts.dayEnd,
-    lockedSummary: opts.lockedSummary,
-  });
-
-  let prompt = basePrompt;
-  let inputTokens = 0;
-  let outputTokens = 0;
+  let parts = firstParts;
+  let usage = NO_USAGE;
+  let latencyMs = 0;
   let rawResponse = "";
 
   for (let attempt = 0; attempt < 2; attempt++) {
-    const res = await callModel(client, prompt, maxTokens, opts.onText);
-    inputTokens += res.inputTokens;
-    outputTokens += res.outputTokens;
+    const res = await callOnce(model, parts, opts, signal);
+    usage = addUsage(usage, res.usage);
+    latencyMs += res.latencyMs;
     rawResponse = res.text;
 
-    try {
-      const parsed = itinerarySchema.parse(extractJsonArray(res.text));
-      return {
-        itinerary: parsed,
-        usage: { inputTokens, outputTokens },
-        rawPrompt: basePrompt,
-        rawResponse,
-      };
-    } catch (err) {
-      if (attempt === 1) throw err;
-      // Retry once with the validation error appended.
-      const message = err instanceof Error ? err.message : String(err);
-      prompt = `${basePrompt}\n\nYour previous response failed validation: ${message}\nReturn ONLY the corrected raw JSON array.`;
+    let problem: string;
+    if (res.stopReason === "refusal") {
+      throw new Error("Claude declined this request");
+    } else if (res.stopReason === "max_tokens") {
+      problem = "the answer was cut off at the token limit; keep tips shorter";
+    } else {
+      try {
+        const itinerary = itinerarySchema.parse(extractJsonArray(res.text));
+        return {
+          itinerary,
+          model,
+          usage,
+          costUsdMicros: claudeCostMicros(model, usage),
+          latencyMs,
+          rawPrompt: promptForLog(firstParts),
+          rawResponse,
+        };
+      } catch (err) {
+        problem = err instanceof Error ? err.message.slice(0, 1500) : String(err);
+      }
     }
+    if (attempt === 1) throw new Error(`Claude's itinerary failed validation twice: ${problem}`);
+    parts = buildItineraryPrompt(ctx, experiences, events, { ...base, validationError: problem });
   }
-
   throw new Error("unreachable");
 }

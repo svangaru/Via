@@ -28,8 +28,8 @@ Via/
 │   ├── core/                pure logic: types, constants, dates, itinerary schema,
 │   │                        prompt, mock engine, request schemas
 │   ├── db/                  Prisma schema, migrations, seed, client, DB access
-│   ├── ml/                  scoring + rules→embeddings→Claude cascade (no network, no DB)
-│   ├── integrations/        Claude, Upstash Redis, rate limiting, cost guardrails
+│   ├── ml/                  place scoring + route-and-timing planner (no network, no DB)
+│   ├── integrations/        Claude, pricing, usage audit, Upstash Redis, rate limits, caches
 │   └── config/              shared tsconfig
 ├── docs/                    SPEC, setup, build plan, prototype, runbooks
 ├── package.json             workspace root; scripts fan out with `pnpm -r`
@@ -37,9 +37,8 @@ Via/
 └── .env.example             one .env at the root serves every package
 ```
 
-Dependency direction: `core` ← `db` ← `ml` (types only) / `integrations` ← `apps/web`.
-`core` and `ml` never import Next.js, a database client or a network client;
-`ml` receives the Claude polish step as a function (`cascadePlan(..., { polish })`).
+Dependency direction: `core` ← `ml`, `core` ← `db` ← `integrations`, all ← `apps/web`.
+`core` and `ml` never import Next.js, a database client or a network client.
 
 - [x] pnpm workspaces; root scripts (`dev`, `build`, `test`, `lint`, `typecheck`, `db:*`) work from the root
 - [x] Code moved into packages; imports use `@via/core/…`, `@via/db/…`, `@via/ml/…`, `@via/integrations/…`
@@ -80,20 +79,27 @@ Migration `20261217120000_phase2_data_model`; seed details in `packages/db/prism
 
 ## Phase 3 — Cost guardrails and caching
 
+Built on branch `phase-3-cost-guardrails` (Dec 16, 2026); the migration is written but not yet applied to the shared DB.
+
 First, while the data model is still fresh (groundwork for Phase 10, no UI yet):
-- [ ] Migration: `trip_mode` enum on `trips` (default `default`; values for all nine modes)
-- [ ] `trip_mode_answers` table: `trip_id`, `user_id`, `mode`, `answers` (JSON); keyed by user so group modes need no migration later; RLS like other trip children
-- [ ] `modes` on experiences, backfilled from existing tags and categories (photography → photography, beach/wellness → relaxing, and so on)
+- [x] Migration: `trip_mode` enum on `trips` (default `default`; values for all nine modes)
+- [x] `trip_mode_answers` table: `trip_id`, `user_id`, `mode`, `answers` (JSON); keyed by user so group modes need no migration later; RLS like other trip children
+- [x] `modes` on experiences, backfilled from existing tags and categories (photography → photography, beach/wellness → relaxing, and so on); the seed derives them too
 
-Also: record which cascade layer (rules / embeddings / claude) produced each trip; `modelVersion` names the Claude model today even when Claude never ran.
+Route-and-timing planner (`packages/ml/src/planner.ts`, see `docs/trip-planner.md`):
+- [x] Score places for the trip; pick cities, order and nights per city by searching every route; fill each day's slots by arrival/departure time, travel, pace and time of day
+- [x] Typical stay and day-trip flag for every seeded city (`packages/core/src/stays.ts`)
+- [x] Sonnet writes the trip from the plan; the planner's own itinerary is the fallback and the mock engine. The old rules/embeddings/polish cascade is removed
+- [x] Record what produced each trip (`itineraries.generationSource`: claude / planner / cache / mock); `modelVersion` names a model only when Claude wrote it
 
-
-- [ ] `api_usage` table (per checklist, `cost_usd_micros`, index on `(user_id, created_at)`) replaces `generation_logs`
-- [ ] Price table per model; cost computed at write time; daily per-user totals view
-- [ ] Upstash Ratelimit: 5 full generations, 20 single-day regenerations per user per day (today: 10/40, in memory)
-- [ ] `max_tokens` cap on every call; Sonnet 5.5 for full itineraries, Haiku 5.5 for single-day swaps and parsing (separate env vars)
-- [ ] Prompt order: country context first so Claude's prompt cache hits; log cache read/write tokens
-- [ ] Redis: built country context with sliding TTL; whole itineraries by hash of country + dates + sliders
+Cost guardrails, audit and caching:
+- [x] `api_usage` table (one row per paid call, `cost_usd_micros`, cache tokens, latency, index on `(user_id, created_at)`); `generation_logs` kept as the per-request audit (source, status incl. rate-limited, cost)
+- [x] Price table per model; cost computed at write time; views `user_usage_daily` / `user_usage_totals` (tokens, cost, trips, itineraries per user); `/admin/usage` page gated by `ADMIN_EMAILS`
+- [x] Upstash Ratelimit: 5 full generations, 20 single-day regenerations per user per UTC day (in-memory fallback)
+- [x] `max_tokens` cap on every call; Sonnet 5.5 for full itineraries, Haiku 5.5 for single-day swaps (`ANTHROPIC_MODEL_FULL` / `ANTHROPIC_MODEL_DAY`)
+- [x] Prompt order: static instructions, then the country catalog, both cached; log cache read/write tokens
+- [x] Redis: country catalogs with sliding TTL; whole itineraries by hash of model + full prompt
+- [ ] Apply the migration (`pnpm db:deploy`), deploy, check `/admin/usage` and a live Sonnet trip on the preview, then merge
 - [x] **(you)** Upstash for Redis via Vercel Marketplace (`via-redis`, iad1, free, eviction on; env vars carry a `VIA_REDIS_` prefix)
 - [x] **(you)** Anthropic monthly spend limit $25, email alert at $10
 - Skipped for now: Google Cloud and Mapbox budget alerts (under 5 users; nothing billable on Google yet). Phase 4's Places API daily quota cap is required before turning Places on
@@ -160,7 +166,7 @@ Opening hours (Google Places API, New)
 - [ ] `interactions` table, index on `(target_type, target_id)`; log like, save, vote, copy, swap, kept, rating, view
 - [ ] Bayesian-average popularity per experience and trip; blend with slider fit
 - [ ] Keep slots for less-known places, more when the hidden-gems slider is high
-- [ ] Embeddings in Supabase `pgvector`; per-user taste vectors; similar-place recommendations (replaces the placeholder in `embeddings.ts`)
+- [ ] Embeddings in Supabase `pgvector`; per-user taste vectors; similar-place recommendations
 - [ ] Weekly offline evaluation: recommended vs random places, liked/kept rate
 
 ## Phase 10 — Trip modes
@@ -189,7 +195,7 @@ Mode config (Zod, in `packages/core`): `questions`, `slider_presets` (values and
 - [ ] "What's this trip for?" step before the globe (Default keeps today's flow)
 - [ ] Destination scoring per mode drives globe highlighting, season-aware
 - [ ] A few mode questions; slider presets and hidden sliders per mode
-- [ ] Generator (cascade + prompt) reads each mode's rules and day shape
+- [ ] Generator (planner + prompt) reads each mode's rules and day shape
 - [ ] Sun and moon times per day from coordinates and date (photography)
 - [ ] Mountaineering safety: always recommend guides, clear "not a safety source" note, no route advice beyond curated data
 - [ ] Log which modes get picked (feeds Phase 9)

@@ -4,14 +4,11 @@ import { z } from "zod";
 import { regenerateDaySchema } from "@via/core/api/schemas";
 import { loadOwnedTrip } from "@/server/trips";
 import { dbToTripInput, dbToPrefs } from "@via/db/trip-mapping";
-import { assembleGroundingContext } from "@via/db/grounding";
+import { cachedGroundingContext } from "@via/integrations/cache";
 import { loadActiveItinerary, replaceItineraryDay } from "@via/db/persist";
 import { regenerateDay } from "@/server/itinerary/regenerate";
-import {
-  assertWithinQuota,
-  logGeneration,
-  QuotaExceededError,
-} from "@via/integrations/guardrails";
+import { assertWithinQuota, QuotaExceededError } from "@via/integrations/guardrails";
+import { logGeneration } from "@via/integrations/usage";
 
 export const dynamic = "force-dynamic";
 
@@ -29,11 +26,18 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     const active = await loadActiveItinerary(params.id);
     if (!active) throw new HttpError(404, "No itinerary to regenerate");
 
-    await assertWithinQuota(userId, "day");
+    try {
+      await assertWithinQuota(userId, "day");
+    } catch (err) {
+      if (err instanceof QuotaExceededError) {
+        await logGeneration({ userId, tripId: params.id, kind: "day", engine, source: "none", status: "rate_limited" });
+      }
+      throw err;
+    }
 
     const tripInput = dbToTripInput(trip, trip.preferences);
     const prefs = dbToPrefs(trip.preferences);
-    const { experiences, events } = await assembleGroundingContext(
+    const { experiences, events } = await cachedGroundingContext(
       tripInput.countries,
       tripInput.startDate,
       tripInput.endDate,
@@ -47,6 +51,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       dayNumber,
       lockedDayNumbers,
       requested: engine,
+      audit: { userId, tripId: params.id },
     });
 
     await replaceItineraryDay({
@@ -59,10 +64,15 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     await logGeneration({
       userId,
       tripId: params.id,
+      itineraryId: active.itineraryId,
       kind: "day",
       engine: result.engine,
-      inputTokens: result.usage.inputTokens,
-      outputTokens: result.usage.outputTokens,
+      source: result.source,
+      status: result.status,
+      model: result.model,
+      usage: result.usage,
+      costUsdMicros: result.costUsdMicros,
+      latencyMs: result.latencyMs,
     });
 
     return NextResponse.json({ day: result.day, engine: result.engine });

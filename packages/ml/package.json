@@ -12,11 +12,9 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@via/core": "workspace:*",
-    "@via/db": "workspace:*"
+    "@via/core": "workspace:*"
   },
   "devDependencies": {
-    "@prisma/client": "^6.19.3",
     "@types/node": "^20",
     "eslint": "^8",
     "eslint-config-next": "14.2.25",

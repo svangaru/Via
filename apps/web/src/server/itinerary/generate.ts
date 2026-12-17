@@ -1,19 +1,19 @@
 import { daysBetween } from "@via/core/dates";
 import { mockGenerate } from "@via/core/itinerary/mock-engine";
-import { generateLiveML } from "@/server/itinerary/claude-engine-ml";
+import { buildItineraryPrompt } from "@via/core/itinerary/prompt";
+import { itinerarySchema, type Itinerary } from "@via/core/itinerary/schema";
+import { planTrip, planToItinerary, planForPrompt } from "@via/ml/planner";
 import { liveAllowedForLength, GUARDRAILS } from "@via/integrations/guardrails";
-import type { Itinerary } from "@via/core/itinerary/schema";
-import type {
-  GenerationContext,
-  ExperienceContext,
-  EventContext,
-  GenerationEngine,
-} from "@via/core/types";
+import { generateLive, maxTokensFor, modelFor } from "@via/integrations/claude-engine";
+import { getCachedItinerary, itineraryCacheKey, setCachedItinerary } from "@via/integrations/cache";
+import { NO_USAGE, type TokenUsage } from "@via/integrations/pricing";
+import type { GenerationSource } from "@via/integrations/usage";
+import type { GenerationContext, ExperienceContext, EventContext, GenerationEngine } from "@via/core/types";
 
 /**
  * Resolves which engine to use. `mock` is the dev/zero-cost default. Even in
  * `live` mode we force `mock` when the API key is missing or the trip exceeds
- * the live-day cost ceiling — so we never make an expensive or doomed call.
+ * the live-day cost ceiling, so we never make an expensive or doomed call.
  */
 export function resolveEngine(requested: GenerationEngine, totalDays: number): GenerationEngine {
   const configured = (process.env.GENERATION_ENGINE as GenerationEngine) || "mock";
@@ -24,59 +24,105 @@ export function resolveEngine(requested: GenerationEngine, totalDays: number): G
   return "live";
 }
 
+/** Give up on Claude this long into a request (the route allows 300 s). */
+const LIVE_TIMEOUT_MS = 240_000;
+
 export interface GenerateResult {
   itinerary: Itinerary;
   engine: GenerationEngine;
-  usage: { inputTokens: number; outputTokens: number };
+  /** What actually produced the itinerary. */
+  source: GenerationSource;
+  /** "fallback" when Claude was tried and failed, so the planner's version was used. */
+  status: "ok" | "fallback";
+  /** The Claude model, when one wrote it. */
+  model: string | null;
+  usage: TokenUsage;
+  costUsdMicros: number;
+  latencyMs: number;
   rawPrompt: string;
   rawResponse: string;
-  /** Set when live was requested but we fell back to mock. */
   fallbackReason?: string;
 }
 
 /**
- * Generates a full itinerary. Tries the live engine when allowed and falls back
- * to the deterministic mock engine on any error, so the user always gets a
- * result and a transient API failure never blocks planning.
+ * Generates a full itinerary:
+ *  1. the planner picks the route, nights per city and what goes in each slot;
+ *  2. live: Claude (Sonnet 5.5) writes the trip from that plan, or a cached
+ *     copy of an identical earlier run is reused;
+ *  3. mock, or when Claude fails: the planner's own itinerary.
+ * The user always gets a result; a transient API failure never blocks planning.
  */
-export async function generateItinerary(
-  ctx: GenerationContext,
-  experiences: ExperienceContext[],
-  events: EventContext[],
-  requested: GenerationEngine,
-  onText?: (delta: string) => void,
-): Promise<GenerateResult> {
+export async function generateItinerary(params: {
+  ctx: GenerationContext;
+  experiences: ExperienceContext[];
+  events: EventContext[];
+  requested: GenerationEngine;
+  audit: { userId: string; tripId: string };
+  /** False when the trip already has an itinerary (the user wants a new one). */
+  useCache: boolean;
+  onText?: (delta: string) => void;
+}): Promise<GenerateResult> {
+  const { ctx, experiences, events, requested, audit, useCache, onText } = params;
   const totalDays = daysBetween(ctx.trip.startDate, ctx.trip.endDate);
-  const countryCode = ctx.trip.countries[0] ?? "IT";
   const engine = resolveEngine(requested, totalDays);
 
-  const mockResult = (fallbackReason?: string): GenerateResult => ({
-    itinerary: mockGenerate(ctx, experiences, events, countryCode),
-    engine: "mock",
-    usage: { inputTokens: 0, outputTokens: 0 },
-    rawPrompt: "",
+  const plan = planTrip({ trip: ctx.trip, prefs: ctx.prefs, experiences, events });
+  const offline = (source: GenerationSource, status: "ok" | "fallback", fallbackReason?: string): GenerateResult => ({
+    itinerary:
+      plan.days.length > 0
+        ? planToItinerary(plan, ctx.prefs)
+        : mockGenerate(ctx, experiences, events, ctx.trip.countries[0] ?? "IT"),
+    engine,
+    source: plan.days.length > 0 ? source : "mock",
+    status,
+    model: null,
+    usage: NO_USAGE,
+    costUsdMicros: 0,
+    latencyMs: 0,
+    rawPrompt: plan.days.length > 0 ? planForPrompt(plan) : "",
     rawResponse: "",
     fallbackReason,
   });
 
-  if (engine === "mock") return mockResult();
+  if (engine === "mock" || plan.days.length === 0) return offline("planner", "ok");
+
+  const planText = planForPrompt(plan);
+  const model = modelFor("full");
+  const parts = buildItineraryPrompt(ctx, experiences, events, { plan: planText });
+  const cacheKey = itineraryCacheKey(model, [parts.instructions, parts.catalog, parts.user]);
+
+  if (useCache) {
+    const hit = itinerarySchema.safeParse(await getCachedItinerary(cacheKey));
+    if (hit.success) {
+      return { ...offline("cache", "ok"), itinerary: hit.data, source: "cache", model, rawPrompt: planText };
+    }
+  }
 
   try {
-    // Use ML cascade: score experiences and feed top ones to Claude
-    const mlResult = await generateLiveML(ctx, experiences, events, {
-      maxTokens: GUARDRAILS.liveMaxTokens,
+    const live = await generateLive(ctx, experiences, events, {
+      job: "full",
+      plan: planText,
+      maxTokens: maxTokensFor(totalDays, GUARDRAILS.liveMaxTokens),
+      timeoutMs: LIVE_TIMEOUT_MS,
       onText,
+      audit,
     });
+    await setCachedItinerary(cacheKey, live.itinerary);
     return {
-      itinerary: mlResult.itinerary,
-      engine: "live", // Still uses Claude, but with ML-ranked inputs
-      usage: mlResult.usage,
-      rawPrompt: mlResult.rawPrompt,
-      rawResponse: mlResult.rawResponse,
+      itinerary: live.itinerary,
+      engine,
+      source: "claude",
+      status: "ok",
+      model: live.model,
+      usage: live.usage,
+      costUsdMicros: live.costUsdMicros,
+      latencyMs: live.latencyMs,
+      rawPrompt: live.rawPrompt,
+      rawResponse: live.rawResponse,
     };
   } catch (err) {
-    const errorMsg = err instanceof Error ? err.message : "ML generation failed";
-    console.error(`[generate] Claude failed, falling back to mock: ${errorMsg}`);
-    return mockResult(errorMsg);
+    const reason = err instanceof Error ? err.message : "Claude generation failed";
+    console.error(`[generate] Claude failed, using the planner's itinerary: ${reason}`);
+    return offline("planner", "fallback", reason);
   }
 }

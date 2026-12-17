@@ -4,7 +4,7 @@ import { loadSharedItinerary } from "@via/db/persist";
 import { dbToTripInput } from "@via/db/trip-mapping";
 import { countryFlavor } from "@via/core/constants";
 import { bookingIndex } from "@via/core/itinerary/booking";
-import { assembleGroundingContext } from "@via/db/grounding";
+import { cachedGroundingContext } from "@via/integrations/cache";
 import { ItineraryView } from "@/components/itinerary/ItineraryView";
 import { Logo, ButtonLink } from "@/components/ui/primitives";
 import Link from "next/link";
@@ -20,7 +20,7 @@ export default async function SharePage({ params }: { params: { token: string } 
 
   const t = dbToTripInput(shared.trip, shared.trip.preferences);
   const primaryCode = t.countries[0] ?? "IT";
-  const { experiences } = await assembleGroundingContext(t.countries, t.startDate, t.endDate);
+  const { experiences } = await cachedGroundingContext(t.countries, t.startDate, t.endDate);
   const cityCoords: Record<string, { lat: number; lng: number }> = {};
   for (const e of experiences) {
     if (!(e.city in cityCoords)) cityCoords[e.city] = { lat: e.lat, lng: e.lng };

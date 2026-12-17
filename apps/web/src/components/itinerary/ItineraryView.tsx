@@ -128,7 +128,7 @@ export function ItineraryView({
           <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
             <p className="font-mono text-[12px] text-graphite-500">
               {tripZone && <>Times are local · {formatZone(tripZone, headline.start)} · </>}
-              engine: {engineModel === "mock" ? "mock generator (preference-weighted)" : engineModel === "shared" ? "shared view" : `${engineModel} (live)`}
+              engine: {engineLabel(engineModel)}
             </p>
             <div className="flex flex-wrap items-center gap-2">
               {!readOnly && (
@@ -228,4 +228,13 @@ function Stat({ k, v }: { k: string; v: string }) {
       <dd className="mt-2 text-lg tracking-tight">{v}</dd>
     </div>
   );
+}
+
+/** What made this itinerary, from itineraries.modelVersion. */
+function engineLabel(modelVersion: string): string {
+  if (modelVersion === "shared") return "shared view";
+  if (modelVersion === "planner") return "Via route planner";
+  if (modelVersion === "mock") return "mock generator (preference-weighted)";
+  if (modelVersion === "cache") return "reused from an identical trip";
+  return `${modelVersion} (written from the route plan)`;
 }

@@ -70,6 +70,13 @@ In `packages/core/src/constants.ts`:
 - Add a `COUNTRY_FLAVOR["HR"]` entry (name, flag, transport mode/note, accom area,
   local tips) so the mock engine and UI aren't generic for it.
 - In `GLOBE_COUNTRIES`, set the country's `active: true` (or add it if missing).
+- Add `COUNTRY_CITIES["HR"]` (the wizard's start/end city list; the first is the
+  default start city). `packages/core/src/constants.test.ts` fails if a live
+  country is missing its cities or flavor.
+
+In `packages/core/src/stays.ts`, add each seeded city's typical stay, minimum
+stay and day-trip flag (from guidebooks, cross-checked with official average
+nights); the route planner uses them to decide nights per city.
 
 That's it for enabling — generation, persistence, and the itinerary view all key
 off the country code.
@@ -119,7 +126,7 @@ export const ROLLOUT_COUNTRIES = {
 - [ ] 6+ live events seeded
 - [ ] Partitioning migration applied (first country only)
 - [ ] Scraper enabled and tested
-- [ ] Globe feature flag enabled
+- [ ] Globe entry active; `COUNTRY_FLAVOR`, `COUNTRY_CITIES` and `CITY_STAYS` entries added
 - [ ] Itinerary generation tested end-to-end
 - [ ] Deployed to production
 
