@@ -158,6 +158,18 @@ describe("planTrip", () => {
     expect(planForPrompt(planTrip(input()))).toEqual(planForPrompt(planTrip(input())));
   });
 
+  it("leaves out places the group voted down and favours ones it voted up", () => {
+    const names = (plan: ReturnType<typeof planTrip>) => slotsOf(plan).flatMap((s) => (s.planned.place ? [s.planned.place.name] : []));
+    const before = names(planTrip(input()));
+    const dropped = before[0];
+    const after = planTrip({ ...input(), votes: new Map([[dropped, -1]]) });
+    expect(names(after)).not.toContain(dropped);
+    expect(after.shortlist.map((p) => p.name)).not.toContain(dropped);
+    const plain = planTrip(input()).shortlist.find((p) => p.name === "Gamma c2")!.score;
+    const liked = planTrip({ ...input(), votes: new Map([["Gamma c2", 2]]) }).shortlist.find((p) => p.name === "Gamma c2")!.score;
+    expect(liked).toBeCloseTo(Math.min(100, plain + 16));
+  });
+
   it("notes when the start city has no places", () => {
     const plan = planTrip(input({ startCity: "Nowhere" }));
     expect(plan.notes.join(" ")).toMatch(/Nowhere/);

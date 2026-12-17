@@ -3,7 +3,8 @@ import { requireUserId, HttpError } from "@/server/session";
 import { z } from "zod";
 import { regenerateDaySchema } from "@via/core/api/schemas";
 import { loadTripAs } from "@/server/trips";
-import { dbToTripInput, dbToPrefs } from "@via/db/trip-mapping";
+import { groupPlanning, withoutVotedOut } from "@/server/group";
+import { dbToTripInput } from "@via/db/trip-mapping";
 import { cachedGroundingContext } from "@via/integrations/cache";
 import { loadActiveItinerary, replaceItineraryDay } from "@via/db/persist";
 import { regenerateDay } from "@/server/itinerary/regenerate";
@@ -51,7 +52,8 @@ export async function POST(
     }
 
     const tripInput = dbToTripInput(trip, trip.preferences);
-    const prefs = dbToPrefs(trip.preferences);
+    const group = await groupPlanning(params.id, trip.preferences);
+    const prefs = group.prefs;
     const { experiences, events } = await cachedGroundingContext(
       tripInput.countries,
       tripInput.startDate,
@@ -60,7 +62,8 @@ export async function POST(
 
     const result = await regenerateDay({
       ctx: { trip: tripInput, prefs },
-      experiences,
+      // Places the group voted down can't come back in a redo.
+      experiences: withoutVotedOut(experiences, group.out),
       events,
       currentDays: active.days,
       dayNumber,

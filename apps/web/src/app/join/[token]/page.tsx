@@ -29,14 +29,16 @@ export default async function JoinPage({ params }: { params: { token: string } }
         <SiteHeader cta={false} className="mx-auto max-w-[1280px] px-6 py-6 md:px-10" />
       </div>
       <div className="mx-auto max-w-[720px] px-6 py-16 md:px-10 md:py-24">
-        {!info ? (
+        {!info || info.status === "expired" ? (
           <>
             <p className="via-label mb-4">Invite</p>
             <h1 className="text-[clamp(32px,5vw,56px)] font-light leading-[1.02] tracking-tightest">
-              This link no longer works.
+              {info ? "This link has expired." : "This link no longer works."}
             </h1>
             <p className="mt-6 text-[17px] text-graphite-600">
-              The trip&apos;s owner reset it or turned it off. Ask them for a new one.
+              {info
+                ? `Invite links last 24 hours. Ask ${info.ownerName} for a new one.`
+                : "The trip's owner reset it or turned it off. Ask them for a new one."}
             </p>
             <div className="mt-10">
               <ButtonLink href="/" variant="outline">

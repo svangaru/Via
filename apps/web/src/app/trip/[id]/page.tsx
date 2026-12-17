@@ -4,6 +4,8 @@ import { loadTripAs } from "@/server/trips";
 import { hasRole } from "@via/core/roles";
 import { loadPeople } from "@/server/people";
 import { PeoplePanel } from "@/components/itinerary/PeoplePanel";
+import { MySliders } from "@/components/itinerary/MySliders";
+import { loadGroupView } from "@/server/group";
 import { loadActiveItinerary, listItineraryVersions } from "@via/db/persist";
 import { VersionBar } from "@/components/itinerary/VersionBar";
 import { cachedGroundingContext } from "@via/integrations/cache";
@@ -61,7 +63,12 @@ export default async function TripPage({
     }
   }
 
-  const people = await loadPeople(params.id, userId, trip.role);
+  const [people, group] = await Promise.all([
+    loadPeople(params.id, userId, trip.role),
+    viewingOld
+      ? Promise.resolve(null)
+      : loadGroupView({ tripId: params.id, userId, preferences: trip.preferences, days: active.days, experiences }),
+  ]);
   const primaryCode = tripInput.countries[0] ?? "IT";
   const flavor = countryFlavor(primaryCode);
 
@@ -76,6 +83,8 @@ export default async function TripPage({
       <ItineraryView
         key={active.itineraryId}
         readOnly={viewingOld || !canEdit}
+        group={group}
+        isOwner={trip.role === "owner"}
         tripId={params.id}
         initialDays={active.days}
         events={events}
@@ -92,6 +101,9 @@ export default async function TripPage({
           countryCode: primaryCode,
         }}
       />
+      {group && (
+        <MySliders tripId={params.id} initial={group.mySliders} base={group.baseSliders} voices={group.voices} />
+      )}
       <PeoplePanel tripId={params.id} initial={people} />
     </main>
   );

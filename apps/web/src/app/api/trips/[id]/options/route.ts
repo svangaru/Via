@@ -3,7 +3,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireUserId, HttpError } from "@/server/session";
 import { loadTripAs } from "@/server/trips";
-import { dbToPrefs, dbToTripInput } from "@via/db/trip-mapping";
+import { groupPlanning, withoutVotedOut } from "@/server/group";
+import { dbToTripInput } from "@via/db/trip-mapping";
 import { cachedGroundingContext } from "@via/integrations/cache";
 import { dismissOptionSets, saveOptions } from "@via/db/options";
 import { planCard, planOptions, storablePlan } from "@via/ml/options";
@@ -29,10 +30,14 @@ export async function POST(req: Request, { params }: { params: { id: string } })
 
     const exclude = await dismissOptionSets({ tripId: params.id, userId, requestIds: dismiss });
     const tripInput = dbToTripInput(trip, trip.preferences);
-    const prefs = dbToPrefs(trip.preferences);
+    const group = await groupPlanning(params.id, trip.preferences);
+    const prefs = group.prefs;
     const { experiences, events } = await cachedGroundingContext(tripInput.countries, tripInput.startDate, tripInput.endDate);
 
-    const options = planOptions({ trip: tripInput, prefs, experiences, events }, exclude);
+    const options = planOptions(
+      { trip: tripInput, prefs, experiences: withoutVotedOut(experiences, group.out), events, votes: group.votes },
+      exclude,
+    );
     if (options.length === 0) {
       throw new HttpError(
         409,

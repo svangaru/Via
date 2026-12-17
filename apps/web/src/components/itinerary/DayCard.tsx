@@ -4,8 +4,10 @@ import { formatDate } from "@via/core/dates";
 import type { ItineraryDay } from "@via/core/itinerary/schema";
 import type { DayBooking } from "@via/core/itinerary/booking";
 import type { SwapSuggestion } from "@via/core/weather-swap";
+import { DayComments, VoteButtons, type DayTalk } from "@/components/itinerary/DayTalk";
 
-function Slot({ label, slot }: { label: string; slot: ItineraryDay["morning"] }) {
+function Slot({ label, slot, talk }: { label: string; slot: ItineraryDay["morning"]; talk?: DayTalk | null }) {
+  const votable = talk?.votable.has(slot.activity);
   return (
     <div className="grid grid-cols-1 gap-2 border-b border-line px-6 py-5 sm:grid-cols-[120px_1fr_auto] sm:gap-6 md:px-8">
       <span className="via-label pt-0.5">{label}</span>
@@ -13,9 +15,12 @@ function Slot({ label, slot }: { label: string; slot: ItineraryDay["morning"] })
         <p className="text-[17px] font-medium leading-snug">{slot.activity}</p>
         {slot.tips && <p className="mt-1 text-[15px] leading-[1.45] text-graphite-500">{slot.tips}</p>}
       </div>
-      <span className="font-mono text-[13px] tabular-nums text-graphite-600 sm:text-right">
-        ${Math.round(slot.cost_usd)} · {slot.duration_hours}h
-      </span>
+      <div className="flex flex-col gap-2 sm:items-end">
+        <span className="font-mono text-[13px] tabular-nums text-graphite-600 sm:text-right">
+          ${Math.round(slot.cost_usd)} · {slot.duration_hours}h
+        </span>
+        {talk && votable && <VoteButtons name={slot.activity} tally={talk.votes[slot.activity]} onVote={talk.onVote} />}
+      </div>
     </div>
   );
 }
@@ -62,6 +67,7 @@ export function DayCard({
   onSwap,
   onDismissSwap,
   swapLoading = false,
+  talk = null,
 }: {
   day: ItineraryDay;
   locked: boolean;
@@ -77,6 +83,8 @@ export function DayCard({
   onSwap?: () => void;
   onDismissSwap?: () => void;
   swapLoading?: boolean;
+  /** The group's votes, comments and who the day suits (current version only). */
+  talk?: DayTalk | null;
 }) {
   return (
     <article
@@ -93,6 +101,11 @@ export function DayCard({
             {zoneLabel && <span className="font-mono text-[12px] text-graphite-500">{zoneLabel}</span>}
           </div>
           {day.day_theme && <p className="mt-2 text-[15px] text-graphite-600">{day.day_theme}</p>}
+          {talk?.leaning && (
+            <p className="mt-2 inline-flex items-center rounded bg-linen px-2.5 py-1 text-[13px] text-ink">
+              {talk.leaning.name}&apos;s {talk.leaning.theme} day
+            </p>
+          )}
         </div>
         {!readOnly && (
           <div className="flex shrink-0 gap-2">
@@ -169,9 +182,9 @@ export function DayCard({
         </ul>
       )}
 
-      <Slot label="Morning" slot={day.morning} />
-      <Slot label="Afternoon" slot={day.afternoon} />
-      <Slot label="Evening" slot={day.evening} />
+      <Slot label="Morning" slot={day.morning} talk={talk} />
+      <Slot label="Afternoon" slot={day.afternoon} talk={talk} />
+      <Slot label="Evening" slot={day.evening} talk={talk} />
 
       <footer className="flex flex-wrap items-baseline justify-between gap-4 px-6 py-5 md:px-8">
         <span className="text-[15px] text-graphite-600">
@@ -215,6 +228,7 @@ export function DayCard({
           {day.local_tip}
         </p>
       )}
+      {talk && <DayComments dayNumber={day.day_number} talk={talk} />}
     </article>
   );
 }

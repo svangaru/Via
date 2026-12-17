@@ -85,6 +85,8 @@ interface GenerateParams {
   useCache: boolean;
   /** A plan the traveler picked from the options; otherwise the planner plans now. */
   plan?: TripPlan;
+  /** The group's net votes by place name. */
+  votes?: ReadonlyMap<string, number>;
   onText?: (delta: string) => void;
 }
 
@@ -104,6 +106,7 @@ export async function generateItinerary(
       prefs: ctx.prefs,
       experiences,
       events,
+      votes: params.votes,
     });
   const points = cityPoints(experiences);
   const notesFor = (days: { city: string; date: string }[]) =>

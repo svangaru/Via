@@ -48,8 +48,16 @@ export function PeoplePanel({ tripId, initial }: { tripId: string; initial: Peop
 
   const setInvite = async (role: InviteRole, on: boolean) => {
     const data = await call(`invite-${role}`, `/api/trips/${tripId}/invites`, on ? "POST" : "DELETE", { role });
-    if (data) setPeople((p) => ({ ...p, invites: { ...(p.invites ?? { editor: null, viewer: null }), [role]: data.token } }));
+    if (data) setPeople((p) => ({ ...p, invites: { ...(p.invites ?? { editor: null, viewer: null }), [role]: data.invite } }));
   };
+
+  const makeOwner = async (m: Person) => {
+    if (!window.confirm(`Make ${m.name} the owner? You'll stay on the trip as an editor, and only they can manage people or delete it.`)) return;
+    const data = await call(`owner-${m.userId}`, `/api/trips/${tripId}/owner`, "POST", { userId: m.userId });
+    if (data) router.refresh();
+  };
+
+  const full = people.members.length >= people.maxPeople;
 
   const copy = async (text: string) => {
     try {
@@ -97,6 +105,15 @@ export function PeoplePanel({ tripId, initial }: { tripId: string; initial: Peop
                   </p>
                   {!(owner && m.role !== "owner") && <p className="text-sm text-graphite-500">{ROLE_LABEL[m.role]}</p>}
                 </div>
+                {owner && m.role === "editor" && (
+                  <button
+                    onClick={() => void makeOwner(m)}
+                    disabled={busy !== null}
+                    className="text-sm text-graphite-500 underline-offset-4 hover:text-ink hover:underline disabled:opacity-40"
+                  >
+                    Make owner
+                  </button>
+                )}
                 {owner && m.role !== "owner" && (
                   <select
                     value={m.role}
@@ -124,17 +141,24 @@ export function PeoplePanel({ tripId, initial }: { tripId: string; initial: Peop
           {people.members.length === 1 && owner && (
             <p className="mt-4 text-sm text-graphite-500">Just you so far. Share a link to plan this trip together.</p>
           )}
+          {people.members.length > 1 && (
+            <p className="mt-4 text-sm text-graphite-500">
+              {people.members.length} of {people.maxPeople} people
+              {full ? ". The trip is full, so nobody else can join." : ""}
+            </p>
+          )}
         </div>
 
         {owner && people.invites && (
           <div className="lg:col-span-6 lg:col-start-7">
             <p className="via-label mb-4">Invite links</p>
             <p className="text-[15px] text-graphite-600">
-              Anyone with a link can join after signing in. Reset a link to stop the old one working.
+              Anyone with a link can join after signing in. Links last 24 hours. Reset a link to stop the old one working.
             </p>
             <div className="mt-6 space-y-4">
               {(["editor", "viewer"] as const).map((role) => {
-                const token = people.invites?.[role] ?? null;
+                const invite = people.invites?.[role] ?? null;
+                const token = invite?.token ?? null;
                 const url = token && origin ? `${origin}/join/${token}` : "";
                 const working = busy === `invite-${role}`;
                 return (
@@ -152,6 +176,7 @@ export function PeoplePanel({ tripId, initial }: { tripId: string; initial: Peop
                           aria-label={`${INVITE_COPY[role].title} invite link`}
                           className="via-field mt-4 w-full font-mono text-[13px]"
                         />
+                        <p className="mt-2 text-[13px] text-graphite-500">{expiresIn(invite!.expiresAt)}</p>
                         <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
                           <button onClick={() => void copy(url)} disabled={!url} className="font-medium text-ink underline underline-offset-4">
                             Copy link
@@ -195,4 +220,11 @@ function Avatar({ person }: { person: Person }) {
       {person.name.slice(0, 1).toUpperCase()}
     </span>
   );
+}
+
+function expiresIn(iso: string): string {
+  const ms = new Date(iso).getTime() - Date.now();
+  if (ms <= 0) return "Expired. Reset it for a new one";
+  const hours = Math.floor(ms / 3_600_000);
+  return hours >= 1 ? `Expires in ${hours} h` : `Expires in ${Math.max(1, Math.round(ms / 60_000))} min`;
 }

@@ -1,7 +1,8 @@
 import { requireUserId, HttpError } from "@/server/session";
 import { generateSchema } from "@via/core/api/schemas";
 import { loadTripAs } from "@/server/trips";
-import { dbToTripInput, dbToPrefs } from "@via/db/trip-mapping";
+import { groupPlanning, withoutVotedOut } from "@/server/group";
+import { dbToTripInput } from "@via/db/trip-mapping";
 import { cachedGroundingContext } from "@via/integrations/cache";
 import { generateItinerary } from "@/server/itinerary/generate";
 import { persistItinerary, hasActiveItinerary } from "@via/db/persist";
@@ -78,7 +79,8 @@ export async function POST(req: Request) {
   }
 
   const tripInput = dbToTripInput(trip, trip.preferences);
-  const prefs = dbToPrefs(trip.preferences);
+  const group = await groupPlanning(tripId, trip.preferences);
+  const prefs = group.prefs;
   const countryCode = tripInput.countries[0] ?? "IT";
 
   const encoder = new TextEncoder();
@@ -115,8 +117,10 @@ export async function POST(req: Request) {
         let announced = false;
         const result = await generateItinerary({
           ctx: { trip: tripInput, prefs },
-          experiences,
+          // Voted-down places are out of both the plan and Claude's catalog.
+          experiences: withoutVotedOut(experiences, group.out),
           events,
+          votes: group.votes,
           requested: engine,
           audit: { userId, tripId },
           useCache: !(await hasActiveItinerary(tripId)),

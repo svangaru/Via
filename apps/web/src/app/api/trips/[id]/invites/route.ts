@@ -14,8 +14,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     const userId = await requireUserId();
     const { role } = bodySchema.parse(await req.json());
     await loadTripAs(userId, params.id, "owner");
-    const token = await resetInvite(params.id, userId, role);
-    return NextResponse.json({ role, token });
+    const invite = await resetInvite(params.id, userId, role);
+    return NextResponse.json({ role, invite });
   } catch (err) {
     return errorResponse(err);
   }
@@ -28,7 +28,7 @@ export async function DELETE(req: Request, { params }: { params: { id: string } 
     const { role } = bodySchema.parse(await req.json());
     await loadTripAs(userId, params.id, "owner");
     await revokeInvite(params.id, role);
-    return NextResponse.json({ role, token: null });
+    return NextResponse.json({ role, invite: null });
   } catch (err) {
     return errorResponse(err);
   }

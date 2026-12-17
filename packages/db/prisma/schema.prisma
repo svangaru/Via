@@ -138,6 +138,9 @@ model User {
   tripModeAnswers  TripModeAnswer[]
   itineraryOptions ItineraryOption[]
   tripInvites      TripInvite[]
+  memberPrefs      TripMemberPreference[]
+  activityVotes    ActivityVote[]
+  dayComments      DayComment[]
 
   @@map("users")
 }
@@ -230,13 +233,16 @@ model Trip {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
-  creator       User               @relation(fields: [createdBy], references: [id], onDelete: Cascade)
+  creator       User                   @relation(fields: [createdBy], references: [id], onDelete: Cascade)
   preferences   TripPreference?
   itineraries   Itinerary[]
   collaborators TripCollaborator[]
   modeAnswers   TripModeAnswer[]
   options       ItineraryOption[]
   invites       TripInvite[]
+  memberPrefs   TripMemberPreference[]
+  votes         ActivityVote[]
+  comments      DayComment[]
 
   @@index([createdBy])
   @@map("trips")
@@ -552,4 +558,55 @@ model TripInvite {
 
   @@index([tripId])
   @@map("trip_invites")
+}
+
+/// Phase 5: each person's own sliders on a group trip (interests and pace,
+/// see PERSONAL_KEYS in packages/core/src/group.ts). Blended for planning.
+model TripMemberPreference {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tripId    String   @db.Uuid
+  userId    String   @db.Uuid
+  prefs     Json
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tripId, userId])
+  @@map("trip_member_preferences")
+}
+
+/// Phase 5: thumbs up (1) or down (-1) on a place, by name so votes survive
+/// regenerating. Net below zero leaves the place out of the next plan.
+model ActivityVote {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tripId    String   @db.Uuid
+  userId    String   @db.Uuid
+  placeName String   @db.VarChar(200)
+  value     Int      @db.SmallInt
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tripId, userId, placeName])
+  @@index([tripId])
+  @@map("activity_votes")
+}
+
+/// Phase 5: comments on a trip day, by day number so they survive regenerating.
+model DayComment {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tripId    String   @db.Uuid
+  userId    String   @db.Uuid
+  dayNumber Int
+  body      String
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tripId, dayNumber, createdAt])
+  @@map("day_comments")
 }

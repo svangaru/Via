@@ -100,6 +100,22 @@ export interface PlanInput {
   prefs: Preferences;
   experiences: ExperienceContext[];
   events: EventContext[];
+  /** The group's net votes by place name (phase 5): below zero drops a place, above lifts it. */
+  votes?: ReadonlyMap<string, number>;
+}
+
+/** Points a place gains per net up-vote, and the most it can gain. */
+export const VOTE_BOOST = { perVote: 8, max: 20 };
+
+function applyVotes(scored: ScoredPlace[], votes?: ReadonlyMap<string, number>): ScoredPlace[] {
+  if (!votes?.size) return scored;
+  return scored
+    .filter((p) => (votes.get(p.name) ?? 0) >= 0)
+    .map((p) => {
+      const net = votes.get(p.name) ?? 0;
+      return net > 0 ? { ...p, score: Math.min(100, p.score + Math.min(VOTE_BOOST.max, net * VOTE_BOOST.perVote)) } : p;
+    })
+    .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
 }
 
 // ── Geometry and travel ─────────────────────────────────────────────────────
@@ -632,7 +648,7 @@ export function buildPlan(input: PlanInput, variant: PlanVariant = {}): TripPlan
   const totalDays = Math.max(1, daysBetween(trip.startDate, trip.endDate));
   const notes: string[] = [];
 
-  const scored = scorePlaces(experiences, prefs, trip);
+  const scored = applyVotes(scorePlaces(experiences, prefs, trip), input.votes);
   const cities = groupIntoCities(scored, fallbackCountry).sort((a, b) => b.value - a.value);
   if (cities.length === 0) {
     if (limited) return null;

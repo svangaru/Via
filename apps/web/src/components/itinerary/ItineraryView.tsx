@@ -11,6 +11,9 @@ import { DayCard } from "@/components/itinerary/DayCard";
 import { CountryMap } from "@/components/itinerary/CountryMap";
 import { ItalyMap } from "@/components/itinerary/ItalyMap";
 import { useToast } from "@/components/ui/Toast";
+import type { DayTalk } from "@/components/itinerary/DayTalk";
+import type { DayComment, GroupView } from "@/server/group";
+import type { VoteTally } from "@via/core/group";
 
 interface RegenResponse {
   day?: ItineraryDay;
@@ -28,6 +31,8 @@ export function ItineraryView({
   bookings = {},
   timezones = {},
   readOnly = false,
+  group = null,
+  isOwner = false,
   swaps = {},
 }: {
   tripId: string;
@@ -49,6 +54,9 @@ export function ItineraryView({
   timezones?: Record<number, string>;
   /** Read-only views (shared links) hide editing controls. */
   readOnly?: boolean;
+  /** Votes, comments and day leanings; null hides them (older versions, share pages). */
+  group?: GroupView | null;
+  isOwner?: boolean;
   /** Weather swaps on offer, by day number (worked out on the server). */
   swaps?: Record<number, SwapSuggestion>;
 }) {
@@ -60,6 +68,78 @@ export function ItineraryView({
   const [regenDay, setRegenDay] = useState<number | null>(null);
   const [offers, setOffers] = useState(swaps);
   const [swapDay, setSwapDay] = useState<number | null>(null);
+  const [votes, setVotes] = useState<Record<string, VoteTally>>(group?.votes ?? {});
+  const [comments, setComments] = useState<Record<number, DayComment[]>>(group?.comments ?? {});
+  const votable = new Set(group?.votable ?? []);
+
+  const vote = async (placeName: string, value: -1 | 0 | 1) => {
+    const before = votes[placeName] ?? { up: 0, down: 0, mine: 0 };
+    const after = { ...before, mine: value };
+    if (before.mine === 1) after.up--;
+    if (before.mine === -1) after.down--;
+    if (value === 1) after.up++;
+    if (value === -1) after.down++;
+    setVotes((v) => ({ ...v, [placeName]: after }));
+    try {
+      const res = await fetch(`/api/trips/${tripId}/votes`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ placeName, value }),
+      });
+      if (!res.ok) throw new Error((await res.json()).error ?? "Could not vote");
+    } catch (err) {
+      setVotes((v) => ({ ...v, [placeName]: before }));
+      show(err instanceof Error ? err.message : "Could not vote");
+    }
+  };
+
+  const comment = async (dayNumber: number, body: string): Promise<boolean> => {
+    try {
+      const res = await fetch(`/api/trips/${tripId}/comments`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dayNumber, body }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Could not post");
+      const mine: DayComment = {
+        id: data.id,
+        dayNumber,
+        userId: "",
+        name: "You",
+        image: null,
+        body: data.body,
+        createdAt: data.createdAt,
+        mine: true,
+      };
+      setComments((c) => ({ ...c, [dayNumber]: [...(c[dayNumber] ?? []), mine] }));
+      return true;
+    } catch (err) {
+      show(err instanceof Error ? err.message : "Could not post");
+      return false;
+    }
+  };
+
+  const deleteComment = async (dayNumber: number, id: string) => {
+    if (!window.confirm("Delete this comment?")) return;
+    const res = await fetch(`/api/trips/${tripId}/comments/${id}`, { method: "DELETE" });
+    if (!res.ok) return show("Could not delete the comment");
+    setComments((c) => ({ ...c, [dayNumber]: (c[dayNumber] ?? []).filter((x) => x.id !== id) }));
+  };
+
+  const talkFor = (dayNumber: number): DayTalk | null =>
+    group
+      ? {
+          votes,
+          votable,
+          onVote: (name, value) => void vote(name, value),
+          leaning: group.leanings[dayNumber] ?? null,
+          comments: comments[dayNumber] ?? [],
+          onComment: (body) => comment(dayNumber, body),
+          onDeleteComment: (id) => void deleteComment(dayNumber, id),
+          canDeleteAll: isOwner,
+        }
+      : null;
   const dropOffer = (dayNumber: number) =>
     setOffers((prev) => {
       const next = { ...prev };
@@ -162,6 +242,14 @@ export function ItineraryView({
               {tripZone && <>Times are local · {formatZone(tripZone, headline.start)}</>}
             </p>
             <div className="flex flex-wrap items-center gap-2">
+              {group && (
+                <a
+                  href={`/api/trips/${tripId}/calendar`}
+                  className="inline-flex h-10 items-center gap-2 rounded border border-graphite-200 px-4 text-[15px] transition-colors hover:border-ink"
+                >
+                  Add to calendar
+                </a>
+              )}
               {!readOnly && (
                 <button
                   onClick={() => setShowEvents(!showEvents)}
@@ -240,6 +328,7 @@ export function ItineraryView({
                   onSwap={() => acceptSwap(d.day_number)}
                   onDismissSwap={() => dropOffer(d.day_number)}
                   swapLoading={swapDay === d.day_number}
+                  talk={talkFor(d.day_number)}
                   bookings={bookingsForDay(d, bookings)}
                   zoneLabel={
                     timezones[d.day_number] && timezones[d.day_number] !== tripZone
