@@ -5,7 +5,7 @@ Decisions (Dec 16, 2026):
 - pnpm monorepo (layout below); ML lives in `packages/ml`
 - Supabase Auth with Row Level Security (RLS), replacing NextAuth
 - Sliders 0–10, default 5 (0 = leave the category out)
-- All 10 seeded countries stay live; Italy gets the most depth. Brazil replaced the United States (Dec 16, 2026)
+- All 10 seeded countries stay live, all at Italy's depth (~90 places each since Dec 16, 2026). Brazil replaced the United States (Dec 16, 2026)
 - Claude Sonnet 5.5 for full itineraries; Claude Haiku 5.5 for single-day swaps and link parsing
 - Frontend redesign right after Phases 0–1, before feature work
 - One branch per phase; try it on the Vercel preview URL, then merge into `main`
@@ -77,9 +77,9 @@ Migration `20261217120000_phase2_data_model`; seed details in `packages/db/prism
 - [x] Seed upserts experiences by name so ids stay stable (saved itinerary days link to them)
 - [ ] **(you)** Spot-check booking notes and links before relying on them (Brazil entries included); set `lastVerified` once checked
 
-## Phase 3 — Cost guardrails and caching
+## Phase 3 — Cost guardrails and caching (shipped; env changes left)
 
-Built on branch `phase-3-cost-guardrails` (Dec 16, 2026); the migration is written but not yet applied to the shared DB.
+Status (Dec 16, 2026): built on branch `phase-3-cost-guardrails`, migration applied to the shared DB, and `main` fast-forwarded to it (7c7b559), so it is deploying to production. Left: the Vercel env changes and a check of `/admin/usage` after a live trip. The branch has one more commit (5b5edbc, third data pass) that is not on `main` yet.
 
 First, while the data model is still fresh (groundwork for Phase 10, no UI yet):
 - [x] Migration: `trip_mode` enum on `trips` (default `default`; values for all nine modes)
@@ -99,7 +99,16 @@ Cost guardrails, audit and caching:
 - [x] `max_tokens` cap on every call; Sonnet 5.5 for full itineraries, Haiku 5.5 for single-day swaps (`ANTHROPIC_MODEL_FULL` / `ANTHROPIC_MODEL_DAY`)
 - [x] Prompt order: static instructions, then the country catalog, both cached; log cache read/write tokens
 - [x] Redis: country catalogs with sliding TTL; whole itineraries by hash of model + full prompt
-- [ ] Apply the migration (`pnpm db:deploy`), deploy, check `/admin/usage` and a live Sonnet trip on the preview, then merge
+- [x] Apply the migration to the shared DB; merge into `main` (fast-forward, Dec 16, 2026)
+- [ ] **(you)** Vercel env: remove `ANTHROPIC_MODEL`, `MODEL_INPUT_USD_PER_MTOK`, `MODEL_OUTPUT_USD_PER_MTOK`; add `ADMIN_EMAILS` (your email); optional `ANTHROPIC_MODEL_FULL` / `ANTHROPIC_MODEL_DAY`; redeploy
+- [ ] Check `/admin/usage` and one live Sonnet trip in production
+
+Seed data (done alongside Phase 3; the planner needs enough places per city to fill a stay):
+- [x] Second pass: 180 → 555 places, 75 new cities, stay data for each (on `main`, shared DB reseeded)
+- [x] Third pass: every country at Italy's depth, ~88–93 places each (~900 total), 50 more cities, time zones and wizard cities; seed `bestSeason` now feeds scoring (commit 5b5edbc on the branch; shared DB reseed in progress; push to `main` when approved)
+- [x] `prisma/seed/lib/data.test.ts`: unique names, stay data per city, valid categories, coordinates near their city
+- [ ] **(you)** Spot-check booking notes, links, Brazil event dates (Carnival 2027, Parintins); set `lastVerified`
+- [ ] Re-run real-data route checks on the full data; known weak spots: Greece island zigzag (no ferry graph), day-trip towns occasionally winning a base
 - [x] **(you)** Upstash for Redis via Vercel Marketplace (`via-redis`, iad1, free, eviction on; env vars carry a `VIA_REDIS_` prefix)
 - [x] **(you)** Anthropic monthly spend limit $25, email alert at $10
 - Skipped for now: Google Cloud and Mapbox budget alerts (under 5 users; nothing billable on Google yet). Phase 4's Places API daily quota cap is required before turning Places on
