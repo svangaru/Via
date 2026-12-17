@@ -6,13 +6,6 @@ import { useRouter } from "next/navigation";
 import type { ItineraryVersion } from "@via/db/persist";
 import { useToast } from "@/components/ui/Toast";
 
-const SOURCE_LABEL: Record<string, string> = {
-  claude: "written by Claude",
-  planner: "planner",
-  cache: "reused",
-  mock: "offline",
-};
-
 function when(iso: string): string {
   return new Date(iso).toLocaleString(undefined, {
     month: "short",
@@ -97,7 +90,6 @@ export function VersionBar({
                 <option key={v.id} value={v.id}>
                   {v.isActive ? "Current" : `Version ${versions.length - i}`} ·{" "}
                   {when(v.createdAt)}
-                  {SOURCE_LABEL[v.source] ? ` · ${SOURCE_LABEL[v.source]}` : ""}
                 </option>
               ))}
             </select>

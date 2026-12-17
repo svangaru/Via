@@ -30,7 +30,7 @@ export const DETAILS: Record<string, ExperienceDetails> = {
       aheadDays: 60,
       url: "https://cenacolovinciano.org/en/",
       notes:
-        "Timed 15-minute visits in small groups. Tickets are released in batches about three months ahead and sell out within hours; guided tours sometimes have spares.",
+        "Timed 15-minute visits in small groups. Tickets are released in batches about three months ahead and sell out within hours. Guided tours sometimes have spares.",
     },
     addTags: ["iconic"],
     bestTimeOfDay: ["morning", "afternoon"],
@@ -39,7 +39,7 @@ export const DETAILS: Record<string, ExperienceDetails> = {
     booking: {
       aheadDays: 14,
       url: "https://galleriaborghese.beniculturali.it/en/",
-      notes: "Entry by reservation only, in two-hour slots. Bags must be checked; arrive 30 minutes early.",
+      notes: "Entry by reservation only, in two-hour slots. Bags must be checked. Arrive 30 minutes early.",
     },
     addTags: ["hidden-gem"],
   },
@@ -48,7 +48,7 @@ export const DETAILS: Record<string, ExperienceDetails> = {
       aheadDays: 21,
       url: "https://tickets.museivaticani.va/",
       notes:
-        "Timed entry skips a queue that can run two hours in summer. Closed most Sundays; shoulders and knees covered for the Sistine Chapel.",
+        "Timed entry skips a queue that can run two hours in summer. Closed most Sundays. Shoulders and knees covered for the Sistine Chapel.",
     },
     addTags: ["iconic"],
     wheelchairAccessible: true,
@@ -66,7 +66,7 @@ export const DETAILS: Record<string, ExperienceDetails> = {
     booking: {
       aheadDays: 7,
       url: "https://www.uffizi.it/en/tickets",
-      notes: "Timed entry; book online to skip the ticket line from April to October. Closed Mondays.",
+      notes: "Timed entry. Book online to skip the ticket line from April to October. Closed Mondays.",
     },
     addTags: ["iconic"],
     wheelchairAccessible: true,
@@ -75,7 +75,7 @@ export const DETAILS: Record<string, ExperienceDetails> = {
     booking: {
       aheadDays: 14,
       url: "https://www.arena.it/en/",
-      notes: "Unnumbered stone-step seats are cheapest and go first. Bring a cushion; performances can pause for rain.",
+      notes: "Unnumbered stone-step seats are cheapest and go first. Bring a cushion. Performances can pause for rain.",
     },
     addTags: ["romantic", "iconic"],
   },
@@ -83,22 +83,22 @@ export const DETAILS: Record<string, ExperienceDetails> = {
     booking: {
       aheadDays: 14,
       url: "https://www.teatrosancarlo.it/en/",
-      notes: "Season runs roughly October to June; dress smart-casual.",
+      notes: "Season runs roughly October to June. Dress smart-casual.",
     },
     addTags: ["romantic"],
   },
   "Pompeii with Archaeologist": {
-    booking: { aheadDays: 7, notes: "Book the guided tour ahead; site tickets are timed in peak season. Little shade: bring water." },
+    booking: { aheadDays: 7, notes: "Book the guided tour ahead. Site tickets are timed in peak season. Little shade: bring water." },
     addTags: ["iconic"],
   },
   "Truffle Hunting in Alba": {
-    booking: { aheadDays: 7, notes: "Small-group hunts with a trifolau; white-truffle season is October to December." },
+    booking: { aheadDays: 7, notes: "Small-group hunts with a trifolau. White-truffle season is October to December." },
     addTags: ["local-favorite", "hidden-gem"],
     bestMonths: [10, 11, 12],
     bestTimeOfDay: ["morning"],
   },
   "Fresh Pasta Workshop": {
-    booking: { aheadDays: 7, notes: "Classes are small and fill up; tell the host about dietary needs when booking." },
+    booking: { aheadDays: 7, notes: "Classes are small and fill up. Tell the host about dietary needs when booking." },
     addTags: ["local-favorite"],
     dietaryOptions: ["Vegetarian"],
     kidFriendly: true,
@@ -159,7 +159,7 @@ export const DETAILS: Record<string, ExperienceDetails> = {
   },
   "Capri Blue Grotto Swim": {
     addTags: ["iconic", "photogenic"],
-    booking: { aheadDays: 2, notes: "Boat tours leave from Marina Grande; the grotto closes in rough seas, so go early in the day." },
+    booking: { aheadDays: 2, notes: "Boat tours leave from Marina Grande. The grotto closes in rough seas, so go early in the day." },
   },
   "San Vito Lo Capo": {
     addTags: ["hidden-gem"],
@@ -181,7 +181,7 @@ export const DETAILS: Record<string, ExperienceDetails> = {
     booking: {
       aheadDays: 30,
       url: "https://tickets.alhambra-patronato.es/en/",
-      notes: "The Nasrid Palaces have a fixed half-hour entry slot. Spring and summer dates sell out weeks ahead; bring the passport you booked with.",
+      notes: "The Nasrid Palaces have a fixed half-hour entry slot. Spring and summer dates sell out weeks ahead. Bring the passport you booked with.",
     },
     addTags: ["iconic", "romantic"],
   },
@@ -189,7 +189,7 @@ export const DETAILS: Record<string, ExperienceDetails> = {
     booking: {
       aheadDays: 14,
       url: "https://sagradafamilia.org/en/tickets",
-      notes: "Timed tickets only; tower access is limited and sells out first.",
+      notes: "Timed tickets only. Tower access is limited and sells out first.",
     },
     addTags: ["iconic"],
   },
@@ -198,18 +198,18 @@ export const DETAILS: Record<string, ExperienceDetails> = {
     addTags: ["photogenic"],
   },
   "Royal Alcázar of Seville": {
-    booking: { aheadDays: 7, notes: "Timed entry; book online to skip a long line in spring." },
+    booking: { aheadDays: 7, notes: "Timed entry. Book online to skip a long line in spring." },
     addTags: ["photogenic"],
   },
   "Prado Museum": {
-    booking: { aheadDays: 2, url: "https://www.museodelprado.es/en", notes: "Timed tickets online; free entry in the last two hours draws long lines." },
+    booking: { aheadDays: 2, url: "https://www.museodelprado.es/en", notes: "Timed tickets online. Free entry in the last two hours draws long lines." },
     wheelchairAccessible: true,
   },
   "Caminito del Rey": {
     booking: {
       aheadDays: 30,
       url: "https://www.caminitodelrey.info/en/",
-      notes: "Daily visitor numbers are capped; spring weekends sell out weeks ahead. Helmets are provided.",
+      notes: "Daily visitor numbers are capped. Spring weekends sell out weeks ahead. Helmets are provided.",
     },
     wheelchairAccessible: false,
     addTags: ["photogenic"],
@@ -230,7 +230,7 @@ export const DETAILS: Record<string, ExperienceDetails> = {
     addTags: ["romantic"],
   },
   "Palace of Versailles": {
-    booking: { aheadDays: 14, url: "https://en.chateauversailles.fr/", notes: "Timed palace entry; closed Mondays. Gardens charge extra on fountain-show days." },
+    booking: { aheadDays: 14, url: "https://en.chateauversailles.fr/", notes: "Timed palace entry. Closed Mondays. Gardens charge extra on fountain-show days." },
   },
   "Champagne Cellar Tasting": {
     booking: { aheadDays: 7, notes: "Houses run cellar tours by appointment." },
@@ -238,7 +238,7 @@ export const DETAILS: Record<string, ExperienceDetails> = {
 
   // ── Portugal ────────────────────────────────────────────────────────────
   "Pena Palace & Sintra": {
-    booking: { aheadDays: 7, url: "https://www.parquesdesintra.pt/en/", notes: "Palace entry is timed; the first slot beats the tour buses." },
+    booking: { aheadDays: 7, url: "https://www.parquesdesintra.pt/en/", notes: "Palace entry is timed. The first slot beats the tour buses." },
     addTags: ["photogenic"],
   },
   "Porto Ribeira & Livraria Lello": {
@@ -246,7 +246,7 @@ export const DETAILS: Record<string, ExperienceDetails> = {
   },
   "Port Wine Cellar Tasting": { addTags: ["romantic"] },
   "Bairro Alto & Fado": {
-    booking: { aheadDays: 2, notes: "Fado houses are small; reserve dinner seats." },
+    booking: { aheadDays: 2, notes: "Fado houses are small. Reserve dinner seats." },
     addTags: ["romantic", "local-favorite"],
   },
 
@@ -256,18 +256,18 @@ export const DETAILS: Record<string, ExperienceDetails> = {
     addTags: ["iconic"],
   },
   "Acropolis Museum": { wheelchairAccessible: true },
-  "Knossos Palace": { booking: { aheadDays: 3, notes: "Timed e-tickets in summer; little shade." } },
+  "Knossos Palace": { booking: { aheadDays: 3, notes: "Timed e-tickets in summer. Little shade." } },
   "Samaria Gorge": { wheelchairAccessible: false, bestMonths: [5, 6, 7, 8, 9, 10] },
   "Oia Sunset": { addTags: ["romantic", "iconic"] },
   "Cretan Cooking & Raki": { dietaryOptions: ["Vegetarian"] },
 
   // ── Türkiye ─────────────────────────────────────────────────────────────
   "Cappadocia Balloon Sunrise": {
-    booking: { aheadDays: 30, notes: "Flights sell out in season and are cancelled in wind; plan a spare morning." },
+    booking: { aheadDays: 30, notes: "Flights sell out in season and are cancelled in wind. Plan a spare morning." },
     addTags: ["romantic", "iconic", "photogenic"],
     kidFriendly: false,
   },
-  "Topkapı Palace": { booking: { aheadDays: 2, notes: "Buy online to skip the ticket line; the Harem is extra. Closed Tuesdays." } },
+  "Topkapı Palace": { booking: { aheadDays: 2, notes: "Buy online to skip the ticket line. The Harem is extra. Closed Tuesdays." } },
   "Gaziantep Baklava & Kebab": { dietaryOptions: ["Halal"], addTags: ["local-favorite", "hidden-gem"] },
   "Grand Bazaar & Street Food": { dietaryOptions: ["Halal"] },
   "Saklıkent Gorge": { wheelchairAccessible: false },
@@ -287,7 +287,7 @@ export const DETAILS: Record<string, ExperienceDetails> = {
     booking: { aheadDays: 14, notes: "Ethical sanctuaries cap daily visitors. Choose one with no riding or shows." },
   },
   "Thai Cooking Class": {
-    booking: { aheadDays: 3, notes: "Most classes include a market visit; vegetarian versions on request." },
+    booking: { aheadDays: 3, notes: "Most classes include a market visit. Vegetarian versions on request." },
     dietaryOptions: ["Vegetarian", "Vegan"],
     addTags: ["local-favorite"],
     kidFriendly: true,
@@ -299,7 +299,7 @@ export const DETAILS: Record<string, ExperienceDetails> = {
 
   // ── Brazil ──────────────────────────────────────────────────────────────
   "Christ the Redeemer": {
-    booking: { aheadDays: 3, notes: "Cog-train slots up Corcovado sell out on clear days in high season; book a timed ticket ahead and go early." },
+    booking: { aheadDays: 3, notes: "Cog-train slots up Corcovado sell out on clear days in high season. Book a timed ticket ahead and go early." },
     bestTimeOfDay: ["morning"],
     addTags: ["iconic"],
   },
@@ -314,7 +314,7 @@ export const DETAILS: Record<string, ExperienceDetails> = {
     bestMonths: [7, 8, 9, 10],
   },
   "Amazon Lodge & Meeting of the Waters": {
-    booking: { aheadDays: 21, notes: "Book jungle lodges ahead; most include boat transfers from Manaus." },
+    booking: { aheadDays: 21, notes: "Book jungle lodges ahead. Most include boat transfers from Manaus." },
   },
   "Fernando de Noronha Snorkel": {
     booking: { aheadDays: 60, notes: "Visitor numbers are capped. Pay the daily island tax (TPA) and the national park fee, and book flights and stays months ahead." },
@@ -325,7 +325,7 @@ export const DETAILS: Record<string, ExperienceDetails> = {
 
   // ── Mexico ──────────────────────────────────────────────────────────────
   "Frida Kahlo Casa Azul": {
-    booking: { aheadDays: 14, url: "https://www.museofridakahlo.org.mx/", notes: "Timed tickets only, sold online; there is no ticket office." },
+    booking: { aheadDays: 14, url: "https://www.museofridakahlo.org.mx/", notes: "Timed tickets only, sold online. There is no ticket office." },
   },
   "Copper Canyon Rail": {
     booking: { aheadDays: 14, notes: "First-class seats on the Chepe Express sell out in high season." },

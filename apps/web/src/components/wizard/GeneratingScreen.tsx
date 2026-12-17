@@ -1,18 +1,15 @@
 "use client";
 
-import type { GenerationEngine } from "@via/core/types";
 import { Logo } from "@/components/ui/primitives";
 
 /** Full-screen generation progress, shown while the itinerary streams in. */
 export function GeneratingScreen({
   progress,
   phase,
-  engine,
   countryName,
 }: {
   progress: number;
   phase: string;
-  engine: GenerationEngine;
   countryName: string;
 }) {
   const pct = Math.round(progress * 100);
@@ -47,9 +44,6 @@ export function GeneratingScreen({
                 style={{ width: `${pct}%` }}
               />
             </div>
-            <p className="mt-4 font-mono text-[12px] text-graphite-500">
-              engine: {engine === "live" ? "claude (live)" : "mock fallback"}
-            </p>
           </div>
         </div>
       </div>

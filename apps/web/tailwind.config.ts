@@ -5,6 +5,7 @@ import type { Config } from "tailwindcss";
  * linen and sand neutrals, and one emerald accent.
  */
 const config: Config = {
+  darkMode: "class",
   content: [
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
@@ -12,20 +13,23 @@ const config: Config = {
   ],
   theme: {
     extend: {
+      // Every colour is a CSS variable (see globals.css), so the `dark` class
+      // on <html> swaps the whole palette. `white` is the page surface.
       colors: {
-        ink: "#0A0A0A",
+        white: "rgb(var(--c-paper) / <alpha-value>)",
+        ink: "rgb(var(--c-ink) / <alpha-value>)",
         graphite: {
-          600: "#373739",
-          500: "#5C5D61",
-          400: "#8E8F93",
-          200: "#BBBDC2",
+          600: "rgb(var(--c-g600) / <alpha-value>)",
+          500: "rgb(var(--c-g500) / <alpha-value>)",
+          400: "rgb(var(--c-g400) / <alpha-value>)",
+          200: "rgb(var(--c-g200) / <alpha-value>)",
         },
-        line: "#E6E6E3",
-        linen: "#F3EFE6",
-        sand: "#E3DACA",
+        line: "rgb(var(--c-line) / <alpha-value>)",
+        linen: "rgb(var(--c-linen) / <alpha-value>)",
+        sand: "rgb(var(--c-sand) / <alpha-value>)",
         emerald: {
-          DEFAULT: "#0E3B2C",
-          600: "#1E5A45",
+          DEFAULT: "rgb(var(--c-emerald) / <alpha-value>)",
+          600: "rgb(var(--c-emerald-600) / <alpha-value>)",
         },
       },
       fontFamily: {

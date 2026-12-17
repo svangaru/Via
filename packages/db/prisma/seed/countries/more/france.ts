@@ -87,7 +87,7 @@ export const franceMore: MoreSeed = {
   ],
   details: {
     "Musée d'Orsay": { booking: { aheadDays: 3, url: "https://www.musee-orsay.fr", notes: "Timed tickets skip the main queue." } },
-    "Sainte-Chapelle & Île de la Cité": { booking: { aheadDays: 3, notes: "Timed entry; go on a sunny morning for the glass." } },
+    "Sainte-Chapelle & Île de la Cité": { booking: { aheadDays: 3, notes: "Timed entry. Go on a sunny morning for the glass." } },
     "Lascaux IV Cave Paintings": { booking: { aheadDays: 7, notes: "Guided timed visits in several languages." } },
     "Château de Chambord": { booking: { aheadDays: 2, notes: "Timed tickets online in summer." } },
     "D-Day Beaches & Omaha": { booking: { aheadDays: 7, notes: "Guided minivan tours from Bayeux fill up in summer." } },
@@ -96,8 +96,8 @@ export const franceMore: MoreSeed = {
     "Étretat Cliffs": { addTags: ["photogenic"] },
     "Monet's Garden at Giverny": { bestMonths: [4, 5, 6, 7, 8, 9, 10] },
     "Strasbourg Christmas Market": { bestMonths: [11, 12] },
-    "Aiguille du Midi": { booking: { aheadDays: 3, notes: "Timed cable-car slots; check weather at the summit first." } },
+    "Aiguille du Midi": { booking: { aheadDays: 3, notes: "Timed cable-car slots. Check weather at the summit first." } },
     "Mont-Saint-Michel Abbey & Bay Walk": { booking: { aheadDays: 3, notes: "Cross the bay only with a licensed guide: tides are dangerous." } },
-    "Calanque d'En-Vau Hike & Swim": { booking: { aheadDays: 1, notes: "The massif closes on high fire-risk days in summer; check the morning before." } },
+    "Calanque d'En-Vau Hike & Swim": { booking: { aheadDays: 1, notes: "The massif closes on high fire-risk days in summer. Check the morning before." } },
   },
 };

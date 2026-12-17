@@ -14,7 +14,7 @@ export const brazil: CountrySeed = {
   bestMonths: [4, 5, 6, 8, 9, 10],
   experiences: [
     { category: "scenic", name: "Christ the Redeemer", city: "Rio de Janeiro", lat: -22.9519, lng: -43.2105, cost: 20, hours: 3, pop: 9.6, desc: "Ride the cog train up Corcovado to the art deco statue and a view over the whole bay." },
-    { category: "photography", name: "Sugarloaf Mountain Cable Car", city: "Rio de Janeiro", lat: -22.9486, lng: -43.1566, cost: 35, hours: 3, pop: 9.3, desc: "Two glass cable cars to the granite summit; stay for sunset over Copacabana." },
+    { category: "photography", name: "Sugarloaf Mountain Cable Car", city: "Rio de Janeiro", lat: -22.9486, lng: -43.1566, cost: 35, hours: 3, pop: 9.3, desc: "Two glass cable cars to the granite summit. Stay for sunset over Copacabana." },
     { category: "beach", name: "Ipanema & Copacabana Beaches", city: "Rio de Janeiro", lat: -22.9868, lng: -43.2049, cost: 0, hours: 5, pop: 9.2, desc: "Caipirinhas, beach volleyball and the Two Brothers peaks at the end of the sand." },
     { category: "city", name: "Santa Teresa & Selarón Steps", city: "Rio de Janeiro", lat: -22.9154, lng: -43.1791, cost: 0, hours: 3, pop: 8.6, desc: "Hilltop lanes of artists' studios down to the tiled staircase above Lapa." },
     { category: "nightlife", name: "Samba Night in Lapa", city: "Rio de Janeiro", lat: -22.9133, lng: -43.1799, cost: 25, hours: 4, pop: 8.7, desc: "Live samba and street parties under the white arches of the old aqueduct." },
@@ -32,7 +32,7 @@ export const brazil: CountrySeed = {
   ],
   events: [
     { name: "Réveillon at Copacabana", city: "Rio de Janeiro", start: "2026-12-31", end: "2027-01-01", cost: 0, source: "tourism-board:rio", category: "event", desc: "Millions in white on the sand for New Year's Eve fireworks over the bay." },
-    { name: "Rio Carnival", city: "Rio de Janeiro", start: "2027-02-05", end: "2027-02-10", cost: 0, source: "tourism-board:rio-carnival", category: "music", desc: "Street blocos all over the city; samba school parades at the Sambadrome need tickets." },
+    { name: "Rio Carnival", city: "Rio de Janeiro", start: "2027-02-05", end: "2027-02-10", cost: 0, source: "tourism-board:rio-carnival", category: "music", desc: "Street blocos all over the city. Samba school parades at the Sambadrome need tickets." },
     { name: "Salvador Carnival", city: "Salvador", start: "2027-02-04", end: "2027-02-10", cost: 0, source: "tourism-board:salvador", category: "music", desc: "Trios elétricos, giant sound trucks, roll through the streets with axé bands on top." },
     { name: "Parintins Folklore Festival", city: "Parintins", start: "2027-06-25", end: "2027-06-27", cost: 40, source: "tourism-board:parintins", category: "event", desc: "Rival Boi Bumbá teams Garantido and Caprichoso face off on an Amazon river island." },
   ],

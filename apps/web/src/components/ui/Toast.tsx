@@ -14,7 +14,7 @@ export function useToast() {
   const toast = msg ? (
     <div
       role="status"
-      className="fixed bottom-28 left-1/2 z-50 -translate-x-1/2 rounded border border-graphite-600 bg-ink px-4 py-3 text-[15px] text-white"
+      className="via-fixed fixed bottom-28 left-1/2 z-50 -translate-x-1/2 rounded border border-graphite-600 bg-ink px-4 py-3 text-[15px] text-white"
     >
       {msg}
     </div>

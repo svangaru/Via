@@ -60,7 +60,6 @@ export default async function TripPage({
         readOnly={viewingOld}
         tripId={params.id}
         initialDays={active.days}
-        engineModel={active.engineModel}
         events={events}
         cityCoords={cityCoords}
         mapboxToken={process.env.NEXT_PUBLIC_MAPBOX_TOKEN || null}

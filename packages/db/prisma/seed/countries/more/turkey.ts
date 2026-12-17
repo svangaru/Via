@@ -82,11 +82,11 @@ export const turkeyMore: MoreSeed = {
     { category: "hike", name: "Uzungöl & Black Sea Highlands", city: "Trabzon", lat: 40.6190, lng: 40.2960, cost: 10, hours: 7, pop: 8.1, desc: "A lake village and tea-terraced mountain pastures." },
   ],
   details: {
-    "Basilica Cistern": { booking: { aheadDays: 1, notes: "Queues are long midday; go at opening." } },
-    "Ölüdeniz Paragliding": { booking: { aheadDays: 2, notes: "Tandem flights with licensed operators; weather dependent." } },
-    "Whirling Dervish Ceremony": { booking: { aheadDays: 3, notes: "Seats are limited; a ceremony, not a show." } },
+    "Basilica Cistern": { booking: { aheadDays: 1, notes: "Queues are long midday. Go at opening." } },
+    "Ölüdeniz Paragliding": { booking: { aheadDays: 2, notes: "Tandem flights with licensed operators. Weather dependent." } },
+    "Whirling Dervish Ceremony": { booking: { aheadDays: 3, notes: "Seats are limited. A ceremony, not a show." } },
     "Rose & Red Valley Sunset Hike": { addTags: ["photogenic", "romantic"] },
     "Chora Church Mosaics": { addTags: ["hidden-gem"] },
-    "Göbekli Tepe": { booking: { aheadDays: 0, notes: "Fly to Şanlıurfa; the site is 20 km from town. Check current travel advice for the southeast." } },
+    "Göbekli Tepe": { booking: { aheadDays: 0, notes: "Fly to Şanlıurfa. The site is 20 km from town. Check current travel advice for the southeast." } },
   },
 };

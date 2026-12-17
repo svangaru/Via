@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSession, signOut } from "@/lib/auth-client";
 import { Logo, ButtonLink } from "@/components/ui/primitives";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
 
 /**
  * Top bar used across the app. `tone="light"` is for dark backgrounds
@@ -59,6 +60,7 @@ export function SiteHeader({
             </Link>
           )
         )}
+        <ThemeToggle className={muted} />
         {cta && (
           <ButtonLink href="/globe" variant={tone === "light" ? "light" : "ink"} size="sm" arrow>
             Plan a trip

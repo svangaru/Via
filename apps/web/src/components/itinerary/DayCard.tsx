@@ -100,8 +100,11 @@ export function DayCard({
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
               >
-                <path d="M13.5 8A5.5 5.5 0 113 4.8M3 1.5v3.5h3.5" />
+                <path d="M13.25 8A5.25 5.25 0 1 1 11.7 4.3" />
+                <path d="M12.25 1.75v2.75H9.5" />
               </svg>
             </IconButton>
           </div>

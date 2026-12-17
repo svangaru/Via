@@ -84,9 +84,9 @@ export const greeceMore: MoreSeed = {
     { category: "hike", name: "Zagori Stone Villages & Vikos Gorge", city: "Zagori", lat: 39.8800, lng: 20.7400, cost: 0, hours: 6, pop: 8.5, desc: "Arched stone bridges and one of the world's deepest gorges." },
   ],
   details: {
-    "Delos Island Ruins": { booking: { aheadDays: 2, notes: "Boats from Mykonos run mornings only; closed Mondays in some seasons." } },
+    "Delos Island Ruins": { booking: { aheadDays: 2, notes: "Boats from Mykonos run mornings only. Closed Mondays in some seasons." } },
     "Kleftiko Sea Caves Boat": { booking: { aheadDays: 3, notes: "Sailing trips fill in July and August." } },
-    "Balos Lagoon": { booking: { aheadDays: 2, notes: "Boats leave from Kissamos; the road needs a 4x4-friendly car." } },
+    "Balos Lagoon": { booking: { aheadDays: 2, notes: "Boats leave from Kissamos. The road needs a 4x4-friendly car." } },
     "Little Venice Sunset": { addTags: ["romantic", "photogenic"] },
     "Lycabettus Hill Sunset": { addTags: ["romantic", "photogenic"] },
     "Sarakiniko Moonscape": { addTags: ["photogenic"] },

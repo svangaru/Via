@@ -84,11 +84,11 @@ export const portugalMore: MoreSeed = {
     { category: "city", name: "Ericeira Fishing Village & Seafood", city: "Ericeira", lat: 38.9620, lng: -9.4180, cost: 35, hours: 2.5, pop: 8.0, desc: "Whitewashed lanes and grilled fish above the harbour." },
   ],
   details: {
-    "Quinta da Regaleira": { booking: { aheadDays: 3, notes: "Timed tickets; arrive at opening to see the well before the crowds." } },
+    "Quinta da Regaleira": { booking: { aheadDays: 3, notes: "Timed tickets. Arrive at opening to see the well before the crowds." } },
     "Coimbra University & Joanina Library": { booking: { aheadDays: 3, notes: "Library visits are timed and limited." } },
     "Azores Whale Watching": { booking: { aheadDays: 3, notes: "Book with an operator that follows the whale-watching code." }, bestMonths: [4, 5, 6, 7, 8, 9, 10] },
     "Senhora do Monte Viewpoint": { addTags: ["romantic", "photogenic"] },
     "Praia da Marinha": { addTags: ["photogenic"] },
-    "Douro Valley Pinhão Train": { booking: { aheadDays: 2, notes: "Regional CP trains; sit on the river (right) side heading upstream." } },
+    "Douro Valley Pinhão Train": { booking: { aheadDays: 2, notes: "Regional CP trains. Sit on the river (right) side heading upstream." } },
   },
 };

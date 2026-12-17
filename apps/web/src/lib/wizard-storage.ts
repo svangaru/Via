@@ -57,3 +57,13 @@ export function consumeResumeGeneration(): boolean {
   if (flag) sessionStorage.removeItem(RESUME_KEY);
   return flag === "1";
 }
+
+/** Forgets the tab's wizard draft (after a trip is generated). */
+export function clearWizardState(): void {
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.removeItem(STATE_KEY);
+  } catch {
+    /* non-fatal */
+  }
+}

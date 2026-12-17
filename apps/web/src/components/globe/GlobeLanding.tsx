@@ -86,7 +86,7 @@ export function GlobeLanding() {
   };
 
   return (
-    <div className="relative h-screen w-full overflow-hidden bg-ink">
+    <div className="via-fixed relative h-screen w-full overflow-hidden bg-ink">
       <div ref={containerRef} className="absolute inset-0">
         {size.width > 0 && (
           <Globe
@@ -142,7 +142,7 @@ export function GlobeLanding() {
             Where are you going?
           </h1>
           <p className="mt-5 max-w-[420px] text-[17px] leading-[1.45] text-graphite-200">
-            Spin the globe and click a sand-colored marker. Your pick turns green; grey ones are coming soon.
+            Spin the globe and click a sand-colored marker. Your pick turns green. Grey ones are coming soon.
           </p>
         </div>
       </div>

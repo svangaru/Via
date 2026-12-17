@@ -84,10 +84,10 @@ export const mexicoMore: MoreSeed = {
   ],
   details: {
     "Holbox Whale Sharks": { booking: { aheadDays: 7, notes: "Licensed boats only, in season." }, bestMonths: [6, 7, 8, 9] },
-    "Islas Marietas & Hidden Beach": { booking: { aheadDays: 14, notes: "Daily visitor caps; book a permitted operator." } },
+    "Islas Marietas & Hidden Beach": { booking: { aheadDays: 14, notes: "Daily visitor caps. Book a permitted operator." } },
     "Contemporary Mexican Tasting Menu": { booking: { aheadDays: 21, notes: "The best-known tables book out weeks ahead." } },
     "Lucha Libre at Arena México": { booking: { aheadDays: 2, notes: "Shows Tuesday, Friday and Sunday." } },
     "Bacalar Lagoon of Seven Colours": { addTags: ["photogenic", "romantic"] },
-    "Hot Air Balloon over Teotihuacán": { booking: { aheadDays: 3, notes: "Book a licensed operator; pickup from Mexico City about 4:30 am." } },
+    "Hot Air Balloon over Teotihuacán": { booking: { aheadDays: 3, notes: "Book a licensed operator. Pickup from Mexico City about 4:30 am." } },
   },
 };

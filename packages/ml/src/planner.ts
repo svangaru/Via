@@ -552,7 +552,7 @@ function addNotes(day: PlannedDay, open: SlotName[], trip: TripInput, prefs: Pre
     } else {
       s.morning.note ??= "Travel day";
       s.afternoon.note ??= "Travel day";
-      s.evening.note ??= `${land}; easy dinner near your stay`;
+      s.evening.note ??= `${land}, then an easy dinner near your stay`;
     }
   }
   const leaving = day.kind === "departure" || day.kind === "arrival-departure";

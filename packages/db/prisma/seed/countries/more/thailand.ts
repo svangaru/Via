@@ -81,7 +81,7 @@ export const thailandMore: MoreSeed = {
     { category: "cultural", name: "Phanom Rung Temple", city: "Buriram", lat: 14.5320, lng: 102.9420, cost: 3, hours: 2.5, pop: 7.9, desc: "Khmer temple on an extinct volcano." },
   ],
   details: {
-    "Similan Islands Snorkel": { booking: { aheadDays: 7, notes: "The park closes mid-May to mid-October; tours fill in high season." }, bestMonths: [11, 12, 1, 2, 3, 4] },
+    "Similan Islands Snorkel": { booking: { aheadDays: 7, notes: "The park closes mid-May to mid-October. Tours fill in high season." }, bestMonths: [11, 12, 1, 2, 3, 4] },
     "Khao Sok Lake & Rainforest": { booking: { aheadDays: 7, notes: "Floating bungalow stays need booking." } },
     "Wat Arun at Sunset": { addTags: ["photogenic", "romantic"] },
     "Koh Nang Yuan Viewpoint": { addTags: ["photogenic"] },

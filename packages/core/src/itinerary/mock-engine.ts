@@ -45,7 +45,7 @@ function freeTime(city: string, slot: "morning" | "afternoon" | "evening"): Scor
     lat: 0,
     lng: 0,
     description: evening
-      ? "Pick a trattoria near where you're staying; ask your host for their local."
+      ? "Pick a trattoria near where you're staying. Ask your host for their local."
       : "Unplanned time to wander, rest, or go back to a favourite spot.",
     score: 0,
   };

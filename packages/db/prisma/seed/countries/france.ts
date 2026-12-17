@@ -14,11 +14,11 @@ export const france: CountrySeed = {
   bestMonths: [5, 6, 9, 10],
   experiences: [
     { category: "city", name: "Louvre Highlights Tour", city: "Paris", lat: 48.8606, lng: 2.3376, cost: 22, hours: 3, pop: 9.7, desc: "Mona Lisa, Venus de Milo, and the Egyptian wing with a guide who skips the queue." },
-    { category: "city", name: "Eiffel Tower Summit", city: "Paris", lat: 48.8584, lng: 2.2945, cost: 30, hours: 2, pop: 9.6, desc: "Lift to the top for the Haussmann rooftops; come at dusk for the hourly sparkle." },
+    { category: "city", name: "Eiffel Tower Summit", city: "Paris", lat: 48.8584, lng: 2.2945, cost: 30, hours: 2, pop: 9.6, desc: "Lift to the top for the Haussmann rooftops. Come at dusk for the hourly sparkle." },
     { category: "food", name: "Le Marais Food Walk", city: "Paris", lat: 48.8575, lng: 2.3622, cost: 90, hours: 3, pop: 9.1, desc: "Falafel, fromage, and pâtisserie through the medieval streets of the Marais." },
     { category: "photography", name: "Montmartre & Sacré-Cœur", city: "Paris", lat: 48.8867, lng: 2.3431, cost: 0, hours: 3, pop: 9.0, desc: "Climb to the white basilica, then artists' square and the city laid out below." },
     { category: "food", name: "Champagne Cellar Tasting", city: "Reims", lat: 49.2583, lng: 4.0317, cost: 75, hours: 4, pop: 8.7, desc: "Down into the chalk caves of a grande maison for a guided flight of cuvées." },
-    { category: "scenic", name: "Mont-Saint-Michel", city: "Mont-Saint-Michel", lat: 48.636, lng: -1.5114, cost: 13, hours: 5, pop: 9.4, desc: "The tidal-island abbey rising from the bay; cross the causeway at low tide." },
+    { category: "scenic", name: "Mont-Saint-Michel", city: "Mont-Saint-Michel", lat: 48.636, lng: -1.5114, cost: 13, hours: 5, pop: 9.4, desc: "The tidal-island abbey rising from the bay. Cross the causeway at low tide." },
     { category: "cultural", name: "Palace of Versailles", city: "Versailles", lat: 48.8049, lng: 2.1204, cost: 27, hours: 5, pop: 9.3, desc: "Hall of Mirrors, the King's apartments, and the endless geometric gardens." },
     { category: "food", name: "Lyon Bouchon Lunch", city: "Lyon", lat: 45.764, lng: 4.8357, cost: 55, hours: 2.5, pop: 8.8, desc: "Quenelles and praline tart in a traditional bouchon, France's gastronomic capital." },
     { category: "beach", name: "Calanques de Cassis Boat", city: "Marseille", lat: 43.2148, lng: 5.5126, cost: 35, hours: 4, pop: 8.9, desc: "Boat into limestone fjords of turquoise water south of Marseille." },

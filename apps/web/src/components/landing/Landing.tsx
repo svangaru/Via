@@ -36,7 +36,7 @@ export function Landing() {
 
   return (
     <div className="min-h-screen bg-white">
-      <section className="via-grid-dark bg-ink text-white">
+      <section className="via-fixed via-grid-dark bg-ink text-white">
         <div className="mx-auto max-w-[1280px] px-6 pb-24 pt-8 md:px-10 md:pb-32">
           <SiteHeader tone="light" />
 
@@ -141,7 +141,7 @@ export function Landing() {
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-4 px-6 py-10 text-sm text-graphite-500 md:px-10">
           <Logo className="!text-xl" />
-          <span>Built with Next.js, Supabase and Claude</span>
+          <span>Built with Next.js and Supabase</span>
         </div>
       </footer>
     </div>

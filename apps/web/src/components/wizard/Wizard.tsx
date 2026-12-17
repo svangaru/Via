@@ -15,13 +15,14 @@ import { CityField } from "@/components/wizard/CityField";
 import { formatDate, daysBetween, addDays, todayIso } from "@via/core/dates";
 import { AIRPORT_CODE } from "@via/core/api/schemas";
 import { airportsFor, findAirport } from "@via/core/airports";
-import type { Preferences, TripInput, GenerationEngine } from "@via/core/types";
+import type { Preferences, TripInput } from "@via/core/types";
 import { streamPost } from "@/lib/sse-client";
 import {
   loadWizardState,
   saveWizardState,
   setResumeGeneration,
   consumeResumeGeneration,
+  clearWizardState,
 } from "@/lib/wizard-storage";
 import { PrefSlider } from "@/components/wizard/PrefSlider";
 import { GeneratingScreen } from "@/components/wizard/GeneratingScreen";
@@ -64,12 +65,7 @@ const LABEL = "mb-2 block text-sm font-medium text-ink";
 
 type GenEvent =
   | { type: "phase"; message: string; progress: number }
-  | {
-      type: "done";
-      itineraryId: string;
-      engine: GenerationEngine;
-      fallbackReason: string | null;
-    }
+  | { type: "done"; itineraryId: string }
   | { type: "error"; message: string };
 
 export function Wizard({
@@ -89,7 +85,6 @@ export function Wizard({
   const [generating, setGenerating] = useState(false);
   const [genProgress, setGenProgress] = useState(0);
   const [genPhase, setGenPhase] = useState("");
-  const [engine, setEngine] = useState<GenerationEngine>("live");
   // Gates persistence + resume on client-side rehydration to avoid an SSR
   // hydration mismatch (server has no sessionStorage).
   const [hydrated, setHydrated] = useState(false);
@@ -140,11 +135,14 @@ export function Wizard({
           setPrefs(data.prefs);
           setStep(0);
         })
-        .catch(() => show("Could not open that trip; starting a new one"))
+        .catch(() => show("Could not open that trip. Starting a new one"))
         .finally(() => setHydrated(true));
       return;
     }
-    if (savedState) {
+    // Restore the tab's draft only for the country that was picked: choosing
+    // Türkiye on the globe must not reopen an unfinished Brazil trip.
+    const picked = initialCountries[0]?.toUpperCase();
+    if (savedState && (!picked || savedState.trip.countries[0]?.toUpperCase() === picked)) {
       setTrip(freshDates(savedState.trip));
       setPrefs(savedState.prefs);
       setStep(savedState.step);
@@ -236,9 +234,7 @@ export function Wizard({
             setGenProgress(ev.progress);
             setGenPhase(ev.message);
           } else if (ev.type === "done") {
-            setEngine(ev.engine);
-            if (ev.fallbackReason)
-              show("Live API unavailable — used mock engine");
+            clearWizardState();
             router.push(`/trip/${id}`);
           } else if (ev.type === "error") {
             throw new Error(ev.message);
@@ -278,7 +274,6 @@ export function Wizard({
       <GeneratingScreen
         progress={genProgress}
         phase={genPhase}
-        engine={engine}
         countryName={flavor.name}
       />
     );
@@ -466,7 +461,6 @@ export function Wizard({
                       id="arrival"
                       className={FIELD}
                       required
-                      aria-describedby="arrival-hint"
                       value={trip.arrivalAirport}
                       onChange={(e) => {
                         const code = e.target.value;
@@ -495,13 +489,6 @@ export function Wizard({
                         </optgroup>
                       ))}
                     </select>
-                    <p
-                      id="arrival-hint"
-                      className="mt-1.5 text-xs text-graphite-500"
-                    >
-                      Airports in the countries you picked; your trip starts in
-                      its city
-                    </p>
                   </div>
                 </div>
                 <div className="mt-5 grid gap-5 sm:grid-cols-3">

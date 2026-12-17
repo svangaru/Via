@@ -117,15 +117,25 @@ export function CountryMap({
       return;
     }
     map.addControl(new mapboxgl.NavigationControl({ showCompass: false }), "top-right");
+    // Tile hiccups are routine; only an auth failure, or a style that never
+    // loads, means no map. The reason goes to the console for debugging.
+    let styleLoaded = false;
+    const giveUp = window.setTimeout(() => {
+      if (!styleLoaded) {
+        console.warn("[map] Mapbox style did not load within 20 s");
+        setFailed(true);
+      }
+    }, 20_000);
     map.on("error", (e) => {
-      // Tile hiccups are routine; only a style or auth failure means no map.
-      const status = (e.error as { status?: number } | undefined)?.status;
-      if (status === 401 || status === 403 || !map.isStyleLoaded()) setFailed(true);
+      const err = e.error as { status?: number; message?: string } | undefined;
+      console.warn("[map] Mapbox error", err?.status ?? "", err?.message ?? "");
+      if (err?.status === 401 || err?.status === 403) setFailed(true);
     });
 
     const markers: mapboxgl.Marker[] = [];
 
     map.on("style.load", () => {
+      styleLoaded = true;
       map.setFog({
         color: "#F3EFE6",
         "high-color": "#FFFFFF",
@@ -184,6 +194,7 @@ export function CountryMap({
     });
 
     return () => {
+      window.clearTimeout(giveUp);
       markers.forEach((m) => m.remove());
       map.remove();
     };

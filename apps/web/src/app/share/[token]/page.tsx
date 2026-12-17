@@ -46,7 +46,6 @@ export default async function SharePage({ params }: { params: { token: string } 
       <ItineraryView
         tripId={shared.trip.id}
         initialDays={shared.days}
-        engineModel="shared"
         events={[]}
         cityCoords={cityCoords}
         mapboxToken={process.env.NEXT_PUBLIC_MAPBOX_TOKEN || null}

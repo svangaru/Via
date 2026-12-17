@@ -142,13 +142,7 @@ export async function POST(req: Request) {
           latencyMs: Date.now() - started,
         });
 
-        send({
-          type: "done",
-          itineraryId,
-          engine: result.engine,
-          fallbackReason: result.fallbackReason ?? null,
-          progress: 1,
-        });
+        send({ type: "done", itineraryId, progress: 1 });
       } catch (err) {
         console.error(
           "[generate] failed:",

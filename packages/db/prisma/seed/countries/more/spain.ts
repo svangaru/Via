@@ -87,7 +87,7 @@ export const spainMore: MoreSeed = {
     { category: "beach", name: "Costa Brava Cadaqués & Dalí House", city: "Costa Brava", lat: 42.2880, lng: 3.2780, cost: 15, hours: 5, pop: 8.5, desc: "A white fishing village and Dalí's house at Portlligat." },
   ],
   details: {
-    "Casa Batlló & Passeig de Gràcia": { booking: { aheadDays: 7, url: "https://www.casabatllo.es", notes: "Timed tickets; early slots are quietest." } },
+    "Casa Batlló & Passeig de Gràcia": { booking: { aheadDays: 7, url: "https://www.casabatllo.es", notes: "Timed tickets. Early slots are quietest." } },
     "Seville Cathedral & Giralda": { booking: { aheadDays: 3, notes: "Online tickets skip a long queue." } },
     "Palau de la Música Catalana": { booking: { aheadDays: 14, url: "https://www.palaumusica.cat", notes: "Concerts and guided tours both sell out." } },
     "Guggenheim Bilbao": { booking: { aheadDays: 2, url: "https://www.guggenheim-bilbao.eus", notes: "Timed online tickets." } },
@@ -95,7 +95,7 @@ export const spainMore: MoreSeed = {
     "Las Fallas": { bestMonths: [3] },
     "Bunkers del Carmel Sunset": { addTags: ["photogenic", "hidden-gem"] },
     "Albaicín & Mirador San Nicolás": { addTags: ["romantic", "photogenic"] },
-    "Teide National Park": { booking: { aheadDays: 14, notes: "The summit trail needs a free permit booked weeks ahead; the cable car is timed." } },
+    "Teide National Park": { booking: { aheadDays: 14, notes: "The summit trail needs a free permit booked weeks ahead. The cable car is timed." } },
     "Real Madrid at the Bernabéu": { booking: { aheadDays: 14, notes: "Buy match tickets only from the club site." } },
   },
 };

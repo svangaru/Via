@@ -40,6 +40,7 @@ Rules for every day:
 - Respect diet, mobility and kids: with kids skip places marked kids:false; with mobility needs skip wheelchair:false and strenuous places.
 - For places with book_ahead_days, say in that slot's tips how far ahead to book.
 - Tips and local_tip: one or two short sentences each, specific to the place. No filler.
+- Never use semicolons in any text you write. Use a full stop or a comma instead.
 - The last day has no accommodation: use {"type":"none","name":"No stay needed","area":"","est_cost_per_night_usd":0}.
 
 Respond with ONLY a raw JSON array (no markdown, no prose), one object per requested day, in this exact shape:

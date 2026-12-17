@@ -14,7 +14,7 @@ function SignInContent() {
 
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
-      <section className="via-grid-dark flex flex-col justify-between bg-ink px-6 py-8 text-white md:px-10 lg:py-10">
+      <section className="via-fixed via-grid-dark flex flex-col justify-between bg-ink px-6 py-8 text-white md:px-10 lg:py-10">
         <Link href="/" aria-label="Via home" className="w-fit">
           <Logo tone="light" />
         </Link>
