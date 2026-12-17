@@ -94,7 +94,9 @@ Also: record which cascade layer (rules / embeddings / claude) produced each tri
 - [ ] `max_tokens` cap on every call; Sonnet 5.5 for full itineraries, Haiku 5.5 for single-day swaps and parsing (separate env vars)
 - [ ] Prompt order: country context first so Claude's prompt cache hits; log cache read/write tokens
 - [ ] Redis: built country context with sliding TTL; whole itineraries by hash of country + dates + sliders
-- [ ] **(you)** Upstash for Redis via Vercel Marketplace; monthly spend limit in the Anthropic console; budget alerts on Google Cloud and Mapbox
+- [x] **(you)** Upstash for Redis via Vercel Marketplace (`via-redis`, iad1, free, eviction on; env vars carry a `VIA_REDIS_` prefix)
+- [x] **(you)** Anthropic monthly spend limit $25, email alert at $10
+- Skipped for now: Google Cloud and Mapbox budget alerts (under 5 users; nothing billable on Google yet). Phase 4's Places API daily quota cap is required before turning Places on
 
 ## Phase 4 — Live data (Vercel Cron + `packages/integrations`)
 
