@@ -77,9 +77,9 @@ Migration `20261217120000_phase2_data_model`; seed details in `packages/db/prism
 - [x] Seed upserts experiences by name so ids stay stable (saved itinerary days link to them)
 - [ ] **(you)** Spot-check booking notes and links before relying on them (Brazil entries included); set `lastVerified` once checked
 
-## Phase 3 — Cost guardrails and caching (shipped; env changes left)
+## Phase 3 — Cost guardrails and caching (shipped; production check left)
 
-Status (Dec 16, 2026): built on branch `phase-3-cost-guardrails`, migration applied to the shared DB, and `main` fast-forwarded to it (7c7b559), so it is deploying to production. Left: the Vercel env changes and a check of `/admin/usage` after a live trip. The third data pass (5b5edbc) and this plan update are on `main` too.
+Status (Dec 16, 2026): built on branch `phase-3-cost-guardrails`, migration applied to the shared DB, and `main` fast-forwarded to it (7c7b559), so it is deploying to production. Vercel env updated. Left: a check of `/admin/usage` after a live trip in production. The third data pass (5b5edbc) and this plan update are on `main` too.
 
 First, while the data model is still fresh (groundwork for Phase 10, no UI yet):
 - [x] Migration: `trip_mode` enum on `trips` (default `default`; values for all nine modes)
@@ -100,7 +100,7 @@ Cost guardrails, audit and caching:
 - [x] Prompt order: static instructions, then the country catalog, both cached; log cache read/write tokens
 - [x] Redis: country catalogs with sliding TTL; whole itineraries by hash of model + full prompt
 - [x] Apply the migration to the shared DB; merge into `main` (fast-forward, Dec 16, 2026)
-- [ ] **(you)** Vercel env: remove `ANTHROPIC_MODEL`, `MODEL_INPUT_USD_PER_MTOK`, `MODEL_OUTPUT_USD_PER_MTOK`; add `ADMIN_EMAILS` (your email); optional `ANTHROPIC_MODEL_FULL` / `ANTHROPIC_MODEL_DAY`; redeploy
+- [x] **(you)** Vercel env: removed `ANTHROPIC_MODEL`, `MODEL_INPUT_USD_PER_MTOK`, `MODEL_OUTPUT_USD_PER_MTOK`; added `ADMIN_EMAILS` (Dec 16, 2026)
 - [ ] Check `/admin/usage` and one live Sonnet trip in production
 
 Seed data (done alongside Phase 3; the planner needs enough places per city to fill a stay):
