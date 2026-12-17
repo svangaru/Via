@@ -113,6 +113,29 @@ Seed data (done alongside Phase 3; the planner needs enough places per city to f
 - [x] **(you)** Anthropic monthly spend limit $25, email alert at $10
 - Skipped for now: Google Cloud and Mapbox budget alerts (under 5 users; nothing billable on Google yet). Phase 4's Places API daily quota cap is required before turning Places on
 
+## Phase 3.5 — Profile and my trips
+
+Branch `phase-3.5-profile-trips` (Dec 17, 2026). A profile page lists every trip a user has made, so plans are never lost when a tab closes. Trips data and access rules already exist; later phases add tabs here.
+
+Now:
+- [x] `/profile` with the user's Google name and photo, linked from the site header ("My trips")
+- [x] Trips grouped as Upcoming, Past (end date passed) and Drafts (planned but never generated); drafts reopen in the wizard (`/plan?trip=<id>`)
+- [x] Trip card: countries, dates, cities in order, a mini route map (plain SVG, no map tiles) and a link to open the trip
+- [x] Only each trip's current itinerary on the profile; older versions are reachable from inside the trip (Versions picker, read-only view, "make this the current version")
+- [x] Duplicate a trip: same countries, cities, flights and sliders, new start date, same length; opens as a draft in the wizard
+- [x] Delete a trip with a confirm step (itineraries and days cascade)
+- [x] Trips marked `completed` once the end date passes in the trip's own time zone (last day's zone, else the country's), checked when the profile loads; a generated trip is `planning`
+- [x] Empty state: "No trips yet" with a Plan a trip button
+- [x] Access: queries filter on `createdBy = user`; RLS policies on trips, itineraries and days already limit rows to members
+- [ ] Try it on the Vercel preview, then merge
+
+Later, as each phase adds data:
+- [ ] Shared trips you were invited to, labeled with your role (Phase 5)
+- [ ] Wish list tab (Phase 6)
+- [ ] Public profile with published trips (Phase 8)
+- [ ] Ratings on past trips, feeding learning from usage (Phase 9)
+- [ ] Countries-visited globe and simple stats (trips taken, days traveled)
+
 ## Phase 4 — Live data (Vercel Cron + `packages/integrations`)
 
 Scheduled jobs run on Vercel Cron (daily or weekly, which the Hobby plan allows). Move a job to

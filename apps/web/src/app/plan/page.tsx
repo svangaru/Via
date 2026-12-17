@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export default async function PlanPage({
   searchParams,
 }: {
-  searchParams: { countries?: string };
+  searchParams: { countries?: string; trip?: string };
 }) {
   // One country per trip — take the first selected code.
   const countries = (searchParams.countries ?? "IT")
@@ -19,13 +19,18 @@ export default async function PlanPage({
 
   const userId = await getCurrentUserId();
   if (!userId) {
-    const callbackUrl = `/plan?countries=${countries.join(",")}`;
+    const callbackUrl = searchParams.trip
+      ? `/plan?trip=${encodeURIComponent(searchParams.trip)}`
+      : `/plan?countries=${countries.join(",")}`;
     redirect(`/auth/signin?callbackUrl=${encodeURIComponent(callbackUrl)}`);
   }
 
   return (
     <Suspense fallback={null}>
-      <Wizard initialCountries={countries} />
+      <Wizard
+        initialCountries={countries}
+        initialTripId={searchParams.trip && /^[0-9a-f-]{36}$/i.test(searchParams.trip) ? searchParams.trip : null}
+      />
     </Suspense>
   );
 }

@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import { getCurrentUserId } from "@/server/session";
 import { loadOwnedTrip } from "@/server/trips";
-import { loadActiveItinerary } from "@via/db/persist";
+import { loadActiveItinerary, listItineraryVersions } from "@via/db/persist";
+import { VersionBar } from "@/components/itinerary/VersionBar";
 import { cachedGroundingContext } from "@via/integrations/cache";
 import { dbToTripInput } from "@via/db/trip-mapping";
 import { countryFlavor } from "@via/core/constants";
@@ -11,15 +12,27 @@ import { SiteHeader } from "@/components/ui/SiteHeader";
 
 export const dynamic = "force-dynamic";
 
-export default async function TripPage({ params }: { params: { id: string } }) {
+export default async function TripPage({
+  params,
+  searchParams,
+}: {
+  params: { id: string };
+  searchParams: { version?: string };
+}) {
   const userId = await getCurrentUserId();
   if (!userId) redirect("/auth/signin?callbackUrl=/trip/" + params.id);
 
   const trip = await loadOwnedTrip(userId, params.id);
   if (!trip) redirect("/");
 
-  const active = await loadActiveItinerary(params.id);
-  if (!active) redirect("/plan");
+  const versionId = searchParams.version && /^[0-9a-f-]{36}$/i.test(searchParams.version) ? searchParams.version : undefined;
+  const [active, versions] = await Promise.all([
+    loadActiveItinerary(params.id, versionId),
+    listItineraryVersions(params.id),
+  ]);
+  // Never generated: reopen it in the wizard.
+  if (!active) redirect(versionId ? `/trip/${params.id}` : `/plan?trip=${params.id}`);
+  const viewingOld = versions.some((v) => v.id === active.itineraryId && !v.isActive);
 
   const tripInput = dbToTripInput(trip, trip.preferences);
   const { experiences, events } = await cachedGroundingContext(
@@ -41,7 +54,10 @@ export default async function TripPage({ params }: { params: { id: string } }) {
       <div className="border-b border-line">
         <SiteHeader cta={false} className="mx-auto max-w-[1280px] px-6 py-6 md:px-10" />
       </div>
+      {versions.length > 1 && <VersionBar tripId={params.id} versions={versions} viewingId={active.itineraryId} />}
       <ItineraryView
+        key={active.itineraryId}
+        readOnly={viewingOld}
         tripId={params.id}
         initialDays={active.days}
         engineModel={active.engineModel}

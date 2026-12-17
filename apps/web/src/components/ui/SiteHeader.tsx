@@ -32,6 +32,18 @@ export function SiteHeader({
             Globe
           </Link>
         )}
+        {authed && (
+          <Link
+            href="/profile"
+            className={`inline-flex items-center gap-2 transition-colors duration-200 ${muted}`}
+          >
+            {data?.user?.image && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={data.user.image} alt="" width={24} height={24} className="h-6 w-6 rounded-full" referrerPolicy="no-referrer" />
+            )}
+            My trips
+          </Link>
+        )}
         {authed ? (
           <button
             onClick={() => void signOut({ callbackUrl: "/" })}

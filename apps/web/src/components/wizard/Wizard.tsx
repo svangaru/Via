@@ -72,7 +72,14 @@ type GenEvent =
     }
   | { type: "error"; message: string };
 
-export function Wizard({ initialCountries }: { initialCountries: string[] }) {
+export function Wizard({
+  initialCountries,
+  initialTripId = null,
+}: {
+  initialCountries: string[];
+  /** Reopen a saved trip (a draft or a duplicate) instead of starting fresh. */
+  initialTripId?: string | null;
+}) {
   const router = useRouter();
   const { status } = useSession();
   const { show, toast } = useToast();
@@ -122,13 +129,29 @@ export function Wizard({ initialCountries }: { initialCountries: string[] }) {
       const length = Math.max(1, daysBetween(t.startDate, t.endDate) - 1);
       return { ...t, startDate: now, endDate: addDays(now, length) };
     };
+    if (consumeResumeGeneration()) setResumePending(true);
+    if (initialTripId) {
+      // A saved trip wins over the tab's draft: load it from the server.
+      fetch(`/api/trips/${initialTripId}`)
+        .then((res) => (res.ok ? res.json() : Promise.reject(new Error("not found"))))
+        .then((data: { tripId: string; trip: TripInput; prefs: Preferences }) => {
+          setTripId(data.tripId);
+          setTrip(freshDates(data.trip));
+          setPrefs(data.prefs);
+          setStep(0);
+        })
+        .catch(() => show("Could not open that trip; starting a new one"))
+        .finally(() => setHydrated(true));
+      return;
+    }
     if (savedState) {
       setTrip(freshDates(savedState.trip));
       setPrefs(savedState.prefs);
       setStep(savedState.step);
     } else setTrip((t) => ({ ...t, startDate: now, endDate: addDays(now, 7) }));
-    if (consumeResumeGeneration()) setResumePending(true);
     setHydrated(true);
+    // Runs once on mount; initialTripId comes from the URL.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Drop an arriving airport that isn't in the trip's countries (old drafts, typed codes).

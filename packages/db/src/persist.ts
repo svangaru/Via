@@ -68,6 +68,11 @@ export async function persistItinerary(params: {
         where: { tripId },
         data: { isActive: false },
       });
+      // Generated now; a finished trip keeps `completed`.
+      await tx.trip.updateMany({
+        where: { id: tripId, status: { not: "completed" } },
+        data: { status: "planning" },
+      });
       await tx.itinerary.create({
         data: {
           id: itineraryId,
@@ -236,7 +241,11 @@ export async function hasActiveItinerary(tripId: string): Promise<boolean> {
   );
 }
 
-export async function loadActiveItinerary(tripId: string): Promise<{
+export async function loadActiveItinerary(
+  tripId: string,
+  /** Load this version instead of the current one (it must belong to the trip). */
+  versionId?: string,
+): Promise<{
   itineraryId: string;
   engineModel: string;
   shareToken: string | null;
@@ -245,7 +254,7 @@ export async function loadActiveItinerary(tripId: string): Promise<{
   timezones: Record<number, string>;
 } | null> {
   const itin = await prisma.itinerary.findFirst({
-    where: { tripId, isActive: true },
+    where: versionId ? { tripId, id: versionId } : { tripId, isActive: true },
     include: { days: { orderBy: { dayNumber: "asc" } } },
   });
   if (!itin) return null;
@@ -280,4 +289,38 @@ export async function loadSharedItinerary(shareToken: string) {
 
 function dayTimezones(days: PersistedDay[]): Record<number, string> {
   return Object.fromEntries(days.map((d) => [d.dayNumber, d.timezone]));
+}
+
+export interface ItineraryVersion {
+  id: string;
+  createdAt: string;
+  isActive: boolean;
+  /** claude | planner | cache | mock | unknown */
+  source: string;
+}
+
+/** Every itinerary generated for a trip, newest first. */
+export async function listItineraryVersions(tripId: string): Promise<ItineraryVersion[]> {
+  const rows = await prisma.itinerary.findMany({
+    where: { tripId },
+    orderBy: { generatedAt: "desc" },
+    select: { id: true, generatedAt: true, isActive: true, generationSource: true },
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    createdAt: r.generatedAt.toISOString(),
+    isActive: r.isActive,
+    source: r.generationSource,
+  }));
+}
+
+/** Makes an older itinerary the trip's current one. */
+export async function activateItinerary(tripId: string, itineraryId: string): Promise<boolean> {
+  return prisma.$transaction(async (tx) => {
+    const target = await tx.itinerary.findFirst({ where: { id: itineraryId, tripId }, select: { id: true } });
+    if (!target) return false;
+    await tx.itinerary.updateMany({ where: { tripId }, data: { isActive: false } });
+    await tx.itinerary.update({ where: { id: itineraryId }, data: { isActive: true } });
+    return true;
+  });
 }

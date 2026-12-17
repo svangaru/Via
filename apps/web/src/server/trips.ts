@@ -29,7 +29,6 @@ export async function saveDraftTrip(
     flightCode: trip.flightCode || null,
     arrivalTime: trip.arrivalTime || null,
     departureTime: trip.departureTime || null,
-    status: "draft",
   };
 
   const prefData = {
@@ -58,6 +57,7 @@ export async function saveDraftTrip(
   const created = await prisma.trip.create({
     data: {
       ...tripData,
+      status: "draft",
       createdBy: userId,
       preferences: { create: prefData },
     },
