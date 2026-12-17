@@ -12,7 +12,7 @@ import { portugal } from "./portugal";
 
 /**
  * Curated launch set: 10 popular countries (Brazil replaced the US on Dec 16, 2026). Add a new country by
- * dropping a file here and appending it (see docs/add-country-runbook.md).
+ * dropping a file here and appending it.
  */
 export const countrySeeds: CountrySeed[] = [
   italy,

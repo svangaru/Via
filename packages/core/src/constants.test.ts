@@ -8,7 +8,7 @@ describe("live countries", () => {
     expect(live).toHaveLength(10);
   });
 
-  it("each have cities and a flavor (see docs/add-country-runbook.md)", () => {
+  it("each have cities and a flavor", () => {
     for (const code of live) {
       expect(COUNTRY_CITIES[code]?.length, `${code} cities`).toBeGreaterThan(0);
       expect(COUNTRY_FLAVOR[code], `${code} flavor`).toBeDefined();

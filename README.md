@@ -64,4 +64,3 @@ pnpm lint
 - [Build plan and progress](docs/build-plan.md)
 - [How the trip planner works](docs/trip-planner.md)
 - [Accounts, environment and deploy](docs/setup.md)
-- [Adding a country](docs/add-country-runbook.md)

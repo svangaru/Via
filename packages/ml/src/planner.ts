@@ -260,6 +260,12 @@ export const PLANNER_TUNING = {
   longStay: 12,
   /** Penalty for sleeping in a place people usually visit as a day trip. */
   dayTripBase: 60,
+  /**
+   * Places seen on days past a city's usual stay count at this factor, compounding
+   * per extra day (0.6, 0.36…). With 12–20 places in big cities, full value let
+   * Istanbul take a whole 10-day trip.
+   */
+  overstayPlaceFactor: 0.6,
 };
 
 /**
@@ -299,7 +305,10 @@ function poolsFor(bases: PlannedCity[], cities: PlannedCity[]): ScoredPlace[][] 
 function marginalValue(pool: ScoredPlace[], daysSoFar: number, firstDayCap: number, perDay: number, usual: number): number {
   const from = daysSoFar === 0 ? 0 : firstDayCap + (daysSoFar - 1) * perDay;
   const size = daysSoFar === 0 ? firstDayCap : perDay;
-  const placesValue = pool.slice(from, from + size).reduce((s, p) => s + p.score, 0);
+  const extraDays = Math.max(0, daysSoFar - usual + 1);
+  const placesValue =
+    pool.slice(from, from + size).reduce((s, p) => s + p.score, 0) *
+    PLANNER_TUNING.overstayPlaceFactor ** extraDays;
   // Free time is worth something too: in full up to the city's usual stay
   // (a day exploring Lisbon is a real day even with no curated place left),
   // then less each extra day. Counted only for the part of the day that has
