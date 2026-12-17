@@ -361,7 +361,7 @@ export const COUNTRY_CITIES: Record<string, string[]> = {
   IT: ["Rome", "Florence", "Venice", "Milan", "Naples", "Bologna", "Siena", "Verona", "Amalfi", "Palermo", "Como"],
   FR: ["Paris", "Nice", "Lyon", "Marseille", "Bordeaux", "Avignon", "Reims", "Chamonix", "Carcassonne", "Versailles"],
   ES: ["Madrid", "Barcelona", "Seville", "Granada", "Málaga", "San Sebastián", "Córdoba", "Ronda", "Logroño"],
-  US: ["New York", "San Francisco", "Las Vegas", "New Orleans", "Honolulu", "Washington", "Yellowstone", "Grand Canyon", "Yosemite"],
+  BR: ["Rio de Janeiro", "Salvador", "São Paulo", "Foz do Iguaçu", "Paraty", "Ouro Preto", "Manaus", "Lençóis", "Barreirinhas", "Fernando de Noronha"],
   TR: ["Istanbul", "Göreme", "Antalya", "Fethiye", "Pamukkale", "Selçuk", "Gaziantep"],
   MX: ["Mexico City", "Oaxaca", "Tulum", "Playa del Carmen", "Guanajuato", "San Miguel de Allende", "Puebla", "Valladolid", "Cozumel"],
   JP: ["Tokyo", "Kyoto", "Osaka", "Hiroshima", "Nara", "Hakone", "Sapporo", "Niseko", "Fujiyoshida"],
