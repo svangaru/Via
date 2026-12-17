@@ -79,7 +79,7 @@ Migration `20261217120000_phase2_data_model`; seed details in `packages/db/prism
 
 ## Phase 3 — Cost guardrails and caching (shipped; env changes left)
 
-Status (Dec 16, 2026): built on branch `phase-3-cost-guardrails`, migration applied to the shared DB, and `main` fast-forwarded to it (7c7b559), so it is deploying to production. Left: the Vercel env changes and a check of `/admin/usage` after a live trip. The branch has one more commit (5b5edbc, third data pass) that is not on `main` yet.
+Status (Dec 16, 2026): built on branch `phase-3-cost-guardrails`, migration applied to the shared DB, and `main` fast-forwarded to it (7c7b559), so it is deploying to production. Left: the Vercel env changes and a check of `/admin/usage` after a live trip. The third data pass (5b5edbc) and this plan update are on `main` too.
 
 First, while the data model is still fresh (groundwork for Phase 10, no UI yet):
 - [x] Migration: `trip_mode` enum on `trips` (default `default`; values for all nine modes)
@@ -105,7 +105,7 @@ Cost guardrails, audit and caching:
 
 Seed data (done alongside Phase 3; the planner needs enough places per city to fill a stay):
 - [x] Second pass: 180 → 555 places, 75 new cities, stay data for each (on `main`, shared DB reseeded)
-- [x] Third pass: every country at Italy's depth, ~88–93 places each (~900 total), 50 more cities, time zones and wizard cities; seed `bestSeason` now feeds scoring (commit 5b5edbc on the branch; shared DB reseed in progress; push to `main` when approved)
+- [x] Third pass: every country at Italy's depth, ~88–93 places each (~900 total), 50 more cities, time zones and wizard cities; seed `bestSeason` now feeds scoring (commit 5b5edbc, on `main`; shared DB reseeded Dec 16, 2026)
 - [x] `prisma/seed/lib/data.test.ts`: unique names, stay data per city, valid categories, coordinates near their city
 - [ ] **(you)** Spot-check booking notes, links, Brazil event dates (Carnival 2027, Parintins); set `lastVerified`
 - [ ] Re-run real-data route checks on the full data; known weak spots: Greece island zigzag (no ferry graph), day-trip towns occasionally winning a base
