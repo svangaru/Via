@@ -1,4 +1,5 @@
-import { PrismaClient } from "@prisma/client";
+import { randomUUID } from "node:crypto";
+import { PrismaClient, type Prisma } from "@prisma/client";
 import { countrySeeds } from "./countries/index";
 import type { CountrySeed } from "./lib/types";
 import { enrichExperience, timezoneFor, COUNTRY_TIMEZONES } from "./lib/enrich";
@@ -9,6 +10,9 @@ import { upcomingOccurrences } from "@via/core/festivals";
 
 // The direct connection when there is one: a long run of sequential queries
 // over the pooler can stall on a dropped connection (Dec 17, 2026: hung 11 h).
+/** Place updates in flight at once (well under the connection pool). */
+const UPDATE_CONCURRENCY = 8;
+
 /** SEED_EVENTS_ONLY=1 rewrites the festival calendar without touching places. */
 const EVENTS_ONLY = Boolean(process.env.SEED_EVENTS_ONLY);
 
@@ -147,6 +151,11 @@ async function seedPlaces(seed: CountrySeed, countryId: string, tagIds: Map<stri
   });
   const idByName = new Map(existing.map((e) => [e.name, e.id]));
 
+  // Bulk work per country: ~15 round trips instead of 3 per place (the old
+  // one-by-one loop took many minutes and once hung on the pooler).
+  const creates: Prisma.CountryExperienceCreateManyInput[] = [];
+  const updates: { id: string; data: Prisma.CountryExperienceUpdateInput }[] = [];
+  const tagRows: Prisma.ExperienceTagCreateManyInput[] = [];
   for (const e of experiences) {
     const x = enrichExperience(seed.code, e);
     const data = {
@@ -177,25 +186,26 @@ async function seedPlaces(seed: CountrySeed, countryId: string, tagIds: Map<stri
       timezone: x.timezone,
       modes: x.modes,
     };
-    const id = idByName.get(e.name);
-    const row = id
-      ? await prisma.countryExperience.update({
-          where: { id_countryId: { id, countryId } },
-          data,
-          select: { id: true },
-        })
-      : await prisma.countryExperience.create({
-          data: { ...data, countryId },
-          select: { id: true },
-        });
-
-    await prisma.experienceTag.deleteMany({ where: { experienceId: row.id } });
-    if (x.tags.length) {
-      await prisma.experienceTag.createMany({
-        data: x.tags.map((slug) => ({ experienceId: row.id, countryId, tagId: tagIds.get(slug)! })),
-      });
-    }
+    // Existing places keep their ids: saved itinerary days link to them.
+    const existingId = idByName.get(e.name);
+    const id = existingId ?? randomUUID();
+    if (existingId) updates.push({ id, data });
+    else creates.push({ ...data, id, countryId });
+    for (const slug of x.tags) tagRows.push({ experienceId: id, countryId, tagId: tagIds.get(slug)! });
   }
+
+  if (creates.length) await prisma.countryExperience.createMany({ data: creates });
+  for (let i = 0; i < updates.length; i += UPDATE_CONCURRENCY) {
+    await Promise.all(
+      updates.slice(i, i + UPDATE_CONCURRENCY).map((u) =>
+        prisma.countryExperience.update({ where: { id_countryId: { id: u.id, countryId } }, data: u.data, select: { id: true } }),
+      ),
+    );
+  }
+  await prisma.$transaction([
+    prisma.experienceTag.deleteMany({ where: { countryId } }),
+    prisma.experienceTag.createMany({ data: tagRows }),
+  ]);
 
   // Drop experiences that are no longer in the seed.
   const keep = new Set(experiences.map((e) => e.name));
