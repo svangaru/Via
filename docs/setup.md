@@ -112,7 +112,7 @@ at the repo root. Every script loads the root `.env.local` first, then `.env`.
 
 ## Optional cost guardrails
 
-These have defaults, so you only set them to override: `GEN_DAILY_FULL_LIMIT` (5),
+These have defaults, so you only set them to override: `GEN_DAILY_FULL_LIMIT` (10; people in `ADMIN_EMAILS` have no daily caps),
 `GEN_DAILY_DAY_LIMIT` (20), `GEN_MAX_LIVE_DAYS` (21), `GEN_LIVE_MAX_TOKENS`
 (16000), `GEN_LIVE_DAY_MAX_TOKENS` (2000). `/api/generate` has
 `maxDuration = 300`s (Sonnet writing a two-week trip takes a couple of minutes;

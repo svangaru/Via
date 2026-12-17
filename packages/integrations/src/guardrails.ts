@@ -22,7 +22,7 @@ function envInt(name: string, fallback: number): number {
 }
 
 export const GUARDRAILS = {
-  dailyFullGenerations: envInt("GEN_DAILY_FULL_LIMIT", 5),
+  dailyFullGenerations: envInt("GEN_DAILY_FULL_LIMIT", 10),
   dailyDayRegenerations: envInt("GEN_DAILY_DAY_LIMIT", 20),
   /** Trips longer than this never call Claude (cost ceiling). */
   maxLiveDays: envInt("GEN_MAX_LIVE_DAYS", 21),
@@ -63,8 +63,14 @@ function limiterFor(kind: GenerationKind, limit: number): Ratelimit | null {
 /**
  * Throws QuotaExceededError if the user is over today's cap for `kind`.
  * Call it BEFORE any token-spending work, so rejections are free.
+ * `unlimited` (admins) skips the cap; their calls are still audited.
  */
-export async function assertWithinQuota(userId: string, kind: GenerationKind): Promise<void> {
+export async function assertWithinQuota(
+  userId: string,
+  kind: GenerationKind,
+  opts: { unlimited?: boolean } = {},
+): Promise<void> {
+  if (opts.unlimited) return;
   const limit = kind === "full" ? GUARDRAILS.dailyFullGenerations : GUARDRAILS.dailyDayRegenerations;
   let allowed: boolean;
   let resetAt: number;

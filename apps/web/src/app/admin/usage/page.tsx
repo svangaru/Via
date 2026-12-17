@@ -1,3 +1,4 @@
+import { adminEmails } from "@/server/admin";
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@via/db/client";
 import { getCurrentUserId } from "@/server/session";
@@ -13,12 +14,6 @@ export const dynamic = "force-dynamic";
  * else gets a 404.
  */
 
-function adminEmails(): string[] {
-  return (process.env.ADMIN_EMAILS ?? "")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-}
 
 interface TotalsRow {
   userId: string;

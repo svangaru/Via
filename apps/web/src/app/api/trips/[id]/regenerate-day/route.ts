@@ -12,6 +12,7 @@ import {
   QuotaExceededError,
 } from "@via/integrations/guardrails";
 import { logGeneration } from "@via/integrations/usage";
+import { isAdminUser } from "@/server/admin";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,7 @@ export async function POST(
     if (!active) throw new HttpError(404, "No itinerary to regenerate");
 
     try {
-      await assertWithinQuota(userId, "day");
+      await assertWithinQuota(userId, "day", { unlimited: await isAdminUser(userId) });
     } catch (err) {
       if (err instanceof QuotaExceededError) {
         await logGeneration({

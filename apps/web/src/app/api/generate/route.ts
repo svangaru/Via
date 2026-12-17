@@ -10,6 +10,7 @@ import {
   QuotaExceededError,
 } from "@via/integrations/guardrails";
 import { logGeneration } from "@via/integrations/usage";
+import { isAdminUser } from "@/server/admin";
 
 export const dynamic = "force-dynamic";
 /** Sonnet writing a two-week trip can take a couple of minutes. */
@@ -39,7 +40,7 @@ export async function POST(req: Request) {
   if (!trip) return Response.json({ error: "Trip not found" }, { status: 404 });
 
   try {
-    await assertWithinQuota(userId, "full");
+    await assertWithinQuota(userId, "full", { unlimited: await isAdminUser(userId) });
   } catch (err) {
     if (err instanceof QuotaExceededError) {
       await logGeneration({
