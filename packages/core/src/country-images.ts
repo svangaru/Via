@@ -2,7 +2,12 @@
  * Country photos for route and trip cards (Unsplash, chosen Dec 17, 2026).
  * Two per live country, cropped to 2:1 at 640 and 1280 px wide and stored in
  * apps/web/public/images/countries/<code>-<n>-<width>.jpg. Countries without
- * photos (the inactive ones on the globe) fall back to the plain map.
+ * photos (the inactive ones on the globe) fall back to the plain route map.
+ *
+ * Every photo has the same grade baked in (Pillow, Dec 17, 2026), so the cards
+ * look uniform: luminance stretched from its 1st to 99th percentile and its
+ * average set to 0.50, 22% of the original colour kept, then 60% of a warm
+ * duotone (shadows #2E2822, highlights #ECE4D6). New photos need the same.
  */
 
 export interface CountryImage {

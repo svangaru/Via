@@ -4,8 +4,7 @@ import type { CountryImage } from "@via/core/country-images";
 /**
  * A small route sketch for trip cards: stops projected into a box, joined in
  * visiting order. Plain SVG, so a page of cards costs no map tiles or tokens.
- * With a photo, the route is drawn in white over the country's picture, muted
- * so the line stays readable.
+ * With a photo, the box shows the country's picture instead (no route).
  */
 export function MiniRouteMap({
   stops,
@@ -23,6 +22,9 @@ export function MiniRouteMap({
   const H = 120;
 
   if (photo) {
+    // The photos carry one shared grade (baked into the files), so they need no
+    // filter here, only a little dimming in dark mode. No route on top: the
+    // card lists the cities.
     return (
       <div className={`relative overflow-hidden bg-graphite-200 ${className}`} style={{ aspectRatio: `${W}/${H}` }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -33,12 +35,8 @@ export function MiniRouteMap({
           alt=""
           loading="lazy"
           decoding="async"
-          className="absolute inset-0 h-full w-full object-cover [filter:saturate(0.4)_contrast(0.92)_brightness(1.04)] dark:[filter:saturate(0.35)_contrast(0.9)_brightness(0.8)]"
+          className="absolute inset-0 h-full w-full object-cover dark:brightness-[0.85]"
         />
-        {/* Warm wash plus a darker foot, so a white route reads on any photo. */}
-        <div className="absolute inset-0 bg-[rgba(214,198,170,0.18)] mix-blend-multiply" aria-hidden />
-        <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-black/20 to-black/45" aria-hidden />
-        {stops.length > 0 && <RouteSvg stops={stops} light className="absolute inset-0 h-full w-full" />}
       </div>
     );
   }
@@ -57,7 +55,7 @@ export function MiniRouteMap({
   return <RouteSvg stops={stops} className={`bg-linen ${className}`} />;
 }
 
-function RouteSvg({ stops, className, light = false }: { stops: RouteStop[]; className: string; light?: boolean }) {
+function RouteSvg({ stops, className }: { stops: RouteStop[]; className: string }) {
   const W = 240;
   const H = 120;
   const PAD = 16;
@@ -99,12 +97,11 @@ function RouteSvg({ stops, className, light = false }: { stops: RouteStop[]; cla
       role="img"
       aria-label={`Route: ${label}`}
     >
-      {light && <path d={path} fill="none" stroke="rgba(0,0,0,0.35)" strokeWidth={3} strokeLinejoin="round" />}
       <path
         d={path}
         fill="none"
-        stroke={light ? "#FFFFFF" : "#0A0A0A"}
-        strokeWidth={light ? 1.5 : 1.25}
+        stroke="#0A0A0A"
+        strokeWidth={1.25}
         strokeDasharray="3 3"
       />
       {pts.map((p, i) => (
@@ -113,8 +110,8 @@ function RouteSvg({ stops, className, light = false }: { stops: RouteStop[]; cla
           cx={p.x}
           cy={p.y}
           r={i === 0 ? 4.5 : 3.5}
-          className={i === 0 ? "fill-emerald" : light ? "fill-white" : "fill-ink"}
-          stroke={light && i > 0 ? "rgba(0,0,0,0.45)" : "#fff"}
+          className={i === 0 ? "fill-emerald" : "fill-ink"}
+          stroke="#fff"
           strokeWidth={1.5}
         />
       ))}
