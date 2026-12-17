@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { requireUserId, HttpError } from "@/server/session";
 import { z } from "zod";
 import { regenerateDaySchema } from "@via/core/api/schemas";
-import { loadOwnedTrip } from "@/server/trips";
+import { loadTripAs } from "@/server/trips";
 import { dbToTripInput, dbToPrefs } from "@via/db/trip-mapping";
 import { cachedGroundingContext } from "@via/integrations/cache";
 import { loadActiveItinerary, replaceItineraryDay } from "@via/db/persist";
@@ -28,8 +28,7 @@ export async function POST(
     const { dayNumber, lockedDayNumbers } = regenerateDaySchema.parse(json);
     const engine = z.enum(["mock", "live"]).default("live").parse(json.engine);
 
-    const trip = await loadOwnedTrip(userId, params.id);
-    if (!trip) throw new HttpError(404, "Trip not found");
+    const trip = await loadTripAs(userId, params.id, "editor");
 
     const active = await loadActiveItinerary(params.id);
     if (!active) throw new HttpError(404, "No itinerary to regenerate");

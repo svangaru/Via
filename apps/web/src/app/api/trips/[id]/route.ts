@@ -1,16 +1,16 @@
 import { NextResponse } from "next/server";
 import { requireUserId, HttpError } from "@/server/session";
 import { saveTripSchema } from "@via/core/api/schemas";
-import { saveDraftTrip, loadOwnedTrip } from "@/server/trips";
+import { saveDraftTrip, loadTripAs } from "@/server/trips";
 import { deleteTrip } from "@/server/profile";
 import { dbToTripInput, dbToPrefs } from "@via/db/trip-mapping";
 
 export async function GET(_req: Request, { params }: { params: { id: string } }) {
   try {
     const userId = await requireUserId();
-    const trip = await loadOwnedTrip(userId, params.id);
-    if (!trip) throw new HttpError(404, "Trip not found");
+    const trip = await loadTripAs(userId, params.id, "viewer");
     return NextResponse.json({
+      role: trip.role,
       tripId: trip.id,
       trip: dbToTripInput(trip, trip.preferences),
       prefs: dbToPrefs(trip.preferences),

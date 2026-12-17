@@ -8,8 +8,9 @@ import type { ProfileTrip } from "@/server/profile";
 import { MiniRouteMap } from "@/components/profile/MiniRouteMap";
 import { Button } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/Toast";
+import { ROLE_LABEL } from "@via/core/roles";
 
-type Panel = null | "duplicate" | "delete";
+type Panel = null | "duplicate" | "delete" | "leave";
 
 export function TripCard({ trip }: { trip: ProfileTrip }) {
   const router = useRouter();
@@ -18,8 +19,10 @@ export function TripCard({ trip }: { trip: ProfileTrip }) {
   const [busy, setBusy] = useState(false);
   const [startDate, setStartDate] = useState(() => addDays(todayIso(), 30));
 
+  const owner = trip.role === "owner";
+  const canEdit = trip.role !== "viewer";
   const href =
-    trip.group === "draft" ? `/plan?trip=${trip.id}` : `/trip/${trip.id}`;
+    trip.group === "draft" && canEdit ? `/plan?trip=${trip.id}` : `/trip/${trip.id}`;
   const title = trip.countries.map((c) => c.name).join(" · ");
   const cities = [...new Set(trip.stops.map((s) => s.city))];
 
@@ -44,11 +47,11 @@ export function TripCard({ trip }: { trip: ProfileTrip }) {
   const remove = async () => {
     setBusy(true);
     try {
-      const res = await fetch(`/api/trips/${trip.id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error("Could not delete the trip");
+      const res = await fetch(owner ? `/api/trips/${trip.id}` : `/api/trips/${trip.id}/members/me`, { method: "DELETE" });
+      if (!res.ok) throw new Error(owner ? "Could not delete the trip" : "Could not leave the trip");
       router.refresh();
     } catch (err) {
-      show(err instanceof Error ? err.message : "Could not delete the trip");
+      show(err instanceof Error ? err.message : "Something went wrong");
       setBusy(false);
     }
   };
@@ -74,6 +77,11 @@ export function TripCard({ trip }: { trip: ProfileTrip }) {
               {cities.join(" → ")}
             </p>
           )}
+          {trip.ownerName && (
+            <p className="mt-2 text-sm text-graphite-500">
+              Shared by {trip.ownerName} · {ROLE_LABEL[trip.role]}
+            </p>
+          )}
           {trip.group === "draft" && (
             <p className="mt-2 text-sm text-graphite-500">Not generated yet</p>
           )}
@@ -85,7 +93,7 @@ export function TripCard({ trip }: { trip: ProfileTrip }) {
               href={href}
               className="font-medium text-ink underline-offset-4 hover:underline"
             >
-              {trip.group === "draft" ? "Continue planning" : "Open trip"}
+              {trip.group === "draft" && canEdit ? "Continue planning" : "Open trip"}
             </Link>
             <button
               className="text-graphite-500 hover:text-ink"
@@ -95,9 +103,9 @@ export function TripCard({ trip }: { trip: ProfileTrip }) {
             </button>
             <button
               className="text-graphite-500 hover:text-ink"
-              onClick={() => setPanel("delete")}
+              onClick={() => setPanel(owner ? "delete" : "leave")}
             >
-              Delete
+              {owner ? "Delete" : "Leave"}
             </button>
           </div>
         )}
@@ -139,19 +147,20 @@ export function TripCard({ trip }: { trip: ProfileTrip }) {
           </div>
         )}
 
-        {panel === "delete" && (
+        {(panel === "delete" || panel === "leave") && (
           <div
             className="mt-auto space-y-3 border-t border-line pt-4"
             role="alertdialog"
-            aria-label="Delete trip"
+            aria-label={owner ? "Delete trip" : "Leave trip"}
           >
             <p className="text-sm text-ink">
-              Delete this trip and every version of its itinerary? This
-              can&apos;t be undone.
+              {owner
+                ? "Delete this trip and every version of its itinerary? Everyone you shared it with loses it too. This can't be undone."
+                : "Leave this trip? You'll need a new invite link to rejoin."}
             </p>
             <div className="flex gap-3">
               <Button size="sm" variant="ink" onClick={remove} disabled={busy}>
-                {busy ? "Deleting…" : "Delete trip"}
+                {owner ? (busy ? "Deleting…" : "Delete trip") : busy ? "Leaving…" : "Leave trip"}
               </Button>
               <Button
                 size="sm"

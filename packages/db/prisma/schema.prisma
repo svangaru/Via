@@ -137,6 +137,7 @@ model User {
   apiUsage         ApiUsage[]
   tripModeAnswers  TripModeAnswer[]
   itineraryOptions ItineraryOption[]
+  tripInvites      TripInvite[]
 
   @@map("users")
 }
@@ -235,6 +236,7 @@ model Trip {
   collaborators TripCollaborator[]
   modeAnswers   TripModeAnswer[]
   options       ItineraryOption[]
+  invites       TripInvite[]
 
   @@index([createdBy])
   @@map("trips")
@@ -530,4 +532,24 @@ model ItineraryOption {
   @@index([tripId, createdAt])
   @@index([requestId])
   @@map("itinerary_options")
+}
+
+/// Phase 5: invite links. One live link per trip and role; the owner can
+/// reset it (the old token is revoked) or turn it off. Joining adds a
+/// trip_collaborators row.
+model TripInvite {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tripId    String    @db.Uuid
+  /// editor | viewer
+  role      String    @db.VarChar(10)
+  token     String    @unique @db.VarChar(32)
+  createdBy String    @db.Uuid
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+  revokedAt DateTime? @db.Timestamptz(6)
+
+  trip    Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  creator User @relation(fields: [createdBy], references: [id], onDelete: Cascade)
+
+  @@index([tripId])
+  @@map("trip_invites")
 }

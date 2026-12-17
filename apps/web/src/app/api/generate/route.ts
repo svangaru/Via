@@ -1,6 +1,6 @@
 import { requireUserId, HttpError } from "@/server/session";
 import { generateSchema } from "@via/core/api/schemas";
-import { loadOwnedTrip } from "@/server/trips";
+import { loadTripAs } from "@/server/trips";
 import { dbToTripInput, dbToPrefs } from "@via/db/trip-mapping";
 import { cachedGroundingContext } from "@via/integrations/cache";
 import { generateItinerary } from "@/server/itinerary/generate";
@@ -38,8 +38,13 @@ export async function POST(req: Request) {
 
   const { tripId, engine, optionId } = generateSchema.parse(await req.json());
 
-  const trip = await loadOwnedTrip(userId, tripId);
-  if (!trip) return Response.json({ error: "Trip not found" }, { status: 404 });
+  let trip: Awaited<ReturnType<typeof loadTripAs>>;
+  try {
+    trip = await loadTripAs(userId, tripId, "editor");
+  } catch (err) {
+    const status = err instanceof HttpError ? err.status : 404;
+    return Response.json({ error: err instanceof Error ? err.message : "Trip not found" }, { status });
+  }
 
   try {
     await assertWithinQuota(userId, "full", { unlimited: await isAdminUser(userId) });

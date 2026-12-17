@@ -1,6 +1,9 @@
 import { redirect } from "next/navigation";
 import { getCurrentUserId } from "@/server/session";
-import { loadOwnedTrip } from "@/server/trips";
+import { loadTripAs } from "@/server/trips";
+import { hasRole } from "@via/core/roles";
+import { loadPeople } from "@/server/people";
+import { PeoplePanel } from "@/components/itinerary/PeoplePanel";
 import { loadActiveItinerary, listItineraryVersions } from "@via/db/persist";
 import { VersionBar } from "@/components/itinerary/VersionBar";
 import { cachedGroundingContext } from "@via/integrations/cache";
@@ -23,16 +26,17 @@ export default async function TripPage({
   const userId = await getCurrentUserId();
   if (!userId) redirect("/auth/signin?callbackUrl=/trip/" + params.id);
 
-  const trip = await loadOwnedTrip(userId, params.id);
+  const trip = await loadTripAs(userId, params.id).catch(() => null);
   if (!trip) redirect("/");
+  const canEdit = hasRole(trip.role, "editor");
 
   const versionId = searchParams.version && /^[0-9a-f-]{36}$/i.test(searchParams.version) ? searchParams.version : undefined;
   const [active, versions] = await Promise.all([
     loadActiveItinerary(params.id, versionId),
     listItineraryVersions(params.id),
   ]);
-  // Never generated: reopen it in the wizard.
-  if (!active) redirect(versionId ? `/trip/${params.id}` : `/plan?trip=${params.id}`);
+  // Never generated: reopen it in the wizard (viewers have nothing to see yet).
+  if (!active) redirect(versionId ? `/trip/${params.id}` : canEdit ? `/plan?trip=${params.id}` : "/profile");
   const viewingOld = versions.some((v) => v.id === active.itineraryId && !v.isActive);
 
   const tripInput = dbToTripInput(trip, trip.preferences);
@@ -49,7 +53,7 @@ export default async function TripPage({
 
   // Weather swaps on offer (the current version only: older ones are read-only).
   const swaps: Record<number, SwapSuggestion> = {};
-  if (!viewingOld) {
+  if (!viewingOld && canEdit) {
     const used = usedPlaceNames(active.days);
     for (const d of active.days) {
       const s = suggestSwap(d, experiences, used);
@@ -57,6 +61,7 @@ export default async function TripPage({
     }
   }
 
+  const people = await loadPeople(params.id, userId, trip.role);
   const primaryCode = tripInput.countries[0] ?? "IT";
   const flavor = countryFlavor(primaryCode);
 
@@ -65,10 +70,12 @@ export default async function TripPage({
       <div className="border-b border-line">
         <SiteHeader cta={false} className="mx-auto max-w-[1280px] px-6 py-6 md:px-10" />
       </div>
-      {versions.length > 1 && <VersionBar tripId={params.id} versions={versions} viewingId={active.itineraryId} />}
+      {versions.length > 1 && (
+        <VersionBar tripId={params.id} versions={versions} viewingId={active.itineraryId} canEdit={canEdit} />
+      )}
       <ItineraryView
         key={active.itineraryId}
-        readOnly={viewingOld}
+        readOnly={viewingOld || !canEdit}
         tripId={params.id}
         initialDays={active.days}
         events={events}
@@ -85,6 +92,7 @@ export default async function TripPage({
           countryCode: primaryCode,
         }}
       />
+      <PeoplePanel tripId={params.id} initial={people} />
     </main>
   );
 }

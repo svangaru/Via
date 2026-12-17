@@ -23,10 +23,13 @@ export function VersionBar({
   tripId,
   versions,
   viewingId,
+  canEdit = true,
 }: {
   tripId: string;
   versions: ItineraryVersion[];
   viewingId: string;
+  /** Viewers can look at older versions but not make one current. */
+  canEdit?: boolean;
 }) {
   const router = useRouter();
   const { show, toast } = useToast();
@@ -58,13 +61,15 @@ export function VersionBar({
               Viewing an older version from {when(viewing.createdAt)} (read
               only).
             </span>
-            <button
-              onClick={makeCurrent}
-              disabled={busy}
-              className="font-medium text-ink underline underline-offset-4 disabled:opacity-40"
-            >
-              {busy ? "Switching…" : "Make this the current version"}
-            </button>
+            {canEdit && (
+              <button
+                onClick={makeCurrent}
+                disabled={busy}
+                className="font-medium text-ink underline underline-offset-4 disabled:opacity-40"
+              >
+                {busy ? "Switching…" : "Make this the current version"}
+              </button>
+            )}
             <Link
               href={`/trip/${tripId}`}
               className="text-graphite-500 hover:text-ink"

@@ -1,6 +1,8 @@
 import { prisma } from "@via/db/client";
 import { prefsToDb, accomStyleToTravelStyle } from "@via/db/trip-mapping";
 import type { SaveTripBody } from "@via/core/api/schemas";
+import { hasRole, isTripRole, type TripRole } from "@via/core/roles";
+import { HttpError } from "@/server/session";
 
 /**
  * Upserts a draft trip and its preferences for a user. The wizard calls this as
@@ -42,8 +44,8 @@ export async function saveDraftTrip(
   };
 
   if (tripId) {
-    const existing = await prisma.trip.findFirst({ where: { id: tripId, createdBy: userId } });
-    if (existing) {
+    // The owner and editors change the trip; anyone else gets a new draft of their own.
+    if (hasRole(await tripRole(userId, tripId), "editor")) {
       await prisma.trip.update({ where: { id: tripId }, data: tripData });
       await prisma.tripPreference.upsert({
         where: { tripId },
@@ -65,12 +67,44 @@ export async function saveDraftTrip(
   return created.id;
 }
 
-/** Loads a trip the user owns, with preferences. Returns null if not found/owned. */
-export async function loadOwnedTrip(userId: string, tripId: string) {
-  return prisma.trip.findFirst({
-    where: { id: tripId, createdBy: userId },
-    include: { preferences: true },
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The user's role on a trip: owner (created it), a collaborator's role, or null. */
+export async function tripRole(userId: string, tripId: string): Promise<TripRole | null> {
+  if (!UUID.test(tripId)) return null;
+  const trip = await prisma.trip.findUnique({
+    where: { id: tripId },
+    select: { createdBy: true, collaborators: { where: { userId }, select: { role: true } } },
   });
+  if (!trip) return null;
+  if (trip.createdBy === userId) return "owner";
+  const role = trip.collaborators[0]?.role;
+  return isTripRole(role) && role !== "owner" ? role : null;
+}
+
+/**
+ * Loads a trip with preferences for someone with at least `needed` on it.
+ * Prisma bypasses RLS, so this is the access check. Throws 404 for people who
+ * aren't on the trip (so its existence isn't revealed) and 403 for members
+ * whose role is too low.
+ */
+export async function loadTripAs(userId: string, tripId: string, needed: TripRole = "viewer") {
+  if (!UUID.test(tripId)) throw new HttpError(404, "Trip not found");
+  const trip = await prisma.trip.findUnique({
+    where: { id: tripId },
+    include: { preferences: true, collaborators: { where: { userId }, select: { role: true } } },
+  });
+  if (!trip) throw new HttpError(404, "Trip not found");
+  const member = trip.collaborators[0]?.role;
+  const role: TripRole | null =
+    trip.createdBy === userId ? "owner" : isTripRole(member) && member !== "owner" ? member : null;
+  if (!role) throw new HttpError(404, "Trip not found");
+  if (!hasRole(role, needed)) {
+    throw new HttpError(403, needed === "owner" ? "Only the trip's owner can do that" : "You can view this trip but not change it");
+  }
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { collaborators, ...rest } = trip;
+  return { ...rest, role };
 }
 
 /** Lists a user's trips (newest first) for the dashboard. */

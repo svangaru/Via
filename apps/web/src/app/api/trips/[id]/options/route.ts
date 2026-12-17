@@ -2,7 +2,7 @@ import { randomInt, randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireUserId, HttpError } from "@/server/session";
-import { loadOwnedTrip } from "@/server/trips";
+import { loadTripAs } from "@/server/trips";
 import { dbToPrefs, dbToTripInput } from "@via/db/trip-mapping";
 import { cachedGroundingContext } from "@via/integrations/cache";
 import { dismissOptionSets, saveOptions } from "@via/db/options";
@@ -25,8 +25,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     const userId = await requireUserId();
     const { dismiss } = bodySchema.parse(await req.json().catch(() => ({})));
 
-    const trip = await loadOwnedTrip(userId, params.id);
-    if (!trip) throw new HttpError(404, "Trip not found");
+    const trip = await loadTripAs(userId, params.id, "editor");
 
     const exclude = await dismissOptionSets({ tripId: params.id, userId, requestIds: dismiss });
     const tripInput = dbToTripInput(trip, trip.preferences);

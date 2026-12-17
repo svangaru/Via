@@ -6,6 +6,7 @@ import {
   tripGroup,
   type TripGroup,
 } from "@via/core/trip-status";
+import { isTripRole, type TripRole } from "@via/core/roles";
 
 export interface RouteStop {
   city: string;
@@ -24,12 +25,17 @@ export interface ProfileTrip {
   stops: RouteStop[];
   days: number;
   createdAt: string;
+  /** The user's role: owner for their own trips, else what they joined as. */
+  role: TripRole;
+  /** Who shared it (null for the user's own trips). */
+  ownerName: string | null;
 }
 
 /**
- * Every trip the user owns, grouped for the profile page. Only each trip's
- * current itinerary is read; older versions stay inside the trip. Access is
- * checked here (Prisma bypasses RLS): only `createdBy = userId` rows load.
+ * Every trip the user owns or has joined, grouped for the profile page. Only
+ * each trip's current itinerary is read; older versions stay inside the trip.
+ * Access is checked here (Prisma bypasses RLS): only trips the user created or
+ * is a collaborator on load.
  */
 export async function loadProfileTrips(
   userId: string,
@@ -37,10 +43,13 @@ export async function loadProfileTrips(
 ): Promise<ProfileTrip[]> {
   const [trips, countryZones] = await Promise.all([
     prisma.trip.findMany({
-      where: { createdBy: userId },
+      where: { OR: [{ createdBy: userId }, { collaborators: { some: { userId } } }] },
       orderBy: { startDate: "asc" },
       select: {
         id: true,
+        createdBy: true,
+        creator: { select: { name: true, email: true } },
+        collaborators: { where: { userId }, select: { role: true } },
         countries: true,
         startDate: true,
         endDate: true,
@@ -87,6 +96,8 @@ export async function loadProfileTrips(
 
   const result = trips.map((t, i): ProfileTrip => {
     const { days, cities } = routes[i];
+    const mine = t.createdBy === userId;
+    const joined = t.collaborators[0]?.role;
     const endDate = toIsoDate(t.endDate);
     const timeZone =
       days[days.length - 1]?.timezone ??
@@ -111,6 +122,8 @@ export async function loadProfileTrips(
       }),
       days: days.length,
       createdAt: t.createdAt.toISOString(),
+      role: mine ? "owner" : isTripRole(joined) && joined !== "owner" ? joined : "viewer",
+      ownerName: mine ? null : t.creator.name?.trim() || t.creator.email.split("@")[0],
     };
   });
 
@@ -140,8 +153,9 @@ export async function duplicateTrip(
   tripId: string,
   startDate: string,
 ): Promise<string | null> {
+  // Anyone on the trip may copy it; the copy is theirs alone.
   const trip = await prisma.trip.findFirst({
-    where: { id: tripId, createdBy: userId },
+    where: { id: tripId, OR: [{ createdBy: userId }, { collaborators: { some: { userId } } }] },
     include: { preferences: true },
   });
   if (!trip) return null;
@@ -159,6 +173,8 @@ export async function duplicateTrip(
     preferences,
     status,
     tripName,
+    createdBy,
+    isCollaborative,
     ...rest
   } = trip;
   const prefCopy = preferences
@@ -169,6 +185,7 @@ export async function duplicateTrip(
   const created = await prisma.trip.create({
     data: {
       ...rest,
+      createdBy: userId,
       tripName: `${trip.countries.join(", ")} · ${dates.startDate}`,
       startDate: new Date(dates.startDate),
       endDate: new Date(dates.endDate),

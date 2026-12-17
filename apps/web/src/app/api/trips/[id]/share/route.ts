@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@via/db/client";
 import { requireUserId, HttpError } from "@/server/session";
-import { loadOwnedTrip } from "@/server/trips";
+import { loadTripAs } from "@/server/trips";
 import { loadActiveItinerary } from "@via/db/persist";
 import { generateShareToken, buildShareUrl } from "@/server/sharing";
 
@@ -14,8 +14,7 @@ export const dynamic = "force-dynamic";
 export async function POST(req: Request, { params }: { params: { id: string } }) {
   try {
     const userId = await requireUserId();
-    const trip = await loadOwnedTrip(userId, params.id);
-    if (!trip) throw new HttpError(404, "Trip not found");
+    await loadTripAs(userId, params.id, "owner");
 
     const active = await loadActiveItinerary(params.id);
     if (!active) throw new HttpError(404, "No itinerary to share");
