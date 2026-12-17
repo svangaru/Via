@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { enrichExperience, modesFor, priceLevelFor, timezoneFor } from "./enrich";
+import { enrichExperience, modesFor, monthsFrom, priceLevelFor, timezoneFor } from "./enrich";
 import type { ExperienceSeed } from "./types";
 
 const base: ExperienceSeed = { category: "food", name: "Test", city: "Rome", lat: 0, lng: 0, cost: 30, hours: 2, pop: 8.8, desc: "" };
@@ -46,5 +46,15 @@ describe("modesFor", () => {
     expect(modesFor("photography", [])).toEqual(["photography"]);
     expect(modesFor("skiing", [])).toEqual(["skiing"]);
     expect(modesFor("nightlife", ["iconic"])).toEqual([]);
+  });
+});
+
+describe("monthsFrom", () => {
+  it("turns month names into sorted month numbers", () => {
+    expect(monthsFrom(["Dec", "Jan", "february", "Jan"])).toEqual([1, 2, 12]);
+  });
+  it("returns undefined when nothing parses, so defaults apply", () => {
+    expect(monthsFrom(undefined)).toBeUndefined();
+    expect(monthsFrom(["summer"])).toBeUndefined();
   });
 });

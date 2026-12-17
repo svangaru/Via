@@ -74,6 +74,12 @@ const CITY_TIMEZONES: Record<string, string> = {
   "MX:Creel": "America/Chihuahua",
   "MX:Mérida": "America/Merida",
   "MX:Bacalar": "America/Cancun",
+  "MX:Los Cabos": "America/Mazatlan",
+  "ES:Tenerife": "Atlantic/Canary",
+  "BR:Itacaré": "America/Bahia",
+  "BR:Trancoso": "America/Bahia",
+  "BR:Maceió": "America/Maceio",
+  "BR:Natal": "America/Fortaleza",
   "MX:Holbox": "America/Cancun",
   "MX:Isla Mujeres": "America/Cancun",
   "BR:Jericoacoara": "America/Fortaleza",
@@ -85,6 +91,16 @@ const CITY_TIMEZONES: Record<string, string> = {
 
 export function timezoneFor(countryCode: string, city: string): string {
   return CITY_TIMEZONES[`${countryCode}:${city}`] ?? COUNTRY_TIMEZONES[countryCode] ?? "UTC";
+}
+
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+/** "Jul", "August" → 7, 8. Undefined when nothing parses, so the caller falls back. */
+export function monthsFrom(names: string[] | undefined): number[] | undefined {
+  const months = (names ?? [])
+    .map((n) => MONTHS.indexOf(n.trim().slice(0, 3).toLowerCase()) + 1)
+    .filter((m) => m > 0);
+  return months.length ? [...new Set(months)].sort((a, b) => a - b) : undefined;
 }
 
 /** Beach and swim season by country (empty = no strong season). */
@@ -203,6 +219,7 @@ export function enrichExperience(countryCode: string, e: ExperienceSeed): Enrich
     dietaryOptions: d.dietaryOptions ?? [],
     bestMonths:
       d.bestMonths ??
+      monthsFrom(e.bestSeason) ??
       (e.category === "beach" || e.category === "swimming" ? (BEACH_MONTHS[countryCode] ?? []) : []),
     requiresBooking: d.booking !== undefined,
     bookAheadDays: d.booking?.aheadDays ?? null,

@@ -359,15 +359,15 @@ export function codeForCountryName(name: string): string {
  */
 export const COUNTRY_CITIES: Record<string, string[]> = {
   IT: ["Rome", "Florence", "Venice", "Milan", "Naples", "Bologna", "Siena", "Verona", "Amalfi", "Palermo", "Como", "Taormina", "Matera", "Lecce", "Turin", "Cinque Terre"],
-  FR: ["Paris", "Nice", "Lyon", "Marseille", "Bordeaux", "Avignon", "Reims", "Chamonix", "Carcassonne", "Versailles", "Strasbourg", "Annecy", "Amboise", "Bayeux", "Aix-en-Provence"],
-  ES: ["Madrid", "Barcelona", "Seville", "Granada", "Málaga", "San Sebastián", "Córdoba", "Ronda", "Logroño", "Valencia", "Bilbao", "Toledo", "Palma", "Cádiz"],
-  BR: ["Rio de Janeiro", "Salvador", "São Paulo", "Foz do Iguaçu", "Paraty", "Ouro Preto", "Manaus", "Lençóis", "Barreirinhas", "Fernando de Noronha", "Florianópolis", "Recife", "Jericoacoara", "Bonito"],
-  TR: ["Istanbul", "Göreme", "Antalya", "Fethiye", "Pamukkale", "Selçuk", "Gaziantep", "Bodrum", "Kaş", "Izmir"],
-  MX: ["Mexico City", "Oaxaca", "Tulum", "Playa del Carmen", "Guanajuato", "San Miguel de Allende", "Puebla", "Valladolid", "Cozumel", "Mérida", "Bacalar", "San Cristóbal", "Puerto Vallarta", "Guadalajara"],
-  JP: ["Tokyo", "Kyoto", "Osaka", "Hiroshima", "Nara", "Hakone", "Sapporo", "Niseko", "Fujiyoshida", "Kanazawa", "Takayama", "Fukuoka", "Nikko", "Naha"],
-  GR: ["Athens", "Santorini", "Mykonos", "Heraklion", "Chania", "Nafplio", "Delphi", "Zakynthos", "Kalambaka", "Naxos", "Paros", "Milos", "Rhodes", "Corfu", "Thessaloniki"],
-  TH: ["Bangkok", "Chiang Mai", "Phuket", "Krabi", "Ayutthaya", "Kanchanaburi", "Ko Pha-ngan", "Chiang Rai", "Koh Samui", "Koh Tao", "Koh Lanta", "Pai"],
-  PT: ["Lisbon", "Porto", "Sintra", "Lagos", "Cascais", "Évora", "Nazaré", "Faro", "Coimbra", "Funchal", "Ponta Delgada", "Óbidos"],
+  FR: ["Paris", "Nice", "Lyon", "Marseille", "Bordeaux", "Avignon", "Reims", "Chamonix", "Carcassonne", "Versailles", "Strasbourg", "Annecy", "Amboise", "Bayeux", "Aix-en-Provence", "Saint-Malo", "Toulouse", "Beaune"],
+  ES: ["Madrid", "Barcelona", "Seville", "Granada", "Málaga", "San Sebastián", "Córdoba", "Ronda", "Logroño", "Valencia", "Bilbao", "Toledo", "Palma", "Cádiz", "Tenerife", "Ibiza", "Santiago de Compostela"],
+  BR: ["Rio de Janeiro", "Salvador", "São Paulo", "Foz do Iguaçu", "Paraty", "Ouro Preto", "Manaus", "Lençóis", "Barreirinhas", "Fernando de Noronha", "Florianópolis", "Recife", "Jericoacoara", "Bonito", "Natal", "Maceió", "Trancoso", "Itacaré", "Brasília"],
+  TR: ["Istanbul", "Göreme", "Antalya", "Fethiye", "Pamukkale", "Selçuk", "Gaziantep", "Bodrum", "Kaş", "Izmir", "Çanakkale", "Konya", "Trabzon", "Çeşme"],
+  MX: ["Mexico City", "Oaxaca", "Tulum", "Playa del Carmen", "Guanajuato", "San Miguel de Allende", "Puebla", "Valladolid", "Cozumel", "Mérida", "Bacalar", "San Cristóbal", "Puerto Vallarta", "Guadalajara", "Los Cabos", "Puerto Escondido", "Querétaro"],
+  JP: ["Tokyo", "Kyoto", "Osaka", "Hiroshima", "Nara", "Hakone", "Sapporo", "Niseko", "Fujiyoshida", "Kanazawa", "Takayama", "Fukuoka", "Nikko", "Naha", "Kobe", "Nagasaki", "Naoshima"],
+  GR: ["Athens", "Santorini", "Mykonos", "Heraklion", "Chania", "Nafplio", "Delphi", "Zakynthos", "Kalambaka", "Naxos", "Paros", "Milos", "Rhodes", "Corfu", "Thessaloniki", "Kefalonia", "Halkidiki"],
+  TH: ["Bangkok", "Chiang Mai", "Phuket", "Krabi", "Ayutthaya", "Kanchanaburi", "Ko Pha-ngan", "Chiang Rai", "Koh Samui", "Koh Tao", "Koh Lanta", "Pai", "Hua Hin", "Koh Chang", "Koh Lipe", "Sukhothai"],
+  PT: ["Lisbon", "Porto", "Sintra", "Lagos", "Cascais", "Évora", "Nazaré", "Faro", "Coimbra", "Funchal", "Ponta Delgada", "Óbidos", "Albufeira", "Braga", "Aveiro", "Ericeira"],
 };
 
 export function majorCities(code: string): string[] {

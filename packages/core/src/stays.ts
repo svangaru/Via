@@ -88,6 +88,14 @@ export const CITY_STAYS: Record<string, Record<string, CityStay>> = {
     Bayeux: s(2, 1), // D-Day beaches base
     "Étretat": s(1, 1, true),
     Giverny: s(1, 1, true),
+    // third pass (Dec 16, 2026)
+    "Saint-Malo": s(2, 1), // Brittany coast base
+    Honfleur: s(1, 1), // Normandy harbour, often paired with Mont-Saint-Michel
+    Rouen: s(1, 1, true), // day trip from Paris or Honfleur
+    Beaune: s(2, 1), // Burgundy wine base
+    Toulouse: s(2, 1),
+    Bonifacio: s(2, 1), // southern Corsica
+    "Saint-Tropez": s(1, 1, true), // usually visited from Nice/Cannes
   },
   ES: {
     Barcelona: s(3, 2), // guides 3; platform-stay average 4.1 nights
@@ -109,6 +117,12 @@ export const CITY_STAYS: Record<string, Record<string, CityStay>> = {
     Bilbao: s(2, 1),
     Salamanca: s(1, 1),
     Palma: s(3, 2), // Mallorca
+    // third pass (Dec 16, 2026)
+    Tenerife: s(4, 3), // island trip, fly in
+    Ibiza: s(3, 2),
+    "Santiago de Compostela": s(2, 1),
+    "Picos de Europa": s(2, 1),
+    Mérida: s(1, 1),
   },
   PT: {
     Lisbon: s(3, 2), // guides 3; Lisbon area average 2.3 nights
@@ -126,6 +140,12 @@ export const CITY_STAYS: Record<string, Record<string, CityStay>> = {
     Comporta: s(2, 1),
     Funchal: s(4, 3), // Madeira
     "Ponta Delgada": s(4, 3), // Azores, São Miguel
+    // third pass (Dec 16, 2026)
+    Albufeira: s(3, 2), // Algarve resort base
+    Braga: s(2, 1), // with Guimarães
+    "Peneda-Gerês": s(2, 1),
+    Tomar: s(1, 1, true), // day trip from Lisbon or Coimbra
+    Ericeira: s(1, 1, true), // day trip from Lisbon; surfers stay longer
   },
   GR: {
     Athens: s(3, 2), // guides 2–3
@@ -143,6 +163,12 @@ export const CITY_STAYS: Record<string, Record<string, CityStay>> = {
     Rhodes: s(3, 2),
     Corfu: s(3, 2),
     Thessaloniki: s(2, 1),
+    // third pass (Dec 16, 2026)
+    Halkidiki: s(4, 3), // beach holiday peninsula
+    Kefalonia: s(4, 3),
+    Olympia: s(1, 1),
+    Monemvasia: s(1, 1),
+    Zagori: s(2, 2),
   },
   TR: {
     Istanbul: s(4, 3), // guides 3–4
@@ -156,6 +182,13 @@ export const CITY_STAYS: Record<string, Record<string, CityStay>> = {
     Izmir: s(1, 1),
     Bodrum: s(3, 2),
     "Kaş": s(3, 2),
+    // third pass (Dec 16, 2026)
+    Çeşme: s(3, 2),
+    Çanakkale: s(1, 1), // Troy + Gallipoli
+    Konya: s(1, 1),
+    Malatya: s(1, 1), // Nemrut base
+    Şanlıurfa: s(2, 1),
+    Trabzon: s(2, 1),
   },
   JP: {
     Tokyo: s(4, 3), // guides 3–5
@@ -175,6 +208,14 @@ export const CITY_STAYS: Record<string, Record<string, CityStay>> = {
     Matsumoto: s(1, 1),
     Nagano: s(1, 1),
     Naha: s(3, 2), // Okinawa
+    // third pass (Dec 16, 2026)
+    Kobe: s(1, 1, true), // day trip from Osaka/Kyoto
+    Koyasan: s(1, 1), // one temple night
+    Naoshima: s(1, 1),
+    Nagasaki: s(2, 1),
+    Beppu: s(1, 1),
+    Furano: s(2, 1),
+    Ise: s(1, 1),
   },
   TH: {
     Bangkok: s(3, 2), // guides 2–3
@@ -191,6 +232,11 @@ export const CITY_STAYS: Record<string, Record<string, CityStay>> = {
     "Koh Lanta": s(3, 2),
     "Koh Samui": s(3, 2),
     "Koh Tao": s(3, 2),
+    // third pass (Dec 16, 2026)
+    "Koh Lipe": s(3, 2),
+    "Koh Chang": s(3, 2),
+    "Hua Hin": s(2, 2),
+    Buriram: s(1, 1),
   },
   MX: {
     "Mexico City": s(4, 3), // guides 4–7
@@ -211,6 +257,10 @@ export const CITY_STAYS: Record<string, Record<string, CityStay>> = {
     Palenque: s(1, 1),
     "Puerto Vallarta": s(3, 2),
     Guadalajara: s(2, 1),
+    // third pass (Dec 16, 2026)
+    "Puerto Escondido": s(3, 2),
+    Querétaro: s(2, 1),
+    "Los Cabos": s(4, 3),
   },
   BR: {
     "Rio de Janeiro": s(4, 3), // guides 4–5
@@ -232,6 +282,15 @@ export const CITY_STAYS: Record<string, Record<string, CityStay>> = {
     "Florianópolis": s(3, 2),
     Bonito: s(3, 2),
     "Belo Horizonte": s(2, 1), // Inhotim
+    // third pass (Dec 16, 2026)
+    Itacaré: s(3, 2),
+    Trancoso: s(3, 2),
+    Maceió: s(3, 2),
+    Natal: s(3, 2), // with Pipa
+    "Alto Paraíso": s(3, 2), // Chapada dos Veadeiros
+    Brasília: s(1, 1),
+    Tiradentes: s(2, 1),
+    Gramado: s(2, 1),
   },
 };
 
