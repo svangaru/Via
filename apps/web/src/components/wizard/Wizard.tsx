@@ -26,6 +26,7 @@ import {
 } from "@/lib/wizard-storage";
 import { PrefSlider } from "@/components/wizard/PrefSlider";
 import { GeneratingScreen } from "@/components/wizard/GeneratingScreen";
+import { PlanChooser, type ShownOption } from "@/components/wizard/PlanChooser";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { Button } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/Toast";
@@ -85,6 +86,10 @@ export function Wizard({
   const [generating, setGenerating] = useState(false);
   const [genProgress, setGenProgress] = useState(0);
   const [genPhase, setGenPhase] = useState("");
+  // Phase 4.5: the routes shown for this trip, and sets turned down this session.
+  const [choice, setChoice] = useState<{ tripId: string; requestId: string; options: ShownOption[] } | null>(null);
+  const [dismissed, setDismissed] = useState<string[]>([]);
+  const [loadingOptions, setLoadingOptions] = useState(false);
   // Gates persistence + resume on client-side rehydration to avoid an SSR
   // hydration mismatch (server has no sessionStorage).
   const [hydrated, setHydrated] = useState(false);
@@ -216,36 +221,73 @@ export function Wizard({
     setStep((s) => Math.min(STEPS.length - 1, s + 1));
   };
 
-  const runGeneration = useCallback(async () => {
-    const id = await persistDraft();
-    if (!id) {
-      show("Could not save trip — please retry");
-      return;
-    }
-    setGenerating(true);
-    setGenProgress(0.05);
-    setGenPhase("Starting…");
-    try {
-      await streamPost<GenEvent>(
-        "/api/generate",
-        { tripId: id, engine: "live" },
-        (ev) => {
-          if (ev.type === "phase") {
-            setGenProgress(ev.progress);
-            setGenPhase(ev.message);
-          } else if (ev.type === "done") {
-            clearWizardState();
-            router.push(`/trip/${id}`);
-          } else if (ev.type === "error") {
-            throw new Error(ev.message);
-          }
-        },
-      );
-    } catch (err) {
-      setGenerating(false);
-      show(err instanceof Error ? err.message : "Generation failed");
-    }
-  }, [persistDraft, router, show]);
+  const runGeneration = useCallback(
+    async (id: string, optionId?: string) => {
+      setGenerating(true);
+      setGenProgress(0.05);
+      setGenPhase("Starting…");
+      try {
+        await streamPost<GenEvent>(
+          "/api/generate",
+          { tripId: id, engine: "live", ...(optionId ? { optionId } : {}) },
+          (ev) => {
+            if (ev.type === "phase") {
+              setGenProgress(ev.progress);
+              setGenPhase(ev.message);
+            } else if (ev.type === "done") {
+              clearWizardState();
+              router.push(`/trip/${id}`);
+            } else if (ev.type === "error") {
+              throw new Error(ev.message);
+            }
+          },
+        );
+      } catch (err) {
+        setGenerating(false);
+        show(err instanceof Error ? err.message : "Generation failed");
+      }
+    },
+    [router, show],
+  );
+
+  /**
+   * Asks the planner for up to three routes (free, no Claude). One route goes
+   * straight to writing; more are shown to pick from. `dismiss` holds the sets
+   * already turned down, so "None of these" never shows them again.
+   */
+  const loadOptions = useCallback(
+    async (dismiss: string[] = []) => {
+      const id = choice?.tripId ?? (await persistDraft());
+      if (!id) {
+        show("Could not save trip — please retry");
+        return;
+      }
+      setLoadingOptions(true);
+      try {
+        const res = await fetch(`/api/trips/${id}/options`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ dismiss }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error ?? "Could not plan routes");
+        const options = data.options as ShownOption[];
+        setDismissed(dismiss);
+        if (options.length === 1) {
+          setChoice(null);
+          await runGeneration(id, options[0].id);
+        } else {
+          setChoice({ tripId: id, requestId: data.requestId, options });
+          window.scrollTo({ top: 0 });
+        }
+      } catch (err) {
+        show(err instanceof Error ? err.message : "Could not plan routes");
+      } finally {
+        setLoadingOptions(false);
+      }
+    },
+    [choice, persistDraft, runGeneration, show],
+  );
 
   // Resume generation after a sign-in round-trip, once state is rehydrated and
   // the session is authenticated. runGeneration is in deps, so it re-fires with
@@ -253,9 +295,9 @@ export function Wizard({
   useEffect(() => {
     if (hydrated && resumePending && status === "authenticated") {
       setResumePending(false);
-      void runGeneration();
+      void loadOptions();
     }
-  }, [hydrated, resumePending, status, runGeneration]);
+  }, [hydrated, resumePending, status, loadOptions]);
 
   const onGenerate = () => {
     if (status !== "authenticated") {
@@ -266,7 +308,8 @@ export function Wizard({
       void signIn({ callbackUrl });
       return;
     }
-    void runGeneration();
+    setChoice(null);
+    void loadOptions();
   };
 
   if (generating) {
@@ -276,6 +319,25 @@ export function Wizard({
         phase={genPhase}
         countryName={flavor.name}
       />
+    );
+  }
+
+  if (choice) {
+    return (
+      <>
+        <PlanChooser
+          countryName={flavor.name}
+          options={choice.options}
+          busy={loadingOptions}
+          onPick={(optionId) => void runGeneration(choice.tripId, optionId)}
+          onNoneOfThese={() => void loadOptions([...dismissed, choice.requestId])}
+          onBack={() => {
+            setChoice(null);
+            setDismissed([]);
+          }}
+        />
+        {toast}
+      </>
     );
   }
 
@@ -807,10 +869,12 @@ export function Wizard({
                 Continue
               </Button>
             ) : (
-              <Button variant="primary" arrow onClick={onGenerate}>
-                {status === "authenticated"
-                  ? "Generate itinerary"
-                  : "Sign in and generate"}
+              <Button variant="primary" arrow onClick={onGenerate} disabled={loadingOptions}>
+                {loadingOptions
+                  ? "Finding routes…"
+                  : status === "authenticated"
+                    ? "See route options"
+                    : "Sign in and see routes"}
               </Button>
             )}
           </div>

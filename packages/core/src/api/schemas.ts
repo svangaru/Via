@@ -75,6 +75,8 @@ export const saveTripSchema = z.object({
 export const generateSchema = z.object({
   tripId: z.string().uuid(),
   engine: z.enum(["mock", "live"]).default("live"),
+  /** The plan the traveler picked (phase 4.5); without it the planner plans afresh. */
+  optionId: z.string().uuid().optional(),
 });
 
 export const regenerateDaySchema = z.object({

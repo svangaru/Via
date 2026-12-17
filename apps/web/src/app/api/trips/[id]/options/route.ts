@@ -1,0 +1,77 @@
+import { randomInt, randomUUID } from "node:crypto";
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { requireUserId, HttpError } from "@/server/session";
+import { loadOwnedTrip } from "@/server/trips";
+import { dbToPrefs, dbToTripInput } from "@via/db/trip-mapping";
+import { cachedGroundingContext } from "@via/integrations/cache";
+import { dismissOptionSets, saveOptions } from "@via/db/options";
+import { planCard, planOptions, storablePlan } from "@via/ml/options";
+
+export const dynamic = "force-dynamic";
+
+const bodySchema = z.object({
+  /** Sets the traveler turned down this session ("None of these"). */
+  dismiss: z.array(z.string().uuid()).max(20).default([]),
+});
+
+/**
+ * Up to three plans for the trip, built by the planner alone (no Claude, so
+ * this costs nothing and isn't rate-limited). Cards come back in a random
+ * order; every plan shown is stored with its position.
+ */
+export async function POST(req: Request, { params }: { params: { id: string } }) {
+  try {
+    const userId = await requireUserId();
+    const { dismiss } = bodySchema.parse(await req.json().catch(() => ({})));
+
+    const trip = await loadOwnedTrip(userId, params.id);
+    if (!trip) throw new HttpError(404, "Trip not found");
+
+    const exclude = await dismissOptionSets({ tripId: params.id, userId, requestIds: dismiss });
+    const tripInput = dbToTripInput(trip, trip.preferences);
+    const prefs = dbToPrefs(trip.preferences);
+    const { experiences, events } = await cachedGroundingContext(tripInput.countries, tripInput.startDate, tripInput.endDate);
+
+    const options = planOptions({ trip: tripInput, prefs, experiences, events }, exclude);
+    if (options.length === 0) {
+      throw new HttpError(
+        409,
+        exclude.length
+          ? "Those are all the routes we can find for these settings. Change your dates, cities or sliders to see others"
+          : "No places to plan with for this trip yet",
+      );
+    }
+
+    // Fisher–Yates with crypto randomness: position bias is checked on /admin/usage.
+    const order = options.map((_, i) => i);
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = randomInt(i + 1);
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    const shown = order.map((i) => options[i]);
+
+    const requestId = randomUUID();
+    const ids = await saveOptions({
+      tripId: params.id,
+      userId,
+      requestId,
+      options: shown.map((o, position) => ({
+        variant: o.variant,
+        settings: o.settings,
+        signature: o.plan.signature,
+        plan: JSON.parse(JSON.stringify(storablePlan(o.plan))),
+        shownPosition: position,
+      })),
+    });
+
+    return NextResponse.json({
+      requestId,
+      options: shown.map((o, i) => ({ id: ids[i], card: planCard(o.plan, prefs) })),
+    });
+  } catch (err) {
+    if (err instanceof HttpError) return NextResponse.json({ error: err.message }, { status: err.status });
+    const message = err instanceof Error ? err.message : "Unexpected error";
+    return NextResponse.json({ error: message }, { status: 400 });
+  }
+}

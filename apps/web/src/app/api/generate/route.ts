@@ -11,6 +11,8 @@ import {
 } from "@via/integrations/guardrails";
 import { logGeneration } from "@via/integrations/usage";
 import { isAdminUser } from "@/server/admin";
+import { chooseOption, linkOptionItinerary } from "@via/db/options";
+import type { TripPlan } from "@via/ml/planner";
 
 export const dynamic = "force-dynamic";
 /** Sonnet writing a two-week trip can take a couple of minutes. */
@@ -34,7 +36,7 @@ export async function POST(req: Request) {
     return Response.json({ error: "Sign in required" }, { status });
   }
 
-  const { tripId, engine } = generateSchema.parse(await req.json());
+  const { tripId, engine, optionId } = generateSchema.parse(await req.json());
 
   const trip = await loadOwnedTrip(userId, tripId);
   if (!trip) return Response.json({ error: "Trip not found" }, { status: 404 });
@@ -58,6 +60,16 @@ export async function POST(req: Request) {
       );
     }
     throw err;
+  }
+
+  // The pick is recorded once the quota allows writing it: one full trip per
+  // pick, and seeing the options costs nothing.
+  let plan: TripPlan | undefined;
+  if (optionId) {
+    const option = await chooseOption({ optionId, tripId, userId });
+    if (!option) return Response.json({ error: "That plan is no longer available. Pick again" }, { status: 404 });
+    plan = asTripPlan(option.plan);
+    if (!plan) return Response.json({ error: "That plan could not be read. Pick again" }, { status: 409 });
   }
 
   const tripInput = dbToTripInput(trip, trip.preferences);
@@ -103,6 +115,7 @@ export async function POST(req: Request) {
           requested: engine,
           audit: { userId, tripId },
           useCache: !(await hasActiveItinerary(tripId)),
+          plan,
           onText: () => {
             if (announced) return;
             announced = true;
@@ -125,6 +138,8 @@ export async function POST(req: Request) {
           experiences,
           events,
         });
+
+        if (optionId) await linkOptionItinerary(optionId, itineraryId);
 
         await logGeneration({
           userId,
@@ -174,4 +189,11 @@ export async function POST(req: Request) {
       Connection: "keep-alive",
     },
   });
+}
+
+/** A stored plan, if it still has the shape the writer needs. */
+function asTripPlan(value: unknown): TripPlan | undefined {
+  const p = value as Partial<TripPlan> | null;
+  if (!p || !Array.isArray(p.days) || !Array.isArray(p.stops) || p.days.length === 0) return undefined;
+  return { ...(p as TripPlan), shortlist: [], notes: p.notes ?? [] };
 }

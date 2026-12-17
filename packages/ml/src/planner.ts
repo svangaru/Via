@@ -91,6 +91,8 @@ export interface TripPlan {
   shortlist: ScoredPlace[];
   /** Plain-language notes about choices the planner had to make. */
   notes: string[];
+  /** Cities and days per stop, any order, e.g. "Florence:3|Rome:1|Rome:4" (tells plans apart). */
+  signature: string;
 }
 
 export interface PlanInput {
@@ -419,10 +421,33 @@ export function evaluateRoute(
   return { bases, stopCities, pools, days, travelHours, score };
 }
 
+/** Limits on the route search, used to build alternative plans. */
+export interface RouteLimits {
+  /** Fewest and most bases (a return to the start doesn't count as one). */
+  minBases?: number;
+  maxBases?: number;
+  /** Route signatures to skip, so a plan differs from ones already shown. */
+  exclude?: ReadonlySet<string>;
+}
+
+/**
+ * Cities and days per stop, in alphabetical order and skipping stops with no
+ * days. Order is left out on purpose: the same cities and days visited in
+ * reverse is a near-copy, not a different plan.
+ */
+export function routeSignature(stops: { city: string }[], days: number[]): string {
+  return stops
+    .map((c, i) => (days[i] > 0 ? `${c.city}:${days[i]}` : ""))
+    .filter(Boolean)
+    .sort()
+    .join("|");
+}
+
 /**
  * Best route over every number of bases (1–6), every subset of the top cities
  * and every order, with the start first and a fixed end last. Candidates are
- * capped at eight so this stays well under a second.
+ * capped at eight so this stays well under a second. Null when the limits
+ * leave no route.
  */
 export function chooseRoute(
   cities: PlannedCity[],
@@ -432,23 +457,29 @@ export function chooseRoute(
   returnTo: PlannedCity | null,
   trip: TripInput,
   prefs: Preferences,
-): RoutePlan {
+  limits: RouteLimits = {},
+): RoutePlan | null {
   const forced = end && end !== start ? [start, end] : [start];
   const pool = cities.filter((c) => !forced.includes(c)).slice(0, 8);
-  const maxCount =
-    totalDays <= 2 ? forced.length : Math.max(forced.length, Math.min(6, forced.length + pool.length, totalDays - (returnTo ? 1 : 0)));
+  const maxCount = Math.min(
+    limits.maxBases ?? Infinity,
+    totalDays <= 2 ? forced.length : Math.max(forced.length, Math.min(6, forced.length + pool.length, totalDays - (returnTo ? 1 : 0))),
+  );
+  const minCount = Math.max(forced.length, limits.minBases ?? 0);
 
   let best: RoutePlan | null = null;
-  for (let count = forced.length; count <= maxCount; count++) {
+  for (let count = minCount; count <= maxCount; count++) {
     for (const extra of combinations(pool, count - forced.length)) {
       for (const order of permutations(extra)) {
         const bases = [start, ...order, ...(forced.length > 1 ? [end!] : [])];
         const route = evaluateRoute(bases, returnTo, cities, totalDays, trip, prefs);
-        if (route && (!best || route.score > best.score)) best = route;
+        if (!route || (best && route.score <= best.score)) continue;
+        if (limits.exclude?.has(routeSignature(route.stopCities, route.days))) continue;
+        best = route;
       }
     }
   }
-  return best ?? evaluateRoute([start], null, cities, totalDays, trip, prefs)!;
+  return best;
 }
 
 // ── Day building ────────────────────────────────────────────────────────────
@@ -582,7 +613,21 @@ function addNotes(day: PlannedDay, open: SlotName[], trip: TripInput, prefs: Pre
 // ── Plan ────────────────────────────────────────────────────────────────────
 
 export function planTrip(input: PlanInput): TripPlan {
-  const { trip, prefs, experiences, events } = input;
+  return buildPlan(input)!;
+}
+
+/**
+ * Settings for an alternative plan: a different pace and limits on the
+ * number of bases. Null when the limits leave no route.
+ */
+export interface PlanVariant extends RouteLimits {
+  pace?: number;
+}
+
+export function buildPlan(input: PlanInput, variant: PlanVariant = {}): TripPlan | null {
+  const { trip, experiences, events } = input;
+  const prefs = variant.pace === undefined ? input.prefs : { ...input.prefs, pace: variant.pace };
+  const limited = variant.minBases !== undefined || variant.maxBases !== undefined || !!variant.exclude?.size;
   const fallbackCountry = trip.countries[0] ?? "IT";
   const totalDays = Math.max(1, daysBetween(trip.startDate, trip.endDate));
   const notes: string[] = [];
@@ -590,7 +635,8 @@ export function planTrip(input: PlanInput): TripPlan {
   const scored = scorePlaces(experiences, prefs, trip);
   const cities = groupIntoCities(scored, fallbackCountry).sort((a, b) => b.value - a.value);
   if (cities.length === 0) {
-    return { totalDays, stops: [], days: [], travelHours: 0, shortlist: [], notes: ["No places to plan with."] };
+    if (limited) return null;
+    return { totalDays, stops: [], days: [], travelHours: 0, shortlist: [], notes: ["No places to plan with."], signature: "" };
   }
 
   const findCity = (name: string): PlannedCity | null =>
@@ -604,7 +650,10 @@ export function planTrip(input: PlanInput): TripPlan {
   const end = trip.returnTrip ? null : findCity(trip.endCity);
   const returnTo = trip.returnTrip ? start : null;
 
-  const route = chooseRoute(cities, totalDays, start, end, returnTo, trip, prefs);
+  const route =
+    chooseRoute(cities, totalDays, start, end, returnTo, trip, prefs, variant) ??
+    (limited ? null : evaluateRoute([start], null, cities, totalDays, trip, prefs));
+  if (!route) return null;
   const { stopCities, pools: stopPools, days: daysPerStop } = route;
   const withReturn = stopCities.length > route.bases.length;
 
@@ -668,7 +717,15 @@ export function planTrip(input: PlanInput): TripPlan {
     }
   });
 
-  return { totalDays, stops, days, travelHours: Math.round(travelHours * 10) / 10, shortlist: scored, notes };
+  return {
+    totalDays,
+    stops,
+    days,
+    travelHours: Math.round(travelHours * 10) / 10,
+    shortlist: scored,
+    notes,
+    signature: routeSignature(stops, stops.map((s) => s.days)),
+  };
 }
 
 // ── Rendering ───────────────────────────────────────────────────────────────

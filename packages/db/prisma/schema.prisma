@@ -131,11 +131,12 @@ model User {
   createdAt         DateTime  @default(now())
   lastLogin         DateTime?
 
-  trips           Trip[]
-  collaborations  TripCollaborator[]
-  generationLogs  GenerationLog[]
-  apiUsage        ApiUsage[]
-  tripModeAnswers TripModeAnswer[]
+  trips            Trip[]
+  collaborations   TripCollaborator[]
+  generationLogs   GenerationLog[]
+  apiUsage         ApiUsage[]
+  tripModeAnswers  TripModeAnswer[]
+  itineraryOptions ItineraryOption[]
 
   @@map("users")
 }
@@ -233,6 +234,7 @@ model Trip {
   itineraries   Itinerary[]
   collaborators TripCollaborator[]
   modeAnswers   TripModeAnswer[]
+  options       ItineraryOption[]
 
   @@index([createdBy])
   @@map("trips")
@@ -299,8 +301,9 @@ model Itinerary {
   isShared         Boolean   @default(false)
   sharedAt         DateTime?
 
-  trip Trip           @relation(fields: [tripId], references: [id], onDelete: Cascade)
-  days ItineraryDay[]
+  trip    Trip              @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  days    ItineraryDay[]
+  options ItineraryOption[]
 
   @@index([tripId])
   @@index([shareToken])
@@ -491,4 +494,40 @@ model TripModeAnswer {
   @@unique([tripId, userId, mode])
   @@index([userId])
   @@map("trip_mode_answers")
+}
+
+/// Phase 4.5: the plans shown for one request (up to three, a shared
+/// requestId) and which one the traveler picked. "None of these" marks the
+/// whole set dismissed. Each pick is two comparisons for learning the
+/// planner's weights later (view itinerary_option_comparisons).
+model ItineraryOption {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tripId         String    @db.Uuid
+  userId         String    @db.Uuid
+  requestId      String    @db.Uuid
+  /// balanced | fewer | more: the settings that were asked for
+  variant        String    @db.VarChar(16)
+  /// { pace, minBases?, maxBases? }
+  settings       Json
+  /// Cities and days, any order (packages/ml routeSignature)
+  signature      String
+  /// The planner's TripPlan without its shortlist
+  plan           Json
+  /// 0-based position the card was shown in (order is shuffled per request)
+  shownPosition  Int       @db.SmallInt
+  chosen         Boolean   @default(false)
+  dismissed      Boolean   @default(false)
+  /// From shown to picked, measured on the server
+  timeToChooseMs Int?
+  itineraryId    String?   @db.Uuid
+  createdAt      DateTime  @default(now()) @db.Timestamptz(6)
+  decidedAt      DateTime? @db.Timestamptz(6)
+
+  trip      Trip       @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  itinerary Itinerary? @relation(fields: [itineraryId], references: [id], onDelete: SetNull)
+
+  @@index([tripId, createdAt])
+  @@index([requestId])
+  @@map("itinerary_options")
 }

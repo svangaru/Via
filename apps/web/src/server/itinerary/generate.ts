@@ -2,7 +2,7 @@ import { daysBetween } from "@via/core/dates";
 import { mockGenerate } from "@via/core/itinerary/mock-engine";
 import { buildItineraryPrompt } from "@via/core/itinerary/prompt";
 import { itinerarySchema, type Itinerary } from "@via/core/itinerary/schema";
-import { planTrip, planToItinerary, planForPrompt } from "@via/ml/planner";
+import { planTrip, planToItinerary, planForPrompt, type TripPlan } from "@via/ml/planner";
 import { liveAllowedForLength, GUARDRAILS } from "@via/integrations/guardrails";
 import {
   generateLive,
@@ -83,6 +83,8 @@ interface GenerateParams {
   audit: { userId: string; tripId: string };
   /** False when the trip already has an itinerary (the user wants a new one). */
   useCache: boolean;
+  /** A plan the traveler picked from the options; otherwise the planner plans now. */
+  plan?: TripPlan;
   onText?: (delta: string) => void;
 }
 
@@ -95,12 +97,14 @@ export async function generateItinerary(
   params: GenerateParams,
 ): Promise<GenerateResult> {
   const { ctx, experiences, events } = params;
-  const plan = planTrip({
-    trip: ctx.trip,
-    prefs: ctx.prefs,
-    experiences,
-    events,
-  });
+  const plan =
+    params.plan ??
+    planTrip({
+      trip: ctx.trip,
+      prefs: ctx.prefs,
+      experiences,
+      events,
+    });
   const points = cityPoints(experiences);
   const notesFor = (days: { city: string; date: string }[]) =>
     weatherNotes(cityDays(days, points)).catch(() => new Map<string, string>());
@@ -113,7 +117,7 @@ export async function generateItinerary(
 
 async function writeItinerary(
   params: GenerateParams,
-  plan: ReturnType<typeof planTrip>,
+  plan: TripPlan,
 ): Promise<GenerateResult> {
   const { ctx, experiences, events, requested, audit, useCache, onText } =
     params;

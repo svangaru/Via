@@ -4,6 +4,7 @@ import { prisma } from "@via/db/client";
 import { getCurrentUserId } from "@/server/session";
 import { formatMicros } from "@via/integrations/pricing";
 import { SiteHeader } from "@/components/ui/SiteHeader";
+import { optionStats, type OptionStats } from "@via/db/options";
 
 export const dynamic = "force-dynamic";
 
@@ -93,6 +94,8 @@ export default async function UsagePage() {
   } catch (err) {
     error = err instanceof Error ? err.message : String(err);
   }
+  // Separate, so a missing phase 4.5 table doesn't hide the usage tables.
+  const choices: OptionStats | null = await optionStats().catch(() => null);
 
   const totalMicros = totals.reduce((s, r) => s + Number(r.cost_usd_micros), 0);
   const th = "px-3 py-2 text-left font-medium text-graphite-500";
@@ -192,6 +195,74 @@ export default async function UsagePage() {
               </tbody>
             </table>
           </div>
+        </section>
+
+        <section>
+          <h2 className="mb-3 text-lg font-semibold">Route picks</h2>
+          {!choices ? (
+            <p className="text-graphite-500">Couldn&apos;t read itinerary_options. Has the phase 4.5 migration been applied?</p>
+          ) : (
+            <div className="space-y-4">
+              <p className="text-graphite-500">
+                {choices.picks} picks · {choices.dismissedSets} &ldquo;none of these&rdquo; · {choices.openSets} left
+                without a choice
+                {choices.medianTimeToChooseMs !== null &&
+                  ` · median ${Math.round(choices.medianTimeToChooseMs / 1000)} s to choose`}
+                . With no preference, each variant wins about a third of the sets it&apos;s in, and so does each card
+                position.
+              </p>
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="overflow-x-auto rounded border border-line">
+                  <table className="w-full">
+                    <thead className="bg-linen">
+                      <tr>
+                        <th className={th}>Variant</th>
+                        <th className={th}>Shown</th>
+                        <th className={th}>Won</th>
+                        <th className={th}>Win rate</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {choices.variants.map((v) => (
+                        <tr key={v.variant} className="border-t border-line">
+                          <td className="px-3 py-2">{v.variant}</td>
+                          <td className={td}>{v.shown}</td>
+                          <td className={td}>{v.wins}</td>
+                          <td className={td}>{v.shown ? `${Math.round((v.wins / v.shown) * 100)}%` : "–"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="overflow-x-auto rounded border border-line">
+                  <table className="w-full">
+                    <thead className="bg-linen">
+                      <tr>
+                        <th className={th}>Card position (sets of three)</th>
+                        <th className={th}>Won</th>
+                        <th className={th}>Share</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(() => {
+                        const total = choices.positions.reduce((t, p) => t + p.wins, 0);
+                        return [0, 1, 2].map((pos) => {
+                          const wins = choices.positions.find((p) => p.position === pos)?.wins ?? 0;
+                          return (
+                            <tr key={pos} className="border-t border-line">
+                              <td className="px-3 py-2">{["First", "Second", "Third"][pos]}</td>
+                              <td className={td}>{wins}</td>
+                              <td className={td}>{total ? `${Math.round((wins / total) * 100)}%` : "–"}</td>
+                            </tr>
+                          );
+                        });
+                      })()}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
         </section>
 
         <section>
