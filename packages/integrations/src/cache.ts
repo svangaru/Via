@@ -8,7 +8,7 @@ import { getRedis } from "./redis";
  * Redis caches. Both are optional: with Redis down or unset everything reads
  * straight from Postgres / calls Claude, just slower or dearer.
  *
- *  - Country catalogs (`via:ctx:v1:{CC}`): the curated places for a country.
+ *  - Country catalogs (`via:ctx:v2:{CC}`): the curated places for a country.
  *    Sliding 1-hour TTL, rebuilt from the DB once a copy is 6 hours old, so a
  *    reseed shows up within 6 hours (or flush `via:ctx:*` to see it at once).
  *    Events are not cached: they depend on the dates and the query is small.
@@ -17,7 +17,8 @@ import { getRedis } from "./redis";
  *    inputs (same places, plan, trip and sliders) reuse it at no cost.
  */
 
-const CTX_PREFIX = "via:ctx:v1:";
+// v2: rows carry `setting` (weather swaps).
+const CTX_PREFIX = "via:ctx:v2:";
 const CTX_TTL_S = 60 * 60;
 const CTX_MAX_AGE_MS = 6 * 60 * 60 * 1000;
 const ITIN_PREFIX = "via:itin:v1:";

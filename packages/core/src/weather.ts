@@ -1,4 +1,5 @@
 import { addDays, daysBetween } from "./dates";
+import { HEAT_C, HEAT_PHRASE, RAIN_PHRASE } from "./weather-swap";
 
 /**
  * Weather for itinerary days, from Open-Meteo (free, no key, CC BY 4.0: show
@@ -150,7 +151,10 @@ export function weatherNote(w: DayWeather): string {
     const parts = [`Forecast: ${words ? `${words}, ` : ""}${temps(w)}`];
     if (w.rain >= 0.2) parts.push(`${Math.round(w.rain * 100)}% chance of rain`);
     const note = parts.join(", ");
-    return w.rain >= RAIN_WARNING ? `${note}. Keep an indoor plan handy` : note;
+    // These phrases are read back by weatherAlert() to offer swaps.
+    if (w.rain >= RAIN_WARNING) return `${note}. ${RAIN_PHRASE}`;
+    if (w.highC >= HEAT_C) return `${note}. ${HEAT_PHRASE}`;
+    return note;
   }
   const share = w.rain;
   const rain =

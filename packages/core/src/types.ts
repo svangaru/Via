@@ -60,6 +60,8 @@ export interface ExperienceContext {
   booking_url?: string | null;
   booking_notes?: string | null;
   timezone?: string;
+  /** Indoor, outdoor or mixed: drives weather swaps. */
+  setting?: "indoor" | "outdoor" | "mixed" | null;
 }
 
 /** A grounding row pulled from live_events for the prompt. */

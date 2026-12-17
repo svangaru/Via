@@ -6,6 +6,7 @@ import { formatDate, formatLocalDateTime, formatZone } from "@via/core/dates";
 import { bookingsForDay, type BookingInfo } from "@via/core/itinerary/booking";
 import type { ItineraryDay } from "@via/core/itinerary/schema";
 import type { EventContext } from "@via/core/types";
+import type { SwapSuggestion } from "@via/core/weather-swap";
 import { DayCard } from "@/components/itinerary/DayCard";
 import { CountryMap } from "@/components/itinerary/CountryMap";
 import { ItalyMap } from "@/components/itinerary/ItalyMap";
@@ -27,6 +28,7 @@ export function ItineraryView({
   bookings = {},
   timezones = {},
   readOnly = false,
+  swaps = {},
 }: {
   tripId: string;
   initialDays: ItineraryDay[];
@@ -47,6 +49,8 @@ export function ItineraryView({
   timezones?: Record<number, string>;
   /** Read-only views (shared links) hide editing controls. */
   readOnly?: boolean;
+  /** Weather swaps on offer, by day number (worked out on the server). */
+  swaps?: Record<number, SwapSuggestion>;
 }) {
   const { show, toast } = useToast();
   const [days, setDays] = useState<ItineraryDay[]>(initialDays);
@@ -54,6 +58,35 @@ export function ItineraryView({
   const [view, setView] = useState<"days" | "map">("days");
   const [showEvents, setShowEvents] = useState(false);
   const [regenDay, setRegenDay] = useState<number | null>(null);
+  const [offers, setOffers] = useState(swaps);
+  const [swapDay, setSwapDay] = useState<number | null>(null);
+  const dropOffer = (dayNumber: number) =>
+    setOffers((prev) => {
+      const next = { ...prev };
+      delete next[dayNumber];
+      return next;
+    });
+
+  const acceptSwap = async (dayNumber: number) => {
+    const offer = offers[dayNumber];
+    if (!offer) return;
+    setSwapDay(dayNumber);
+    try {
+      const res = await fetch(`/api/trips/${tripId}/swap`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dayNumber, slot: offer.slot, to: offer.to }),
+      });
+      const data: { day?: ItineraryDay; error?: string } = await res.json();
+      if (!res.ok || !data.day) throw new Error(data.error ?? "Swap failed");
+      setDays((arr) => arr.map((d) => (d.day_number === dayNumber ? data.day! : d)));
+      dropOffer(dayNumber);
+    } catch (err) {
+      show(err instanceof Error ? err.message : "Swap failed");
+    } finally {
+      setSwapDay(null);
+    }
+  };
 
   const tripZone = timezones[days[0]?.day_number ?? 1];
   const zoneLabel = (dayNumber: number, date: string) => {
@@ -92,6 +125,7 @@ export function ItineraryView({
       const data: RegenResponse = await res.json();
       if (!res.ok || !data.day) throw new Error(data.error ?? "Regeneration failed");
       setDays((arr) => arr.map((d) => (d.day_number === dayNumber ? data.day! : d)));
+      dropOffer(dayNumber);
     } catch (err) {
       show(err instanceof Error ? err.message : "Regeneration failed");
     } finally {
@@ -202,6 +236,10 @@ export function ItineraryView({
                   onRegen={() => regenerate(d.day_number)}
                   regenLoading={regenDay === d.day_number}
                   readOnly={readOnly}
+                  swap={readOnly || locks.has(d.day_number) ? null : (offers[d.day_number] ?? null)}
+                  onSwap={() => acceptSwap(d.day_number)}
+                  onDismissSwap={() => dropOffer(d.day_number)}
+                  swapLoading={swapDay === d.day_number}
                   bookings={bookingsForDay(d, bookings)}
                   zoneLabel={
                     timezones[d.day_number] && timezones[d.day_number] !== tripZone

@@ -295,7 +295,7 @@ export const CITY_STAYS: Record<string, Record<string, CityStay>> = {
 };
 
 function normalize(v: string): string {
-  return v.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+  return v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 }
 
 const INDEX = new Map<string, CityStay>();

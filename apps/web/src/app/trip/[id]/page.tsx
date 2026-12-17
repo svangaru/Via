@@ -7,6 +7,7 @@ import { cachedGroundingContext } from "@via/integrations/cache";
 import { dbToTripInput } from "@via/db/trip-mapping";
 import { countryFlavor } from "@via/core/constants";
 import { bookingIndex } from "@via/core/itinerary/booking";
+import { suggestSwap, usedPlaceNames, type SwapSuggestion } from "@via/core/weather-swap";
 import { ItineraryView } from "@/components/itinerary/ItineraryView";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 
@@ -46,6 +47,16 @@ export default async function TripPage({
     if (!(e.city in cityCoords)) cityCoords[e.city] = { lat: e.lat, lng: e.lng };
   }
 
+  // Weather swaps on offer (the current version only: older ones are read-only).
+  const swaps: Record<number, SwapSuggestion> = {};
+  if (!viewingOld) {
+    const used = usedPlaceNames(active.days);
+    for (const d of active.days) {
+      const s = suggestSwap(d, experiences, used);
+      if (s) swaps[d.day_number] = s;
+    }
+  }
+
   const primaryCode = tripInput.countries[0] ?? "IT";
   const flavor = countryFlavor(primaryCode);
 
@@ -65,6 +76,7 @@ export default async function TripPage({
         mapboxToken={process.env.NEXT_PUBLIC_MAPBOX_TOKEN || null}
         bookings={bookingIndex(experiences)}
         timezones={active.timezones}
+        swaps={swaps}
         headline={{
           start: tripInput.startDate,
           end: tripInput.endDate,

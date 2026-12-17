@@ -36,6 +36,7 @@ export async function loadCountryExperiences(code: string): Promise<ExperienceCo
     booking_url: e.bookingUrl,
     booking_notes: e.bookingNotes,
     timezone: e.timezone,
+    setting: e.setting,
   }));
 }
 

@@ -3,6 +3,7 @@
 import { formatDate } from "@via/core/dates";
 import type { ItineraryDay } from "@via/core/itinerary/schema";
 import type { DayBooking } from "@via/core/itinerary/booking";
+import type { SwapSuggestion } from "@via/core/weather-swap";
 
 function Slot({ label, slot }: { label: string; slot: ItineraryDay["morning"] }) {
   return (
@@ -57,6 +58,10 @@ export function DayCard({
   readOnly = false,
   bookings = [],
   zoneLabel = null,
+  swap = null,
+  onSwap,
+  onDismissSwap,
+  swapLoading = false,
 }: {
   day: ItineraryDay;
   locked: boolean;
@@ -67,6 +72,11 @@ export function DayCard({
   bookings?: DayBooking[];
   /** Shown when this day's zone differs from the trip's. */
   zoneLabel?: string | null;
+  /** A weather swap on offer for this day. */
+  swap?: SwapSuggestion | null;
+  onSwap?: () => void;
+  onDismissSwap?: () => void;
+  swapLoading?: boolean;
 }) {
   return (
     <article
@@ -175,6 +185,29 @@ export function DayCard({
           <span className="via-label mr-3">Weather</span>
           {day.weather_note}
         </p>
+      )}
+      {swap && (
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line bg-linen px-6 py-4 md:px-8">
+          <p className="min-w-0 text-[15px] leading-[1.45]">
+            <span className="via-label mr-3">{swap.alert === "rain" ? "Rain likely" : "Very hot"}</span>
+            Swap {swap.from} for {swap.to}, indoors, in the {swap.slot}?
+          </p>
+          <div className="flex shrink-0 gap-2">
+            <button
+              onClick={onDismissSwap}
+              className="h-10 rounded border border-graphite-200 px-4 text-[15px] text-graphite-600 transition-colors hover:border-ink hover:text-ink"
+            >
+              Keep plan
+            </button>
+            <button
+              onClick={onSwap}
+              disabled={swapLoading}
+              className="h-10 rounded bg-ink px-4 text-[15px] text-white transition-opacity disabled:opacity-50"
+            >
+              {swapLoading ? "Swapping…" : "Swap"}
+            </button>
+          </div>
+        </div>
       )}
       {day.local_tip && (
         <p className="border-t border-line bg-linen px-6 py-4 text-[15px] leading-[1.45] text-graphite-600 md:px-8">

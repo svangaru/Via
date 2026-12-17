@@ -77,7 +77,7 @@ function km(a: { lat: number; lng: number }, b: { lat: number; lng: number }): n
 /** Share of our name's words found in Google's name (accents and case ignored). */
 function nameMatch(ours: string, theirs: string): number {
   const words = (s: string) =>
-    s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2);
+    s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2);
   const mine = words(ours);
   const other = new Set(words(theirs));
   return mine.length ? mine.filter((w) => other.has(w)).length / mine.length : 0;
