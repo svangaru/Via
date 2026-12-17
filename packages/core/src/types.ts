@@ -37,6 +37,8 @@ export interface ExperienceContext {
   id: string;
   name: string;
   city: string;
+  /** ISO alpha-2 of the place's country (multi-country trips need it). */
+  country_code?: string;
   category: string;
   cost_usd: number;
   hours: number;

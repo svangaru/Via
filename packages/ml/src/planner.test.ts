@@ -1,0 +1,180 @@
+import { describe, expect, it } from "vitest";
+import { DEFAULT_PREFS } from "@via/core/constants";
+import { itinerarySchema } from "@via/core/itinerary/schema";
+import type { ExperienceContext, TripInput } from "@via/core/types";
+import { estimateLeg, planForPrompt, planToItinerary, planTrip, type PlanInput } from "./planner";
+
+/** A small made-up country: Alpha and Beta close together, Gamma far away. */
+function place(
+  id: string,
+  city: string,
+  lat: number,
+  lng: number,
+  extra: Partial<ExperienceContext> = {},
+): ExperienceContext {
+  return {
+    id,
+    name: `${city} ${id}`,
+    city,
+    country_code: "IT",
+    category: "cultural",
+    cost_usd: 20,
+    hours: 2.5,
+    popularity: 8.5,
+    lat,
+    lng,
+    description: `About ${id}.`,
+    ...extra,
+  };
+}
+
+const PLACES: ExperienceContext[] = [
+  place("a1", "Alpha", 41.9, 12.5, { popularity: 9.5 }),
+  place("a2", "Alpha", 41.91, 12.48, { popularity: 9.2 }),
+  place("a3", "Alpha", 41.89, 12.47, { category: "food", best_time_of_day: ["evening"] }),
+  place("a4", "Alpha", 41.9, 12.49, { category: "nightlife" }),
+  place("a5", "Alpha", 41.88, 12.5, { kid_friendly: false, popularity: 9.9 }),
+  place("b1", "Beta", 43.77, 11.25, { popularity: 9.4 }),
+  place("b2", "Beta", 43.76, 11.26, { category: "nature", hours: 6 }),
+  place("b3", "Beta", 43.78, 11.24, { category: "food", best_time_of_day: ["evening"] }),
+  place("c1", "Gamma", 45.46, 9.19, { popularity: 9 }),
+  place("c2", "Gamma", 45.47, 9.18),
+];
+
+function trip(overrides: Partial<TripInput> = {}): TripInput {
+  return {
+    startDate: "2027-05-10",
+    endDate: "2027-05-16",
+    startCity: "Alpha",
+    endCity: "",
+    returnTrip: true,
+    groupSize: 2,
+    groupType: "Couple",
+    dietary: [],
+    mobility: false,
+    budget: 150,
+    countries: ["IT"],
+    originAirport: "JFK",
+    arrivalAirport: "FCO",
+    flightCode: "",
+    arrivalTime: "Morning",
+    departureTime: "Afternoon",
+    ...overrides,
+  };
+}
+
+function input(t: Partial<TripInput> = {}, prefs: Partial<typeof DEFAULT_PREFS> = {}): PlanInput {
+  return { trip: trip(t), prefs: { ...DEFAULT_PREFS, ...prefs }, experiences: PLACES, events: [] };
+}
+
+const slotsOf = (plan: ReturnType<typeof planTrip>) =>
+  plan.days.flatMap((d) => (["morning", "afternoon", "evening"] as const).map((s) => ({ day: d, slot: s, planned: d.slots[s] })));
+
+describe("planTrip", () => {
+  it("plans one day per trip date, in order, from arrival to departure", () => {
+    const plan = planTrip(input());
+    expect(plan.days).toHaveLength(7);
+    expect(plan.days.map((d) => d.date)).toEqual([
+      "2027-05-10", "2027-05-11", "2027-05-12", "2027-05-13", "2027-05-14", "2027-05-15", "2027-05-16",
+    ]);
+    expect(plan.days[0].kind).toBe("arrival");
+    expect(plan.days[6].kind).toBe("departure");
+    expect(plan.stops.reduce((n, s) => n + s.days, 0)).toBe(7);
+  });
+
+  it("starts in the start city and, on a return trip, ends there", () => {
+    const plan = planTrip(input());
+    expect(plan.days[0].city).toBe("Alpha");
+    expect(plan.days[6].city).toBe("Alpha");
+  });
+
+  it("ends in the chosen end city on a one-way trip", () => {
+    const plan = planTrip(input({ returnTrip: false, endCity: "Beta" }));
+    expect(plan.days[plan.days.length - 1].city).toBe("Beta");
+  });
+
+  it("uses each place at most once", () => {
+    const plan = planTrip(input());
+    const ids = slotsOf(plan)
+      .filter((s) => s.planned.place && !s.planned.continued)
+      .map((s) => s.planned.place!.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("puts only evening places in the evening and never nightlife in the day", () => {
+    const plan = planTrip(input({}, { nightlife: 10, food: 10 }));
+    for (const { slot, planned } of slotsOf(plan)) {
+      if (!planned.place) continue;
+      if (slot !== "evening") expect(planned.place.category).not.toBe("nightlife");
+      if (slot === "evening") {
+        const p = planned.place;
+        const evening = (p.best_time_of_day ?? []).some((t) => t === "evening" || t === "night") || ["food", "nightlife"].includes(p.category);
+        expect(evening).toBe(true);
+      }
+    }
+  });
+
+  it("plans nothing on an evening-arrival day except the arrival", () => {
+    const plan = planTrip(input({ arrivalTime: "Evening" }));
+    const day1 = plan.days[0];
+    expect(day1.slots.morning.place ?? day1.slots.afternoon.place ?? day1.slots.evening.place).toBeNull();
+    expect(day1.slots.evening.note).toMatch(/check in/i);
+  });
+
+  it("plans nothing after the flight home", () => {
+    const plan = planTrip(input({ departureTime: "Morning" }));
+    const last = plan.days[plan.days.length - 1];
+    expect(last.slots.afternoon.note).toBe("On your way home");
+    expect(last.slots.evening.note).toBe("On your way home");
+  });
+
+  it("leaves out places that aren't suitable for kids on a family trip", () => {
+    const plan = planTrip(input({ groupType: "Family with kids" }));
+    expect(slotsOf(plan).some((s) => s.planned.place?.id === "a5")).toBe(false);
+    expect(plan.shortlist.some((p) => p.id === "a5")).toBe(false);
+  });
+
+  it("keeps a short trip in one region instead of crossing the country", () => {
+    const plan = planTrip(input({ startDate: "2027-05-10", endDate: "2027-05-13" }));
+    expect(plan.stops.map((s) => s.city)).not.toContain("Gamma");
+  });
+
+  it("never plans flights for someone who avoids them", () => {
+    const leg = estimateLeg(
+      { city: "Alpha", countryCode: "IT", lat: 38.1, lng: 13.36 },
+      { city: "Gamma", countryCode: "IT", lat: 45.46, lng: 9.19 },
+      { ...DEFAULT_PREFS, minFlights: 9 },
+    );
+    expect(leg.mode).not.toMatch(/flight/);
+    const flyer = estimateLeg(
+      { city: "Alpha", countryCode: "IT", lat: 38.1, lng: 13.36 },
+      { city: "Gamma", countryCode: "IT", lat: 45.46, lng: 9.19 },
+      { ...DEFAULT_PREFS, minFlights: 2 },
+    );
+    expect(flyer.mode).toMatch(/flight/);
+  });
+
+  it("is deterministic", () => {
+    expect(planForPrompt(planTrip(input()))).toEqual(planForPrompt(planTrip(input())));
+  });
+
+  it("notes when the start city has no places", () => {
+    const plan = planTrip(input({ startCity: "Nowhere" }));
+    expect(plan.notes.join(" ")).toMatch(/Nowhere/);
+    expect(plan.days).toHaveLength(7);
+  });
+});
+
+describe("planToItinerary", () => {
+  it("renders a valid itinerary whose daily totals add up", () => {
+    const prefs = { ...DEFAULT_PREFS };
+    const itinerary = planToItinerary(planTrip(input()), prefs);
+    expect(() => itinerarySchema.parse(itinerary)).not.toThrow();
+    for (const d of itinerary) {
+      const sum =
+        d.morning.cost_usd + d.afternoon.cost_usd + d.evening.cost_usd + d.accommodation.est_cost_per_night_usd + (d.transport_from_previous?.cost_usd ?? 0);
+      expect(d.daily_total_cost_usd).toBe(sum);
+    }
+    expect(itinerary[itinerary.length - 1].accommodation.est_cost_per_night_usd).toBe(0);
+  });
+});

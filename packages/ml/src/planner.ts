@@ -1,0 +1,769 @@
+/**
+ * Trip planner: turns scored places into a day-by-day plan before any model is
+ * called. Deterministic, free and instant; Claude later writes the trip from
+ * this plan, and the plan rendered as an itinerary is the fallback when Claude
+ * isn't used.
+ *
+ * Steps:
+ * 1. Score every place for this trip (scoring.ts: preferences, season, cost,
+ *    discovery style; kids and mobility filters).
+ * 2. Group places into cities; a city's value is the sum of its best places.
+ * 3. Choose how many bases from trip length and pace, then search every
+ *    subset and order of the top cities for the route with the best value minus
+ *    travel time, keeping the start (and end) city fixed.
+ * 4. Share the days among the bases by what each extra day would add.
+ * 5. Build each day: arrival and departure timing, travel days, pace, places
+ *    in their best time of day, nearby places together, short day trips.
+ *
+ * No network or database access (see packages/ml/package.json).
+ */
+
+import { addDays, daysBetween, dateOverlaps } from "@via/core/dates";
+import { countryFlavor } from "@via/core/constants";
+import type { EventContext, ExperienceContext, Preferences, TripInput } from "@via/core/types";
+import type { Itinerary, ItineraryDay } from "@via/core/itinerary/schema";
+import { scorePlaces, type ScoredPlace } from "./scoring";
+
+export type SlotName = "morning" | "afternoon" | "evening";
+export const SLOTS: SlotName[] = ["morning", "afternoon", "evening"];
+
+export type DayKind = "arrival" | "travel" | "full" | "departure" | "arrival-departure";
+
+export interface PlannedCity {
+  key: string;
+  city: string;
+  countryCode: string;
+  lat: number;
+  lng: number;
+  /** Scored places in this city, best first. */
+  places: ScoredPlace[];
+  /** Selection value: best places' scores, discounted after the first three. */
+  value: number;
+}
+
+export interface PlannedStop {
+  city: string;
+  countryCode: string;
+  lat: number;
+  lng: number;
+  days: number;
+  firstDay: number;
+  /** True for the final stop of a return trip (back where it started). */
+  isReturn: boolean;
+}
+
+export interface PlannedLeg {
+  from: string;
+  to: string;
+  km: number;
+  hours: number;
+  mode: string;
+}
+
+export interface PlannedSlot {
+  place: ScoredPlace | null;
+  /** Shown when there is no place: travel, check-in, free time, dinner. */
+  note: string | null;
+  /** The morning's place runs on into the afternoon. */
+  continued?: boolean;
+  /** The place is outside the base city (a day trip). */
+  dayTrip?: boolean;
+}
+
+export interface PlannedDay {
+  dayNumber: number;
+  date: string;
+  city: string;
+  countryCode: string;
+  kind: DayKind;
+  leg: PlannedLeg | null;
+  slots: Record<SlotName, PlannedSlot>;
+  events: EventContext[];
+}
+
+export interface TripPlan {
+  totalDays: number;
+  stops: PlannedStop[];
+  days: PlannedDay[];
+  travelHours: number;
+  /** Every place that scored, best first (what the model may swap in). */
+  shortlist: ScoredPlace[];
+  /** Plain-language notes about choices the planner had to make. */
+  notes: string[];
+}
+
+export interface PlanInput {
+  trip: TripInput;
+  prefs: Preferences;
+  experiences: ExperienceContext[];
+  events: EventContext[];
+}
+
+// ── Geometry and travel ─────────────────────────────────────────────────────
+
+export function distanceKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad;
+  const dLng = (b.lng - a.lng) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+
+/** Places this far from a base can fill a day-trip morning. */
+const DAY_TRIP_KM = 120;
+/** Roads and rails are longer than straight lines. */
+const ROUTE_FACTOR = 1.25;
+
+/**
+ * Estimates the trip between two cities: mode from the country's usual way of
+ * getting around, flights only for long hops and only when flights are OK.
+ */
+export function estimateLeg(
+  from: { city: string; countryCode: string; lat: number; lng: number },
+  to: { city: string; countryCode: string; lat: number; lng: number },
+  prefs: Preferences,
+): PlannedLeg {
+  const km = Math.round(distanceKm(from, to) * ROUTE_FACTOR);
+  const usual = countryFlavor(from.countryCode).transportMode.toLowerCase();
+  const avoidsFlights = (prefs.minFlights ?? 5) >= 7;
+
+  let mode = usual;
+  if (usual.includes("flight") && km < 450) mode = "bus or car";
+  if (!usual.includes("flight") && km > 750 && !avoidsFlights) mode = "flight";
+  if (mode.includes("flight") && avoidsFlights) mode = usual.includes("flight") ? "bus or car" : usual;
+
+  let hours: number;
+  if (mode.includes("flight")) hours = 2.5 + km / 700;
+  else if (mode.includes("train")) hours = 0.5 + km / 110;
+  else if (mode.includes("ferry")) hours = 1 + km / 35;
+  else if (mode.includes("bus")) hours = 0.5 + km / 70;
+  else hours = km / 75;
+  if (from.countryCode !== to.countryCode) hours += 1;
+
+  return { from: from.city, to: to.city, km, hours: Math.round(hours * 10) / 10, mode };
+}
+
+/** Rough cost per person for a leg, USD. */
+function legCost(leg: PlannedLeg): number {
+  if (leg.mode.includes("flight")) return Math.round(60 + leg.km * 0.08);
+  if (leg.mode.includes("train")) return Math.round(leg.km * 0.12);
+  if (leg.mode.includes("ferry")) return Math.round(15 + leg.km * 0.15);
+  if (leg.mode.includes("bus")) return Math.round(leg.km * 0.07);
+  return Math.round(leg.km * 0.15);
+}
+
+function normalize(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+// ── Places and cities ───────────────────────────────────────────────────────
+
+const EVENING_CATEGORIES = new Set(["nightlife", "music", "concert", "food", "food_festival"]);
+const MORNING_CATEGORIES = new Set(["hike", "nature", "adventure", "wildlife", "waterfall"]);
+
+function isEveningPlace(p: ExperienceContext): boolean {
+  const times = p.best_time_of_day ?? [];
+  if (times.includes("evening") || times.includes("night")) return true;
+  if (times.length > 0) return false;
+  return EVENING_CATEGORIES.has(p.category);
+}
+
+function isNightOnly(p: ExperienceContext): boolean {
+  return p.category === "nightlife";
+}
+
+/** How well a place suits a slot, added to its score. */
+function slotFit(p: ExperienceContext, slot: SlotName): number {
+  const times = p.best_time_of_day ?? [];
+  let fit = times.includes(slot) ? 10 : 0;
+  if (slot === "morning" && MORNING_CATEGORIES.has(p.category)) fit += 5;
+  if (slot === "afternoon" && p.category === "wellness") fit += 3;
+  if (slot === "evening" && EVENING_CATEGORIES.has(p.category)) fit += 4;
+  return fit;
+}
+
+function cityValue(places: ScoredPlace[]): number {
+  return places.slice(0, 6).reduce((sum, p, i) => sum + p.score * (i < 3 ? 1 : 0.5), 0);
+}
+
+export function groupIntoCities(scored: ScoredPlace[], fallbackCountry: string): PlannedCity[] {
+  const byKey = new Map<string, ScoredPlace[]>();
+  for (const p of scored) {
+    const cc = p.country_code ?? fallbackCountry;
+    const key = `${cc}:${normalize(p.city)}`;
+    if (!byKey.has(key)) byKey.set(key, []);
+    byKey.get(key)!.push(p);
+  }
+  return Array.from(byKey.entries()).map(([key, places]) => ({
+    key,
+    city: places[0].city,
+    countryCode: places[0].country_code ?? fallbackCountry,
+    lat: places.reduce((s, p) => s + p.lat, 0) / places.length,
+    lng: places.reduce((s, p) => s + p.lng, 0) / places.length,
+    places,
+    value: cityValue(places),
+  }));
+}
+
+// ── Route search ────────────────────────────────────────────────────────────
+
+function* combinations<T>(items: T[], k: number, start = 0, picked: T[] = []): Generator<T[]> {
+  if (picked.length === k) {
+    yield picked.slice();
+    return;
+  }
+  for (let i = start; i <= items.length - (k - picked.length); i++) {
+    picked.push(items[i]);
+    yield* combinations(items, k, i + 1, picked);
+    picked.pop();
+  }
+}
+
+function* permutations<T>(items: T[]): Generator<T[]> {
+  if (items.length <= 1) {
+    yield items.slice();
+    return;
+  }
+  for (let i = 0; i < items.length; i++) {
+    const rest = [...items.slice(0, i), ...items.slice(i + 1)];
+    for (const p of permutations(rest)) yield [items[i], ...p];
+  }
+}
+
+/**
+ * What travel costs in score points (a good place scores 60–80). An hour on the
+ * road costs about a third of a good place, more on relaxed trips, and every
+ * move costs a fixed amount for packing, checking out and checking in.
+ */
+function travelWeight(prefs: Preferences): number {
+  return 14 + (10 - (prefs.pace ?? 5)) * 1.2;
+}
+const MOVE_COST = 25;
+
+/** Planner knobs, exported so tests and tuning runs can see them. */
+export const PLANNER_TUNING = {
+  /** Value of an unplanned day in a city you just reached (halves, thirds…). */
+  freeDay: 30,
+  /** Penalty per day a base falls short of the pace's usual stay. */
+  shortStay: 30,
+  /** Penalty per day a base runs past twice the usual stay. */
+  longStay: 15,
+};
+
+/** Usual days per base for a pace (0 relaxed – 10 packed). */
+function usualStay(pace: number): number {
+  if (pace <= 3) return 4;
+  if (pace <= 6) return 3;
+  return 2;
+}
+
+/**
+ * Each base's places: its own, then up to two day-trip places from nearby
+ * cities that aren't bases, slightly discounted.
+ */
+function poolsFor(bases: PlannedCity[], cities: PlannedCity[]): ScoredPlace[][] {
+  const baseKeys = new Set(bases.map((b) => b.key));
+  return bases.map((b) => {
+    const nearby = cities
+      .filter((c) => !baseKeys.has(c.key) && distanceKm(b, c) <= DAY_TRIP_KM)
+      .flatMap((c) => c.places)
+      .map((p) => ({ ...p, score: p.score * 0.85 }))
+      .sort((x, y) => y.score - x.score)
+      .slice(0, 2);
+    return [...b.places, ...nearby].sort((x, y) => y.score - x.score);
+  });
+}
+
+/**
+ * What one more day in a base would add: the scores of the places that day
+ * could hold. A stop's first day (arrival or travel) holds fewer places than
+ * a full day, so places are counted by slot capacity, not three per day.
+ */
+function marginalValue(pool: ScoredPlace[], daysSoFar: number, firstDayCap: number, perDay: number): number {
+  const from = daysSoFar === 0 ? 0 : firstDayCap + (daysSoFar - 1) * perDay;
+  const size = daysSoFar === 0 ? firstDayCap : perDay;
+  const placesValue = pool.slice(from, from + size).reduce((s, p) => s + p.score, 0);
+  // Free time is worth something too: most in a city you've just arrived in,
+  // less each extra day there. Counted only for the part of the day that
+  // has no planned place.
+  const freeShare = size > 0 ? 1 - Math.min(size, Math.max(0, pool.length - from)) / size : 1;
+  return placesValue + PLANNER_TUNING.freeDay * freeShare / (daysSoFar + 1);
+}
+
+/** Shares the days among stops, one at a time, to whichever gains most. */
+function allocateDays(
+  pools: ScoredPlace[][],
+  totalDays: number,
+  fixed: (number | null)[],
+  firstDayCaps: number[],
+  perDay: number,
+): { days: number[]; utility: number } {
+  const days = pools.map((_, i) => fixed[i] ?? 1);
+  let utility = 0;
+  pools.forEach((pool, i) => {
+    for (let k = 0; k < days[i]; k++) utility += marginalValue(pool, k, firstDayCaps[i], perDay);
+  });
+  let remaining = totalDays - days.reduce((a, b) => a + b, 0);
+  while (remaining > 0) {
+    let bestIdx = -1;
+    let bestGain = -Infinity;
+    pools.forEach((pool, i) => {
+      if (fixed[i] !== null) return;
+      const gain = marginalValue(pool, days[i], firstDayCaps[i], perDay);
+      if (gain > bestGain) {
+        bestGain = gain;
+        bestIdx = i;
+      }
+    });
+    if (bestIdx === -1) break;
+    days[bestIdx] += 1;
+    utility += bestGain;
+    remaining -= 1;
+  }
+  return { days, utility };
+}
+
+export interface RoutePlan {
+  bases: PlannedCity[];
+  /** Bases plus, on a return trip, the start city again at the end. */
+  stopCities: PlannedCity[];
+  pools: ScoredPlace[][];
+  days: number[];
+  travelHours: number;
+  score: number;
+}
+
+/**
+ * Simulates a route: splits the days, adds up what those days can hold, and
+ * subtracts the travel. Null if the route has more stops than days.
+ */
+export function evaluateRoute(
+  bases: PlannedCity[],
+  returnTo: PlannedCity | null,
+  cities: PlannedCity[],
+  totalDays: number,
+  trip: TripInput,
+  prefs: Preferences,
+): RoutePlan | null {
+  const withReturn = !!returnTo && bases.length > 1;
+  const stopCities = withReturn ? [...bases, returnTo] : bases;
+  // Back the day before when the flight is in the morning or the trip back
+  // is long, so nobody travels across the country and flies out the same day.
+  const backLeg = withReturn ? estimateLeg(bases[bases.length - 1], returnTo, prefs) : null;
+  const returnDays = backLeg && (trip.departureTime === "Morning" || backLeg.hours > 3) ? 2 : 1;
+  if (stopCities.length + (withReturn ? returnDays - 1 : 0) > totalDays) return null;
+  const basePools = poolsFor(bases, cities);
+  // The return stop is the departure day back where the trip began: its
+  // places were already counted for the first stop, so it counts none here
+  // (when the day is built it can still use what's left).
+  const pools = withReturn ? [...basePools, basePools[0]] : basePools;
+  const valuePools = withReturn ? [...basePools, []] : basePools;
+
+  let travelHours = 0;
+  const caps = stopCities.map((c, i) => {
+    if (i === 0) return arrivalSlots(trip).length;
+    const leg = estimateLeg(stopCities[i - 1], c, prefs);
+    travelHours += leg.hours;
+    return travelSlots(leg).length;
+  });
+  const fixed = stopCities.map((_, i) => (withReturn && i === stopCities.length - 1 ? returnDays : null));
+  const perDay = (prefs.pace ?? 5) <= 3 ? 2 : 3;
+  const { days, utility } = allocateDays(valuePools, totalDays, fixed, caps, perDay);
+  const moves = stopCities.length - 1;
+  const usual = usualStay(prefs.pace ?? 5);
+  // Short stays: every base (not the one-day return stop) below the usual stay.
+  const shortfall = days.reduce((sum, d, i) => sum + (fixed[i] === null ? Math.max(0, usual - d) : 0), 0);
+  const overstay = days.reduce((sum, d, i) => sum + (fixed[i] === null ? Math.max(0, d - usual * 2) : 0), 0);
+  const score =
+    utility -
+    travelHours * travelWeight(prefs) -
+    moves * MOVE_COST -
+    shortfall * PLANNER_TUNING.shortStay -
+    overstay * PLANNER_TUNING.longStay;
+  return { bases, stopCities, pools, days, travelHours, score };
+}
+
+/**
+ * Best route over every number of bases (1–6), every subset of the top cities
+ * and every order, with the start first and a fixed end last. Candidates are
+ * capped at eight so this stays well under a second.
+ */
+export function chooseRoute(
+  cities: PlannedCity[],
+  totalDays: number,
+  start: PlannedCity,
+  end: PlannedCity | null,
+  returnTo: PlannedCity | null,
+  trip: TripInput,
+  prefs: Preferences,
+): RoutePlan {
+  const forced = end && end !== start ? [start, end] : [start];
+  const pool = cities.filter((c) => !forced.includes(c)).slice(0, 8);
+  const maxCount =
+    totalDays <= 2 ? forced.length : Math.max(forced.length, Math.min(6, forced.length + pool.length, totalDays - (returnTo ? 1 : 0)));
+
+  let best: RoutePlan | null = null;
+  for (let count = forced.length; count <= maxCount; count++) {
+    for (const extra of combinations(pool, count - forced.length)) {
+      for (const order of permutations(extra)) {
+        const bases = [start, ...order, ...(forced.length > 1 ? [end!] : [])];
+        const route = evaluateRoute(bases, returnTo, cities, totalDays, trip, prefs);
+        if (route && (!best || route.score > best.score)) best = route;
+      }
+    }
+  }
+  return best ?? evaluateRoute([start], null, cities, totalDays, trip, prefs)!;
+}
+
+// ── Day building ────────────────────────────────────────────────────────────
+
+function arrivalSlots(trip: TripInput): SlotName[] {
+  switch (trip.arrivalTime) {
+    case "Morning":
+      return ["afternoon", "evening"];
+    case "Afternoon":
+      return ["evening"];
+    default:
+      return [];
+  }
+}
+
+function departureSlots(trip: TripInput): SlotName[] {
+  switch (trip.departureTime) {
+    case "Morning":
+      return [];
+    case "Afternoon":
+      return ["morning"];
+    case "Evening":
+      return ["morning", "afternoon"];
+    default:
+      return ["morning", "afternoon", "evening"];
+  }
+}
+
+function travelSlots(leg: PlannedLeg): SlotName[] {
+  if (leg.hours <= 3) return ["afternoon", "evening"];
+  if (leg.hours <= 6) return ["evening"];
+  return [];
+}
+
+function emptySlots(): Record<SlotName, PlannedSlot> {
+  return {
+    morning: { place: null, note: null },
+    afternoon: { place: null, note: null },
+    evening: { place: null, note: null },
+  };
+}
+
+interface DayContext {
+  base: { city: string; lat: number; lng: number };
+  pool: ScoredPlace[];
+  used: Set<string>;
+  open: SlotName[];
+  /** Arrival and departure days: nothing long and no day trips. */
+  light: boolean;
+}
+
+/**
+ * Fills a day's open slots, best place first: score plus how well it suits
+ * the slot, minus distance from the day's first place so a day stays in one
+ * part of town. Long places (5h+) go in the morning and take the afternoon too.
+ * Places outside the base city are allowed only as a morning day trip.
+ */
+function fillDay(ctx: DayContext, slots: Record<SlotName, PlannedSlot>): void {
+  let anchor: { lat: number; lng: number } = ctx.base;
+  const open = new Set(ctx.open);
+
+  for (const slot of SLOTS) {
+    if (!open.has(slot)) continue;
+    let best: ScoredPlace | null = null;
+    let bestValue = -Infinity;
+    for (const p of ctx.pool) {
+      if (ctx.used.has(p.id)) continue;
+      const away = distanceKm(ctx.base, p) > 25;
+      if (away && (slot !== "morning" || ctx.light)) continue;
+      if (ctx.light && p.hours > 3) continue;
+      if (slot === "evening" && !isEveningPlace(p)) continue;
+      if (slot !== "evening" && isNightOnly(p)) continue;
+      const long = p.hours >= 5;
+      if (long && (slot !== "morning" || !open.has("afternoon"))) continue;
+      const value = p.score + slotFit(p, slot) - distanceKm(anchor, p) * (away ? 0.15 : 0.5) - (away ? 8 : 0);
+      if (value > bestValue) {
+        bestValue = value;
+        best = p;
+      }
+    }
+    if (!best) continue;
+    ctx.used.add(best.id);
+    const away = distanceKm(ctx.base, best) > 25;
+    slots[slot] = { place: best, note: null, dayTrip: away };
+    if (slot === "morning" && best.hours >= 5) {
+      slots.afternoon = { place: best, note: null, continued: true, dayTrip: away };
+      open.delete("afternoon");
+    }
+    if (anchor === ctx.base) anchor = best;
+  }
+}
+
+function addNotes(day: PlannedDay, open: SlotName[], trip: TripInput, prefs: Preferences): void {
+  const s = day.slots;
+  if (day.kind === "arrival" || day.kind === "arrival-departure") {
+    const land = `Arrive${trip.arrivalAirport ? ` at ${trip.arrivalAirport}` : ""}, transfer and check in`;
+    if (trip.arrivalTime === "Morning") s.morning.note ??= land;
+    else if (trip.arrivalTime === "Afternoon") {
+      s.morning.note ??= "Travel day";
+      s.afternoon.note ??= land;
+    } else {
+      s.morning.note ??= "Travel day";
+      s.afternoon.note ??= "Travel day";
+      s.evening.note ??= `${land}; easy dinner near your stay`;
+    }
+  }
+  const leaving = day.kind === "departure" || day.kind === "arrival-departure";
+  if (day.leg) {
+    s.morning.note ??= `Travel to ${day.leg.to} by ${day.leg.mode} (about ${Math.max(0.5, Math.round(day.leg.hours * 2) / 2)}h)`;
+    if (day.leg.hours > 3 && !leaving) s.afternoon.note ??= `Arrive in ${day.leg.to} and check in`;
+  }
+  if (leaving) {
+    const leave = `Transfer to ${trip.originAirport ? "the airport" : "your departure"} and fly home`;
+    const at: SlotName | null =
+      trip.departureTime === "Morning" ? "morning" : trip.departureTime === "Afternoon" ? "afternoon" : trip.departureTime === "Evening" ? "evening" : null;
+    if (at) {
+      // A travel leg already holds the morning; the flight goes in the next free slot.
+      const slot = s[at].note && at === "morning" && day.leg ? "afternoon" : at;
+      s[slot] = { place: null, note: leave };
+      for (const later of SLOTS.slice(SLOTS.indexOf(slot) + 1)) s[later] = { place: null, note: "On your way home" };
+    }
+  }
+  for (const slot of SLOTS) {
+    if (s[slot].place || s[slot].note) continue;
+    if (slot === "evening") s.evening.note = `Dinner in ${day.city}`;
+    else if (!open.includes(slot) && (prefs.pace ?? 5) <= 3) s[slot].note = `Free ${slot} to rest or wander`;
+    else s[slot].note = `Explore ${day.city} at your own pace`;
+  }
+}
+
+// ── Plan ────────────────────────────────────────────────────────────────────
+
+export function planTrip(input: PlanInput): TripPlan {
+  const { trip, prefs, experiences, events } = input;
+  const fallbackCountry = trip.countries[0] ?? "IT";
+  const totalDays = Math.max(1, daysBetween(trip.startDate, trip.endDate));
+  const notes: string[] = [];
+
+  const scored = scorePlaces(experiences, prefs, trip);
+  const cities = groupIntoCities(scored, fallbackCountry).sort((a, b) => b.value - a.value);
+  if (cities.length === 0) {
+    return { totalDays, stops: [], days: [], travelHours: 0, shortlist: [], notes: ["No places to plan with."] };
+  }
+
+  const findCity = (name: string): PlannedCity | null =>
+    name ? (cities.find((c) => normalize(c.city) === normalize(name)) ?? null) : null;
+
+  let start = findCity(trip.startCity);
+  if (trip.startCity && !start) {
+    notes.push(`No curated places in ${trip.startCity} yet, so the plan starts in ${cities[0].city}.`);
+  }
+  start ??= cities[0];
+  const end = trip.returnTrip ? null : findCity(trip.endCity);
+  const returnTo = trip.returnTrip ? start : null;
+
+  const route = chooseRoute(cities, totalDays, start, end, returnTo, trip, prefs);
+  const { stopCities, pools: stopPools, days: daysPerStop } = route;
+  const withReturn = stopCities.length > route.bases.length;
+
+  const stops: PlannedStop[] = [];
+  let firstDay = 1;
+  stopCities.forEach((c, i) => {
+    if (daysPerStop[i] <= 0) return;
+    stops.push({
+      city: c.city,
+      countryCode: c.countryCode,
+      lat: c.lat,
+      lng: c.lng,
+      days: daysPerStop[i],
+      firstDay,
+      isReturn: withReturn && i === stopCities.length - 1,
+    });
+    firstDay += daysPerStop[i];
+  });
+
+  const used = new Set<string>();
+  const days: PlannedDay[] = [];
+  let travelHours = 0;
+
+  stops.forEach((stop, si) => {
+    const pool = stopPools[si];
+    for (let d = 0; d < stop.days; d++) {
+      const dayNumber = stop.firstDay + d;
+      const date = addDays(trip.startDate, dayNumber - 1);
+      const first = dayNumber === 1;
+      const last = dayNumber === totalDays;
+      const leg = d === 0 && si > 0 ? estimateLeg(stops[si - 1], stop, prefs) : null;
+      if (leg) travelHours += leg.hours;
+
+      let kind: DayKind = "full";
+      if (first && last) kind = "arrival-departure";
+      else if (first) kind = "arrival";
+      else if (last) kind = "departure";
+      else if (leg) kind = "travel";
+
+      let open: SlotName[];
+      if (kind === "arrival") open = arrivalSlots(trip);
+      else if (kind === "arrival-departure") open = arrivalSlots(trip).filter((s) => departureSlots(trip).includes(s));
+      else if (kind === "departure") open = leg ? [] : departureSlots(trip);
+      else if (kind === "travel") open = travelSlots(leg!);
+      else open = (prefs.pace ?? 5) <= 3 ? ["morning", "evening"] : [...SLOTS];
+
+      const day: PlannedDay = {
+        dayNumber,
+        date,
+        city: stop.city,
+        countryCode: stop.countryCode,
+        kind,
+        leg,
+        slots: emptySlots(),
+        events: events.filter((e) => normalize(e.city) === normalize(stop.city) && dateOverlaps(date, e.start, e.end)),
+      };
+      const light = kind !== "full" && kind !== "travel";
+      fillDay({ base: stop, pool: pool ?? [], used, open, light }, day.slots);
+      addNotes(day, open, trip, prefs);
+      days.push(day);
+    }
+  });
+
+  return { totalDays, stops, days, travelHours: Math.round(travelHours * 10) / 10, shortlist: scored, notes };
+}
+
+// ── Rendering ───────────────────────────────────────────────────────────────
+
+function accommodationFor(prefs: Preferences, area: string): ItineraryDay["accommodation"] {
+  const style = prefs.accomStyle ?? 5;
+  const local = (prefs.accomType ?? 5) >= 7;
+  const type = style <= 3 ? "hostel" : local ? "guesthouse" : style >= 7 ? "boutique hotel" : "hotel";
+  const cost = style >= 7 ? 220 : style <= 3 ? 45 : 110;
+  return { type, name: `${local ? "Local stay" : "Hotel"} in the ${area}`, area, est_cost_per_night_usd: cost };
+}
+
+function dinnerCost(prefs: Preferences): number {
+  const style = prefs.accomStyle ?? 5;
+  return style >= 7 ? 70 : style <= 3 ? 20 : 40;
+}
+
+function placeTips(p: ScoredPlace): string {
+  const booking = p.requires_booking
+    ? ` Book ahead${p.book_ahead_days ? ` (at least ${p.book_ahead_days} days before)` : ""}.`
+    : "";
+  return `${p.description}${booking}`.trim();
+}
+
+function themeFor(day: PlannedDay): string {
+  if (day.kind === "arrival" || day.kind === "arrival-departure") return `Arrival in ${day.city}`;
+  if (day.kind === "departure" && !day.slots.morning.place && !day.slots.afternoon.place) return `Departure from ${day.city}`;
+  if (day.leg) return `${day.leg.from} → ${day.city}`;
+  const trip = SLOTS.map((s) => day.slots[s]).find((s) => s.dayTrip && s.place);
+  if (trip?.place) return `Day trip to ${trip.place.city}`;
+  const names = SLOTS.map((s) => day.slots[s].place)
+    .filter((p, i, all): p is ScoredPlace => !!p && all.indexOf(p) === i)
+    .slice(0, 2)
+    .map((p) => p.name);
+  return names.length ? `${day.city}: ${names.join(" & ")}` : `${day.city} at your own pace`;
+}
+
+/** The plan as a full itinerary (used when Claude isn't). */
+export function planToItinerary(plan: TripPlan, prefs: Preferences): Itinerary {
+  return plan.days.map((day) => {
+    const flavor = countryFlavor(day.countryCode);
+    const slot = (s: SlotName): ItineraryDay["morning"] => {
+      const planned = day.slots[s];
+      if (planned.place && planned.continued) {
+        return {
+          activity: `More time at ${planned.place.name}`,
+          location: planned.place.city,
+          duration_hours: Math.max(1, Math.round((planned.place.hours - 3.5) * 2) / 2),
+          cost_usd: 0,
+          tips: "This one takes most of the day.",
+        };
+      }
+      if (planned.place) {
+        return {
+          activity: planned.place.name,
+          location: planned.place.city,
+          duration_hours: planned.place.hours,
+          cost_usd: planned.place.cost_usd,
+          tips: placeTips(planned.place),
+        };
+      }
+      const dinner = planned.note?.startsWith("Dinner") ?? false;
+      return {
+        activity: planned.note ?? `Free time in ${day.city}`,
+        location: day.city,
+        duration_hours: dinner ? 2 : 3,
+        cost_usd: dinner ? dinnerCost(prefs) : 0,
+        tips: "",
+      };
+    };
+
+    const morning = slot("morning");
+    const afternoon = slot("afternoon");
+    const evening = slot("evening");
+    const lastDay = day.dayNumber === plan.totalDays;
+    const accommodation = lastDay
+      ? { type: "none", name: "No stay needed", area: flavor.accomArea, est_cost_per_night_usd: 0 }
+      : accommodationFor(prefs, flavor.accomArea);
+    const transport = day.leg
+      ? {
+          mode: day.leg.mode,
+          duration: `about ${Math.max(0.5, Math.round(day.leg.hours * 2) / 2)}h`,
+          cost_usd: legCost(day.leg),
+          booking_note: flavor.transportNote,
+        }
+      : null;
+    const event = day.events[0];
+
+    return {
+      day_number: day.dayNumber,
+      date: day.date,
+      country: flavor.name,
+      city: day.city,
+      day_theme: themeFor(day),
+      morning,
+      afternoon,
+      evening,
+      transport_from_previous: transport,
+      accommodation,
+      daily_total_cost_usd:
+        morning.cost_usd + afternoon.cost_usd + evening.cost_usd + accommodation.est_cost_per_night_usd + (transport?.cost_usd ?? 0),
+      local_tip: flavor.localTips[(day.dayNumber - 1) % flavor.localTips.length] ?? "",
+      event_highlight: event ? { name: event.name, url: event.url || "#", source: event.source } : null,
+    };
+  });
+}
+
+/**
+ * The plan in compact form for the prompt: route, then each day's kind,
+ * travel and the place (by exact name) or note in each slot.
+ */
+export function planForPrompt(plan: TripPlan): string {
+  const route = plan.stops.map((s) => `${s.city} (${s.days} day${s.days === 1 ? "" : "s"})`).join(" → ");
+  const days = plan.days.map((d) => ({
+    day: d.dayNumber,
+    date: d.date,
+    city: d.city,
+    kind: d.kind,
+    ...(d.leg ? { travel: `${d.leg.from} → ${d.leg.to}, ${d.leg.mode}, ~${d.leg.hours}h` } : {}),
+    morning: d.slots.morning.place ? (d.slots.morning.continued ? `(continues) ${d.slots.morning.place.name}` : d.slots.morning.place.name) : `[${d.slots.morning.note}]`,
+    afternoon: d.slots.afternoon.place
+      ? d.slots.afternoon.continued
+        ? `(continues ${d.slots.afternoon.place.name})`
+        : d.slots.afternoon.place.name
+      : `[${d.slots.afternoon.note}]`,
+    evening: d.slots.evening.place ? d.slots.evening.place.name : `[${d.slots.evening.note}]`,
+    ...(d.events.length ? { events: d.events.map((e) => e.name) } : {}),
+  }));
+  return `ROUTE: ${route}\n${plan.notes.length ? `NOTES: ${plan.notes.join(" ")}\n` : ""}DAYS: ${JSON.stringify(days)}`;
+}

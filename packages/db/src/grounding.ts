@@ -15,9 +15,10 @@ export async function assembleGroundingContext(
 ): Promise<{ experiences: ExperienceContext[]; events: EventContext[] }> {
   const countries = await prisma.country.findMany({
     where: { code: { in: countryCodes } },
-    select: { id: true },
+    select: { id: true, code: true },
   });
   const countryIds = countries.map((c) => c.id);
+  const codeById = new Map(countries.map((c) => [c.id, c.code]));
   if (countryIds.length === 0) return { experiences: [], events: [] };
 
   const [experienceRows, eventRows] = await Promise.all([
@@ -41,6 +42,7 @@ export async function assembleGroundingContext(
     id: e.id,
     name: e.name,
     city: e.locationCity,
+    country_code: codeById.get(e.countryId),
     category: e.category,
     cost_usd: Number(e.avgCostUsd),
     hours: Number(e.durationHours),
