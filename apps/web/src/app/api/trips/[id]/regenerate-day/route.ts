@@ -7,13 +7,20 @@ import { dbToTripInput, dbToPrefs } from "@via/db/trip-mapping";
 import { cachedGroundingContext } from "@via/integrations/cache";
 import { loadActiveItinerary, replaceItineraryDay } from "@via/db/persist";
 import { regenerateDay } from "@/server/itinerary/regenerate";
-import { assertWithinQuota, QuotaExceededError } from "@via/integrations/guardrails";
+import {
+  assertWithinQuota,
+  QuotaExceededError,
+} from "@via/integrations/guardrails";
 import { logGeneration } from "@via/integrations/usage";
 
 export const dynamic = "force-dynamic";
 
 /** Regenerates one day of the active itinerary, keeping locked days fixed. */
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(
+  req: Request,
+  { params }: { params: { id: string } },
+) {
+  const started = Date.now();
   try {
     const userId = await requireUserId();
     const json = await req.json();
@@ -30,7 +37,15 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       await assertWithinQuota(userId, "day");
     } catch (err) {
       if (err instanceof QuotaExceededError) {
-        await logGeneration({ userId, tripId: params.id, kind: "day", engine, source: "none", status: "rate_limited" });
+        await logGeneration({
+          userId,
+          tripId: params.id,
+          kind: "day",
+          engine,
+          source: "none",
+          status: "rate_limited",
+          latencyMs: Date.now() - started,
+        });
       }
       throw err;
     }
@@ -72,13 +87,16 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       model: result.model,
       usage: result.usage,
       costUsdMicros: result.costUsdMicros,
-      latencyMs: result.latencyMs,
+      latencyMs: Date.now() - started, // whole request; Claude's own time is in api_usage
     });
 
     return NextResponse.json({ day: result.day, engine: result.engine });
   } catch (err) {
     if (err instanceof QuotaExceededError) {
-      return NextResponse.json({ error: err.message, resetAt: err.resetAt }, { status: 429 });
+      return NextResponse.json(
+        { error: err.message, resetAt: err.resetAt },
+        { status: 429 },
+      );
     }
     if (err instanceof HttpError) {
       return NextResponse.json({ error: err.message }, { status: err.status });

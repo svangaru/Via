@@ -65,7 +65,3 @@ pnpm lint
 - [How the trip planner works](docs/trip-planner.md)
 - [Accounts, environment and deploy](docs/setup.md)
 - [Adding a country](docs/add-country-runbook.md)
-
-## Roadmap
-
-Next: live events, weather and opening hours. After that: group trips, wish lists, quick one-day plans, community trips, learning from usage, and trip modes (relaxing, cultural, photography and more). See the [build plan](docs/build-plan.md).

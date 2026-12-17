@@ -5,7 +5,10 @@ import { dbToTripInput, dbToPrefs } from "@via/db/trip-mapping";
 import { cachedGroundingContext } from "@via/integrations/cache";
 import { generateItinerary } from "@/server/itinerary/generate";
 import { persistItinerary, hasActiveItinerary } from "@via/db/persist";
-import { assertWithinQuota, QuotaExceededError } from "@via/integrations/guardrails";
+import {
+  assertWithinQuota,
+  QuotaExceededError,
+} from "@via/integrations/guardrails";
 import { logGeneration } from "@via/integrations/usage";
 
 export const dynamic = "force-dynamic";
@@ -21,6 +24,7 @@ export const maxDuration = 300;
  * mock engine when live isn't allowed.
  */
 export async function POST(req: Request) {
+  const started = Date.now();
   let userId: string;
   try {
     userId = await requireUserId();
@@ -38,8 +42,19 @@ export async function POST(req: Request) {
     await assertWithinQuota(userId, "full");
   } catch (err) {
     if (err instanceof QuotaExceededError) {
-      await logGeneration({ userId, tripId, kind: "full", engine, source: "none", status: "rate_limited" });
-      return Response.json({ error: err.message, resetAt: err.resetAt }, { status: 429 });
+      await logGeneration({
+        userId,
+        tripId,
+        kind: "full",
+        engine,
+        source: "none",
+        status: "rate_limited",
+        latencyMs: Date.now() - started,
+      });
+      return Response.json(
+        { error: err.message, resetAt: err.resetAt },
+        { status: 429 },
+      );
     }
     throw err;
   }
@@ -52,18 +67,32 @@ export async function POST(req: Request) {
   const stream = new ReadableStream({
     async start(controller) {
       const send = (event: Record<string, unknown>) =>
-        controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
+        controller.enqueue(
+          encoder.encode(`data: ${JSON.stringify(event)}\n\n`),
+        );
 
       try {
-        send({ type: "phase", message: `Querying experiences for your ${countryCode} trip…`, progress: 0.1 });
+        send({
+          type: "phase",
+          message: `Querying experiences for your ${countryCode} trip…`,
+          progress: 0.1,
+        });
         const { experiences, events } = await cachedGroundingContext(
           tripInput.countries,
           tripInput.startDate,
           tripInput.endDate,
         );
 
-        send({ type: "phase", message: "Scoring experiences against your preferences…", progress: 0.3 });
-        send({ type: "phase", message: "Optimizing your route…", progress: 0.5 });
+        send({
+          type: "phase",
+          message: "Scoring experiences against your preferences…",
+          progress: 0.3,
+        });
+        send({
+          type: "phase",
+          message: "Optimizing your route…",
+          progress: 0.5,
+        });
 
         let announced = false;
         const result = await generateItinerary({
@@ -76,7 +105,11 @@ export async function POST(req: Request) {
           onText: () => {
             if (announced) return;
             announced = true;
-            send({ type: "phase", message: "Writing your trip…", progress: 0.7 });
+            send({
+              type: "phase",
+              message: "Writing your trip…",
+              progress: 0.7,
+            });
           },
         });
 
@@ -103,7 +136,9 @@ export async function POST(req: Request) {
           model: result.model,
           usage: result.usage,
           costUsdMicros: result.costUsdMicros,
-          latencyMs: result.latencyMs,
+          // Whole request, start to saved: planner + Claude (incl. retries) + save.
+          // Claude's own time per call is in api_usage.latencyMs.
+          latencyMs: Date.now() - started,
         });
 
         send({
@@ -114,8 +149,23 @@ export async function POST(req: Request) {
           progress: 1,
         });
       } catch (err) {
-        await logGeneration({ userId, tripId, kind: "full", engine, source: "none", status: "error" });
-        send({ type: "error", message: err instanceof Error ? err.message : "Generation failed" });
+        console.error(
+          "[generate] failed:",
+          err instanceof Error ? err.message : err,
+        );
+        await logGeneration({
+          userId,
+          tripId,
+          kind: "full",
+          engine,
+          source: "none",
+          status: "error",
+          latencyMs: Date.now() - started,
+        });
+        send({
+          type: "error",
+          message: err instanceof Error ? err.message : "Generation failed",
+        });
       } finally {
         controller.close();
       }

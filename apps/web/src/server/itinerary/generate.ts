@@ -4,19 +4,36 @@ import { buildItineraryPrompt } from "@via/core/itinerary/prompt";
 import { itinerarySchema, type Itinerary } from "@via/core/itinerary/schema";
 import { planTrip, planToItinerary, planForPrompt } from "@via/ml/planner";
 import { liveAllowedForLength, GUARDRAILS } from "@via/integrations/guardrails";
-import { generateLive, maxTokensFor, modelFor } from "@via/integrations/claude-engine";
-import { getCachedItinerary, itineraryCacheKey, setCachedItinerary } from "@via/integrations/cache";
+import {
+  generateLive,
+  maxTokensFor,
+  modelFor,
+} from "@via/integrations/claude-engine";
+import {
+  getCachedItinerary,
+  itineraryCacheKey,
+  setCachedItinerary,
+} from "@via/integrations/cache";
 import { NO_USAGE, type TokenUsage } from "@via/integrations/pricing";
 import type { GenerationSource } from "@via/integrations/usage";
-import type { GenerationContext, ExperienceContext, EventContext, GenerationEngine } from "@via/core/types";
+import type {
+  GenerationContext,
+  ExperienceContext,
+  EventContext,
+  GenerationEngine,
+} from "@via/core/types";
 
 /**
  * Resolves which engine to use. `mock` is the dev/zero-cost default. Even in
  * `live` mode we force `mock` when the API key is missing or the trip exceeds
  * the live-day cost ceiling, so we never make an expensive or doomed call.
  */
-export function resolveEngine(requested: GenerationEngine, totalDays: number): GenerationEngine {
-  const configured = (process.env.GENERATION_ENGINE as GenerationEngine) || "mock";
+export function resolveEngine(
+  requested: GenerationEngine,
+  totalDays: number,
+): GenerationEngine {
+  const configured =
+    (process.env.GENERATION_ENGINE as GenerationEngine) || "mock";
   const wantLive = requested === "live" && configured === "live";
   if (!wantLive) return "mock";
   if (!process.env.ANTHROPIC_API_KEY) return "mock";
@@ -62,12 +79,22 @@ export async function generateItinerary(params: {
   useCache: boolean;
   onText?: (delta: string) => void;
 }): Promise<GenerateResult> {
-  const { ctx, experiences, events, requested, audit, useCache, onText } = params;
+  const { ctx, experiences, events, requested, audit, useCache, onText } =
+    params;
   const totalDays = daysBetween(ctx.trip.startDate, ctx.trip.endDate);
   const engine = resolveEngine(requested, totalDays);
 
-  const plan = planTrip({ trip: ctx.trip, prefs: ctx.prefs, experiences, events });
-  const offline = (source: GenerationSource, status: "ok" | "fallback", fallbackReason?: string): GenerateResult => ({
+  const plan = planTrip({
+    trip: ctx.trip,
+    prefs: ctx.prefs,
+    experiences,
+    events,
+  });
+  const offline = (
+    source: GenerationSource,
+    status: "ok" | "fallback",
+    fallbackReason?: string,
+  ): GenerateResult => ({
     itinerary:
       plan.days.length > 0
         ? planToItinerary(plan, ctx.prefs)
@@ -80,21 +107,35 @@ export async function generateItinerary(params: {
     costUsdMicros: 0,
     latencyMs: 0,
     rawPrompt: plan.days.length > 0 ? planForPrompt(plan) : "",
-    rawResponse: "",
+    // Saved with the itinerary, so a fallback says why Claude's version wasn't used.
+    rawResponse: fallbackReason ? `[planner fallback] ${fallbackReason}` : "",
     fallbackReason,
   });
 
-  if (engine === "mock" || plan.days.length === 0) return offline("planner", "ok");
+  if (engine === "mock" || plan.days.length === 0)
+    return offline("planner", "ok");
 
   const planText = planForPrompt(plan);
   const model = modelFor("full");
-  const parts = buildItineraryPrompt(ctx, experiences, events, { plan: planText });
-  const cacheKey = itineraryCacheKey(model, [parts.instructions, parts.catalog, parts.user]);
+  const parts = buildItineraryPrompt(ctx, experiences, events, {
+    plan: planText,
+  });
+  const cacheKey = itineraryCacheKey(model, [
+    parts.instructions,
+    parts.catalog,
+    parts.user,
+  ]);
 
   if (useCache) {
     const hit = itinerarySchema.safeParse(await getCachedItinerary(cacheKey));
     if (hit.success) {
-      return { ...offline("cache", "ok"), itinerary: hit.data, source: "cache", model, rawPrompt: planText };
+      return {
+        ...offline("cache", "ok"),
+        itinerary: hit.data,
+        source: "cache",
+        model,
+        rawPrompt: planText,
+      };
     }
   }
 
@@ -121,8 +162,11 @@ export async function generateItinerary(params: {
       rawResponse: live.rawResponse,
     };
   } catch (err) {
-    const reason = err instanceof Error ? err.message : "Claude generation failed";
-    console.error(`[generate] Claude failed, using the planner's itinerary: ${reason}`);
+    const reason =
+      err instanceof Error ? err.message : "Claude generation failed";
+    console.error(
+      `[generate] Claude failed, using the planner's itinerary: ${reason}`,
+    );
     return offline("planner", "fallback", reason);
   }
 }

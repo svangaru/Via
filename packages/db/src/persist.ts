@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "./client";
 import { toIsoDate } from "@via/core/dates";
@@ -23,43 +24,71 @@ export async function persistItinerary(params: {
   experiences: ExperienceContext[];
   events: EventContext[];
 }): Promise<string> {
-  const { tripId, itinerary, modelVersion, generationSource, rawPrompt, rawResponse, experiences, events } = params;
+  const {
+    tripId,
+    itinerary,
+    modelVersion,
+    generationSource,
+    rawPrompt,
+    rawResponse,
+    experiences,
+    events,
+  } = params;
 
   const expByName = new Map(experiences.map((e) => [e.name, e.id]));
   const eventByName = new Map(events.map((e) => [e.name, e.id]));
   const zoneFor = await dayTimezoneResolver(experiences);
 
-  return prisma.$transaction(async (tx) => {
-    await tx.itinerary.updateMany({ where: { tripId }, data: { isActive: false } });
-
-    const itin = await tx.itinerary.create({
-      data: { tripId, modelVersion, generationSource, rawPrompt, rawResponse, isActive: true },
+  // Four bulk inserts, with ids made here so links can be written in bulk too.
+  // Writing a row per day and per place took ~65 round trips for a 16-day trip
+  // and outlived Prisma's 5 s transaction timeout ("Transaction not found").
+  const itineraryId = randomUUID();
+  const dayRows: Prisma.ItineraryDayCreateManyInput[] = [];
+  const placeLinks: Prisma.ItineraryDayExperienceCreateManyInput[] = [];
+  const eventLinks: Prisma.ItineraryDayEventCreateManyInput[] = [];
+  for (const day of itinerary) {
+    const id = randomUUID();
+    dayRows.push({
+      id,
+      ...itineraryDayToRow(itineraryId, day),
+      timezone: zoneFor(day),
     });
-
-    for (const day of itinerary) {
-      const created = await tx.itineraryDay.create({
-        data: { ...itineraryDayToRow(itin.id, day), timezone: zoneFor(day) },
-      });
-
-      const expIds = collectExperienceIds(day, expByName);
-      for (const experienceId of expIds) {
-        await tx.itineraryDayExperience.create({
-          data: { itineraryDayId: created.id, experienceId },
-        });
-      }
-
-      if (day.event_highlight) {
-        const eventId = eventByName.get(day.event_highlight.name);
-        if (eventId) {
-          await tx.itineraryDayEvent.create({
-            data: { itineraryDayId: created.id, eventId },
-          });
-        }
-      }
+    for (const experienceId of collectExperienceIds(day, expByName)) {
+      placeLinks.push({ itineraryDayId: id, experienceId });
     }
+    const eventId = day.event_highlight
+      ? eventByName.get(day.event_highlight.name)
+      : undefined;
+    if (eventId) eventLinks.push({ itineraryDayId: id, eventId });
+  }
 
-    return itin.id;
-  });
+  await prisma.$transaction(
+    async (tx) => {
+      await tx.itinerary.updateMany({
+        where: { tripId },
+        data: { isActive: false },
+      });
+      await tx.itinerary.create({
+        data: {
+          id: itineraryId,
+          tripId,
+          modelVersion,
+          generationSource,
+          rawPrompt,
+          rawResponse,
+          isActive: true,
+        },
+        select: { id: true },
+      });
+      await tx.itineraryDay.createMany({ data: dayRows });
+      if (placeLinks.length)
+        await tx.itineraryDayExperience.createMany({ data: placeLinks });
+      if (eventLinks.length)
+        await tx.itineraryDayEvent.createMany({ data: eventLinks });
+    },
+    { timeout: 20_000, maxWait: 10_000 },
+  );
+  return itineraryId;
 }
 
 function itineraryDayToRow(itineraryId: string, day: ItineraryDay) {
@@ -83,7 +112,10 @@ function itineraryDayToRow(itineraryId: string, day: ItineraryDay) {
   };
 }
 
-function collectExperienceIds(day: ItineraryDay, byName: Map<string, string>): string[] {
+function collectExperienceIds(
+  day: ItineraryDay,
+  byName: Map<string, string>,
+): string[] {
   const ids = new Set<string>();
   for (const slot of [day.morning, day.afternoon, day.evening]) {
     const id = byName.get(slot.activity);
@@ -107,9 +139,12 @@ async function dayTimezoneResolver(
   for (const e of experiences) {
     if (e.timezone && !byCity.has(e.city)) byCity.set(e.city, e.timezone);
   }
-  const countries = await prisma.country.findMany({ select: { code: true, timezone: true } });
+  const countries = await prisma.country.findMany({
+    select: { code: true, timezone: true },
+  });
   const byCountry = new Map(countries.map((c) => [c.code, c.timezone]));
-  return (day) => byCity.get(day.city) ?? byCountry.get(countryCodeFor(day.country)) ?? "UTC";
+  return (day) =>
+    byCity.get(day.city) ?? byCountry.get(countryCodeFor(day.country)) ?? "UTC";
 }
 
 /** Replaces a single day (by dayNumber) within an active itinerary in place. */
@@ -124,30 +159,43 @@ export async function replaceItineraryDay(params: {
   const eventByName = new Map(events.map((e) => [e.name, e.id]));
   const zoneFor = await dayTimezoneResolver(experiences);
 
-  await prisma.$transaction(async (tx) => {
-    const existing = await tx.itineraryDay.findFirst({
-      where: { itineraryId, dayNumber: day.day_number },
-    });
-    if (!existing) throw new Error(`Day ${day.day_number} not found for itinerary`);
-
-    await tx.itineraryDayExperience.deleteMany({ where: { itineraryDayId: existing.id } });
-    await tx.itineraryDayEvent.deleteMany({ where: { itineraryDayId: existing.id } });
-
-    const row = { ...itineraryDayToRow(itineraryId, day), timezone: zoneFor(day) };
-    await tx.itineraryDay.update({ where: { id: existing.id }, data: row });
-
-    for (const experienceId of collectExperienceIds(day, expByName)) {
-      await tx.itineraryDayExperience.create({
-        data: { itineraryDayId: existing.id, experienceId },
+  await prisma.$transaction(
+    async (tx) => {
+      const existing = await tx.itineraryDay.findFirst({
+        where: { itineraryId, dayNumber: day.day_number },
       });
-    }
-    if (day.event_highlight) {
-      const eventId = eventByName.get(day.event_highlight.name);
-      if (eventId) {
-        await tx.itineraryDayEvent.create({ data: { itineraryDayId: existing.id, eventId } });
+      if (!existing)
+        throw new Error(`Day ${day.day_number} not found for itinerary`);
+
+      await tx.itineraryDayExperience.deleteMany({
+        where: { itineraryDayId: existing.id },
+      });
+      await tx.itineraryDayEvent.deleteMany({
+        where: { itineraryDayId: existing.id },
+      });
+
+      const row = {
+        ...itineraryDayToRow(itineraryId, day),
+        timezone: zoneFor(day),
+      };
+      await tx.itineraryDay.update({ where: { id: existing.id }, data: row });
+
+      for (const experienceId of collectExperienceIds(day, expByName)) {
+        await tx.itineraryDayExperience.create({
+          data: { itineraryDayId: existing.id, experienceId },
+        });
       }
-    }
-  });
+      if (day.event_highlight) {
+        const eventId = eventByName.get(day.event_highlight.name);
+        if (eventId) {
+          await tx.itineraryDayEvent.create({
+            data: { itineraryDayId: existing.id, eventId },
+          });
+        }
+      }
+    },
+    { timeout: 20_000 },
+  );
 }
 
 type PersistedDay = Prisma.ItineraryDayGetPayload<object>;
@@ -163,10 +211,17 @@ function toWireDays(days: PersistedDay[]): Itinerary {
     morning: JSON.parse(d.morningActivity),
     afternoon: JSON.parse(d.afternoonActivity),
     evening: JSON.parse(d.eveningActivity),
-    transport_from_previous: d.transportFromPrev ? JSON.parse(d.transportFromPrev) : null,
+    transport_from_previous: d.transportFromPrev
+      ? JSON.parse(d.transportFromPrev)
+      : null,
     accommodation: d.accommodationNotes
       ? JSON.parse(d.accommodationNotes)
-      : { type: d.accommodationType ?? "hotel", name: "", area: "", est_cost_per_night_usd: 0 },
+      : {
+          type: d.accommodationType ?? "hotel",
+          name: "",
+          area: "",
+          est_cost_per_night_usd: 0,
+        },
     daily_total_cost_usd: d.estimatedCostUsd ? Number(d.estimatedCostUsd) : 0,
     local_tip: d.tips[0] ?? "",
     event_highlight: null,
@@ -176,7 +231,9 @@ function toWireDays(days: PersistedDay[]): Itinerary {
 /** Loads the active itinerary for a trip as wire-shape days. */
 /** Whether the trip already has an itinerary (a new run should then be fresh, not cached). */
 export async function hasActiveItinerary(tripId: string): Promise<boolean> {
-  return (await prisma.itinerary.count({ where: { tripId, isActive: true } })) > 0;
+  return (
+    (await prisma.itinerary.count({ where: { tripId, isActive: true } })) > 0
+  );
 }
 
 export async function loadActiveItinerary(tripId: string): Promise<{
@@ -214,7 +271,11 @@ export async function loadSharedItinerary(shareToken: string) {
     },
   });
   if (!itin || !itin.isShared) return null;
-  return { trip: itin.trip, days: toWireDays(itin.days), timezones: dayTimezones(itin.days) };
+  return {
+    trip: itin.trip,
+    days: toWireDays(itin.days),
+    timezones: dayTimezones(itin.days),
+  };
 }
 
 function dayTimezones(days: PersistedDay[]): Record<number, string> {

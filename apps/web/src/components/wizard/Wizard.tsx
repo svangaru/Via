@@ -14,6 +14,7 @@ import {
 import { CityField } from "@/components/wizard/CityField";
 import { formatDate, daysBetween, addDays, todayIso } from "@via/core/dates";
 import { AIRPORT_CODE } from "@via/core/api/schemas";
+import { airportsFor, findAirport } from "@via/core/airports";
 import type { Preferences, TripInput, GenerationEngine } from "@via/core/types";
 import { streamPost } from "@/lib/sse-client";
 import {
@@ -28,8 +29,20 @@ import { SiteHeader } from "@/components/ui/SiteHeader";
 import { Button } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/Toast";
 
-const STEPS = ["Dates & Flights", "Travelers", "Experiences", "Style & Stays", "Budget", "Review"];
-const PARTS_OF_DAY: TripInput["arrivalTime"][] = ["Morning", "Afternoon", "Evening", "Late night"];
+const STEPS = [
+  "Dates & Flights",
+  "Travelers",
+  "Experiences",
+  "Style & Stays",
+  "Budget",
+  "Review",
+];
+const PARTS_OF_DAY: TripInput["arrivalTime"][] = [
+  "Morning",
+  "Afternoon",
+  "Evening",
+  "Late night",
+];
 const STEP_BLURBS = [
   "When do you arrive, and which airports?",
   "Who's coming?",
@@ -43,13 +56,20 @@ const FIELD = "via-field";
 
 /** "a, b and c" */
 function listJoin(items: string[]): string {
-  return items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+  return items.length < 2
+    ? items.join("")
+    : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }
 const LABEL = "mb-2 block text-sm font-medium text-ink";
 
 type GenEvent =
   | { type: "phase"; message: string; progress: number }
-  | { type: "done"; itineraryId: string; engine: GenerationEngine; fallbackReason: string | null }
+  | {
+      type: "done";
+      itineraryId: string;
+      engine: GenerationEngine;
+      fallbackReason: string | null;
+    }
   | { type: "error"; message: string };
 
 export function Wizard({ initialCountries }: { initialCountries: string[] }) {
@@ -106,11 +126,19 @@ export function Wizard({ initialCountries }: { initialCountries: string[] }) {
       setTrip(freshDates(savedState.trip));
       setPrefs(savedState.prefs);
       setStep(savedState.step);
-    }
-    else setTrip((t) => ({ ...t, startDate: now, endDate: addDays(now, 7) }));
+    } else setTrip((t) => ({ ...t, startDate: now, endDate: addDays(now, 7) }));
     if (consumeResumeGeneration()) setResumePending(true);
     setHydrated(true);
   }, []);
+
+  // Drop an arriving airport that isn't in the trip's countries (old drafts, typed codes).
+  useEffect(() => {
+    if (!hydrated || !trip.arrivalAirport) return;
+    const inTrip = airportsFor(trip.countries).some((g) =>
+      g.airports.some((ap) => ap.code === trip.arrivalAirport),
+    );
+    if (!inTrip) setTrip((t) => ({ ...t, arrivalAirport: "" }));
+  }, [hydrated, trip.arrivalAirport, trip.countries]);
 
   // Keep sessionStorage in sync (only after rehydration, so we never clobber it).
   useEffect(() => {
@@ -121,11 +149,15 @@ export function Wizard({ initialCountries }: { initialCountries: string[] }) {
   const flavor = countryFlavor(primaryCode);
   const totalDays = daysBetween(trip.startDate, trip.endDate);
   const originOk = AIRPORT_CODE.test(trip.originAirport);
-  const arrivalOk = AIRPORT_CODE.test(trip.arrivalAirport);
+  const arrivalGroups = airportsFor(trip.countries);
+  const arrivalOk = arrivalGroups.some((g) =>
+    g.airports.some((ap) => ap.code === trip.arrivalAirport),
+  );
   // What still blocks step 1, in plain words, shown next to Continue.
   const step0Missing = [
     trip.startDate < today && "a start date from today on",
-    (totalDays < 3 || totalDays > 365) && "an end date 2 to 364 days after the start",
+    (totalDays < 3 || totalDays > 365) &&
+      "an end date 2 to 364 days after the start",
     !trip.startCity.trim() && "a start city",
     !originOk && "your departing airport",
     !arrivalOk && "your arriving airport",
@@ -173,18 +205,23 @@ export function Wizard({ initialCountries }: { initialCountries: string[] }) {
     setGenProgress(0.05);
     setGenPhase("Starting…");
     try {
-      await streamPost<GenEvent>("/api/generate", { tripId: id, engine: "live" }, (ev) => {
-        if (ev.type === "phase") {
-          setGenProgress(ev.progress);
-          setGenPhase(ev.message);
-        } else if (ev.type === "done") {
-          setEngine(ev.engine);
-          if (ev.fallbackReason) show("Live API unavailable — used mock engine");
-          router.push(`/trip/${id}`);
-        } else if (ev.type === "error") {
-          throw new Error(ev.message);
-        }
-      });
+      await streamPost<GenEvent>(
+        "/api/generate",
+        { tripId: id, engine: "live" },
+        (ev) => {
+          if (ev.type === "phase") {
+            setGenProgress(ev.progress);
+            setGenPhase(ev.message);
+          } else if (ev.type === "done") {
+            setEngine(ev.engine);
+            if (ev.fallbackReason)
+              show("Live API unavailable — used mock engine");
+            router.push(`/trip/${id}`);
+          } else if (ev.type === "error") {
+            throw new Error(ev.message);
+          }
+        },
+      );
     } catch (err) {
       setGenerating(false);
       show(err instanceof Error ? err.message : "Generation failed");
@@ -226,13 +263,18 @@ export function Wizard({ initialCountries }: { initialCountries: string[] }) {
 
   const chip = (on: boolean) =>
     `inline-flex h-11 items-center rounded border px-4 text-[15px] transition-colors duration-200 ease-via ${
-      on ? "border-ink bg-ink text-white" : "border-graphite-200 bg-white text-ink hover:border-ink"
+      on
+        ? "border-ink bg-ink text-white"
+        : "border-graphite-200 bg-white text-ink hover:border-ink"
     }`;
 
   return (
     <div className="min-h-screen bg-white">
       <div className="border-b border-line">
-        <SiteHeader cta={false} className="mx-auto max-w-[1280px] px-6 py-6 md:px-10" />
+        <SiteHeader
+          cta={false}
+          className="mx-auto max-w-[1280px] px-6 py-6 md:px-10"
+        />
       </div>
 
       <div className="mx-auto grid max-w-[1280px] gap-10 px-6 py-12 md:px-10 lg:grid-cols-12 lg:py-16">
@@ -255,13 +297,19 @@ export function Wizard({ initialCountries }: { initialCountries: string[] }) {
                     disabled={i > step}
                     aria-current={active ? "step" : undefined}
                     className={`flex w-full items-baseline gap-4 border-t py-3 text-left transition-colors lg:py-4 ${
-                      active ? "border-ink text-ink" : "border-line text-graphite-500"
+                      active
+                        ? "border-ink text-ink"
+                        : "border-line text-graphite-500"
                     } ${done ? "hover:text-ink" : ""} disabled:cursor-default`}
                   >
-                    <span className={`font-mono text-[12px] ${active ? "text-emerald" : ""}`}>
+                    <span
+                      className={`font-mono text-[12px] ${active ? "text-emerald" : ""}`}
+                    >
                       {String(i + 1).padStart(2, "0")}
                     </span>
-                    <span className="whitespace-nowrap text-[15px]">{label}</span>
+                    <span className="whitespace-nowrap text-[15px]">
+                      {label}
+                    </span>
                   </button>
                 </li>
               );
@@ -276,13 +324,17 @@ export function Wizard({ initialCountries }: { initialCountries: string[] }) {
           <h1 className="text-[clamp(36px,4.5vw,56px)] font-light leading-none tracking-tightest">
             {STEPS[step]}
           </h1>
-          <p className="mb-10 mt-4 text-[17px] text-graphite-500">{STEP_BLURBS[step]}</p>
+          <p className="mb-10 mt-4 text-[17px] text-graphite-500">
+            {STEP_BLURBS[step]}
+          </p>
 
           {step === 0 && (
             <div className="space-y-8">
               <div className="grid gap-5 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="start-date" className={LABEL}>Start date</label>
+                  <label htmlFor="start-date" className={LABEL}>
+                    Start date
+                  </label>
                   <input
                     id="start-date"
                     type="date"
@@ -302,7 +354,9 @@ export function Wizard({ initialCountries }: { initialCountries: string[] }) {
                   />
                 </div>
                 <div>
-                  <label htmlFor="end-date" className={LABEL}>End date</label>
+                  <label htmlFor="end-date" className={LABEL}>
+                    End date
+                  </label>
                   <input
                     id="end-date"
                     type="date"
@@ -310,7 +364,9 @@ export function Wizard({ initialCountries }: { initialCountries: string[] }) {
                     required
                     min={trip.startDate ? addDays(trip.startDate, 2) : today}
                     value={trip.endDate}
-                    onChange={(e) => setTrip({ ...trip, endDate: e.target.value })}
+                    onChange={(e) =>
+                      setTrip({ ...trip, endDate: e.target.value })
+                    }
                   />
                 </div>
               </div>
@@ -333,7 +389,9 @@ export function Wizard({ initialCountries }: { initialCountries: string[] }) {
                 <input
                   type="checkbox"
                   checked={trip.returnTrip}
-                  onChange={(e) => setTrip({ ...trip, returnTrip: e.target.checked })}
+                  onChange={(e) =>
+                    setTrip({ ...trip, returnTrip: e.target.checked })
+                  }
                   className="h-[18px] w-[18px] accent-emerald"
                 />
                 Return trip (end where I start)
@@ -344,7 +402,8 @@ export function Wizard({ initialCountries }: { initialCountries: string[] }) {
                 <div className="grid gap-5 sm:grid-cols-2">
                   <div>
                     <label htmlFor="origin" className={LABEL}>
-                      Departing airport <span className="text-graphite-500">(required)</span>
+                      Departing airport{" "}
+                      <span className="text-graphite-500">(required)</span>
                     </label>
                     <input
                       id="origin"
@@ -353,78 +412,138 @@ export function Wizard({ initialCountries }: { initialCountries: string[] }) {
                       required
                       autoComplete="off"
                       spellCheck={false}
-                      aria-invalid={trip.originAirport.length === 3 && !originOk}
+                      aria-invalid={
+                        trip.originAirport.length === 3 && !originOk
+                      }
                       aria-describedby="origin-hint"
                       value={trip.originAirport}
                       maxLength={3}
                       onChange={(e) =>
-                        setTrip({ ...trip, originAirport: e.target.value.toUpperCase().replace(/[^A-Z]/g, "") })
+                        setTrip({
+                          ...trip,
+                          originAirport: e.target.value
+                            .toUpperCase()
+                            .replace(/[^A-Z]/g, ""),
+                        })
                       }
                     />
-                    <p id="origin-hint" className="mt-1.5 text-xs text-graphite-500">
+                    <p
+                      id="origin-hint"
+                      className="mt-1.5 text-xs text-graphite-500"
+                    >
                       3-letter airport code
                     </p>
                   </div>
                   <div>
                     <label htmlFor="arrival" className={LABEL}>
-                      Arriving airport <span className="text-graphite-500">(required)</span>
+                      Arriving airport{" "}
+                      <span className="text-graphite-500">(required)</span>
                     </label>
-                    <input
+                    <select
                       id="arrival"
                       className={FIELD}
-                      placeholder="e.g. FCO"
                       required
-                      autoComplete="off"
-                      spellCheck={false}
-                      aria-invalid={trip.arrivalAirport.length === 3 && !arrivalOk}
                       aria-describedby="arrival-hint"
                       value={trip.arrivalAirport}
-                      maxLength={3}
-                      onChange={(e) =>
-                        setTrip({ ...trip, arrivalAirport: e.target.value.toUpperCase().replace(/[^A-Z]/g, "") })
-                      }
-                    />
-                    <p id="arrival-hint" className="mt-1.5 text-xs text-graphite-500">
-                      3-letter airport code
+                      onChange={(e) => {
+                        const code = e.target.value;
+                        const airport = findAirport(code);
+                        // Start where you land, when that city is in the first country.
+                        const startCity =
+                          airport && airport.country === primaryCode
+                            ? airport.city
+                            : trip.startCity;
+                        setTrip({ ...trip, arrivalAirport: code, startCity });
+                      }}
+                    >
+                      <option value="" disabled>
+                        Choose an airport
+                      </option>
+                      {arrivalGroups.map((g) => (
+                        <optgroup
+                          key={g.country}
+                          label={countryFlavor(g.country).name}
+                        >
+                          {g.airports.map((ap) => (
+                            <option key={ap.code} value={ap.code}>
+                              {ap.code} · {ap.name}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                    <p
+                      id="arrival-hint"
+                      className="mt-1.5 text-xs text-graphite-500"
+                    >
+                      Airports in the countries you picked; your trip starts in
+                      its city
                     </p>
                   </div>
                 </div>
                 <div className="mt-5 grid gap-5 sm:grid-cols-3">
                   <div>
-                    <label htmlFor="arrive-time" className={LABEL}>Arrive</label>
+                    <label htmlFor="arrive-time" className={LABEL}>
+                      Arrive
+                    </label>
                     <select
                       id="arrive-time"
                       className={FIELD}
                       value={trip.arrivalTime}
-                      onChange={(e) => setTrip({ ...trip, arrivalTime: e.target.value as TripInput["arrivalTime"] })}
+                      onChange={(e) =>
+                        setTrip({
+                          ...trip,
+                          arrivalTime: e.target
+                            .value as TripInput["arrivalTime"],
+                        })
+                      }
                     >
                       {PARTS_OF_DAY.map((p) => (
-                        <option key={p} value={p}>{p}</option>
+                        <option key={p} value={p}>
+                          {p}
+                        </option>
                       ))}
                     </select>
                   </div>
                   <div>
-                    <label htmlFor="depart-time" className={LABEL}>Depart</label>
+                    <label htmlFor="depart-time" className={LABEL}>
+                      Depart
+                    </label>
                     <select
                       id="depart-time"
                       className={FIELD}
                       value={trip.departureTime}
-                      onChange={(e) => setTrip({ ...trip, departureTime: e.target.value as TripInput["departureTime"] })}
+                      onChange={(e) =>
+                        setTrip({
+                          ...trip,
+                          departureTime: e.target
+                            .value as TripInput["departureTime"],
+                        })
+                      }
                     >
                       {PARTS_OF_DAY.map((p) => (
-                        <option key={p} value={p}>{p}</option>
+                        <option key={p} value={p}>
+                          {p}
+                        </option>
                       ))}
                     </select>
                   </div>
                   <div>
-                    <label htmlFor="flight-code" className={LABEL}>Flight code</label>
+                    <label htmlFor="flight-code" className={LABEL}>
+                      Flight code
+                    </label>
                     <input
                       id="flight-code"
                       className={FIELD}
                       placeholder="Optional"
                       value={trip.flightCode}
                       maxLength={16}
-                      onChange={(e) => setTrip({ ...trip, flightCode: e.target.value.toUpperCase() })}
+                      onChange={(e) =>
+                        setTrip({
+                          ...trip,
+                          flightCode: e.target.value.toUpperCase(),
+                        })
+                      }
                     />
                   </div>
                 </div>
@@ -439,7 +558,11 @@ export function Wizard({ initialCountries }: { initialCountries: string[] }) {
                     ? `${formatDate(trip.startDate)} → ${formatDate(trip.endDate)}`
                     : "Trips need at least 3 days"}
                 </span>
-                {totalDays >= 3 && <span className="font-mono text-[13px] text-emerald">{totalDays} days</span>}
+                {totalDays >= 3 && (
+                  <span className="font-mono text-[13px] text-emerald">
+                    {totalDays} days
+                  </span>
+                )}
               </div>
             </div>
           )}
@@ -448,7 +571,9 @@ export function Wizard({ initialCountries }: { initialCountries: string[] }) {
             <div className="space-y-10">
               <div>
                 <div className="mb-4 flex items-baseline justify-between">
-                  <label htmlFor="group-size" className="text-base font-medium">Travelers</label>
+                  <label htmlFor="group-size" className="text-base font-medium">
+                    Travelers
+                  </label>
                   <span className="font-mono text-sm">{trip.groupSize}</span>
                 </div>
                 <input
@@ -463,11 +588,18 @@ export function Wizard({ initialCountries }: { initialCountries: string[] }) {
                       ...t,
                       groupSize: n,
                       // Moving off 1 leaves "Solo"; landing on 1 means Solo.
-                      groupType: n === 1 ? "Solo" : t.groupType === "Solo" ? "Friends" : t.groupType,
+                      groupType:
+                        n === 1
+                          ? "Solo"
+                          : t.groupType === "Solo"
+                            ? "Friends"
+                            : t.groupType,
                     }));
                   }}
                   className="via-slider"
-                  style={{ ["--p" as string]: `${((trip.groupSize - 1) / 11) * 100}%` }}
+                  style={{
+                    ["--p" as string]: `${((trip.groupSize - 1) / 11) * 100}%`,
+                  }}
                 />
               </div>
               <fieldset>
@@ -482,7 +614,14 @@ export function Wizard({ initialCountries }: { initialCountries: string[] }) {
                           ...t,
                           groupType: g,
                           // Sync the count to the chosen group type.
-                          groupSize: g === "Solo" ? 1 : g === "Couple" ? 2 : t.groupSize < 2 ? 3 : t.groupSize,
+                          groupSize:
+                            g === "Solo"
+                              ? 1
+                              : g === "Couple"
+                                ? 2
+                                : t.groupSize < 2
+                                  ? 3
+                                  : t.groupSize,
                         }))
                       }
                       className={chip(trip.groupType === g)}
@@ -496,7 +635,10 @@ export function Wizard({ initialCountries }: { initialCountries: string[] }) {
                 <legend className={LABEL}>Dietary restrictions</legend>
                 <div className="flex flex-wrap gap-2">
                   {[...DIETARY_OPTIONS, "None"].map((d) => {
-                    const on = d === "None" ? !trip.dietary.length : trip.dietary.includes(d);
+                    const on =
+                      d === "None"
+                        ? !trip.dietary.length
+                        : trip.dietary.includes(d);
                     return (
                       <button
                         key={d}
@@ -506,7 +648,9 @@ export function Wizard({ initialCountries }: { initialCountries: string[] }) {
                           else
                             setTrip({
                               ...trip,
-                              dietary: on ? trip.dietary.filter((x) => x !== d) : [...trip.dietary, d],
+                              dietary: on
+                                ? trip.dietary.filter((x) => x !== d)
+                                : [...trip.dietary, d],
                             });
                         }}
                         className={chip(on)}
@@ -521,10 +665,13 @@ export function Wizard({ initialCountries }: { initialCountries: string[] }) {
                 <input
                   type="checkbox"
                   checked={trip.mobility}
-                  onChange={(e) => setTrip({ ...trip, mobility: e.target.checked })}
+                  onChange={(e) =>
+                    setTrip({ ...trip, mobility: e.target.checked })
+                  }
                   className="mt-0.5 h-[18px] w-[18px] accent-emerald"
                 />
-                Mobility or accessibility needs (we&apos;ll skip strenuous hikes and stair-heavy sites)
+                Mobility or accessibility needs (we&apos;ll skip strenuous hikes
+                and stair-heavy sites)
               </label>
             </div>
           )}
@@ -566,7 +713,9 @@ export function Wizard({ initialCountries }: { initialCountries: string[] }) {
             <div className="space-y-8">
               <div>
                 <div className="mb-4 flex items-baseline justify-between">
-                  <label htmlFor="budget" className="text-base font-medium">Daily budget per person (USD)</label>
+                  <label htmlFor="budget" className="text-base font-medium">
+                    Daily budget per person (USD)
+                  </label>
                   <span className="font-mono text-sm">${trip.budget}</span>
                 </div>
                 <input
@@ -576,9 +725,13 @@ export function Wizard({ initialCountries }: { initialCountries: string[] }) {
                   max={600}
                   step={10}
                   value={trip.budget}
-                  onChange={(e) => setTrip({ ...trip, budget: Number(e.target.value) })}
+                  onChange={(e) =>
+                    setTrip({ ...trip, budget: Number(e.target.value) })
+                  }
                   className="via-slider"
-                  style={{ ["--p" as string]: `${((trip.budget - 30) / 570) * 100}%` }}
+                  style={{
+                    ["--p" as string]: `${((trip.budget - 30) / 570) * 100}%`,
+                  }}
                 />
                 <div className="mt-3 flex justify-between text-sm text-graphite-500">
                   <span>$30 · hostel life</span>
@@ -587,11 +740,14 @@ export function Wizard({ initialCountries }: { initialCountries: string[] }) {
               </div>
               <div className="flex flex-wrap items-baseline justify-between gap-4 rounded bg-linen px-5 py-5">
                 <span className="text-[15px] text-graphite-600">
-                  {trip.groupSize} traveler{trip.groupSize > 1 ? "s" : ""} × {totalDays} days
+                  {trip.groupSize} traveler{trip.groupSize > 1 ? "s" : ""} ×{" "}
+                  {totalDays} days
                 </span>
                 <span className="text-2xl tracking-tight">
                   ${(trip.budget * totalDays * trip.groupSize).toLocaleString()}{" "}
-                  <span className="text-sm text-graphite-500">estimated total</span>
+                  <span className="text-sm text-graphite-500">
+                    estimated total
+                  </span>
                 </span>
               </div>
             </div>
@@ -601,7 +757,10 @@ export function Wizard({ initialCountries }: { initialCountries: string[] }) {
             <div className="space-y-4">
               <dl className="border-t border-ink">
                 <Row k="Country" v={flavor.name} />
-                <Row k="Dates" v={`${formatDate(trip.startDate)} → ${formatDate(trip.endDate)} · ${totalDays} days`} />
+                <Row
+                  k="Dates"
+                  v={`${formatDate(trip.startDate)} → ${formatDate(trip.endDate)} · ${totalDays} days`}
+                />
                 <Row
                   k="Route"
                   v={`${trip.startCity || "Rome"} → ${trip.returnTrip ? trip.startCity || "Rome" : trip.endCity || "open"}`}
@@ -618,13 +777,19 @@ export function Wizard({ initialCountries }: { initialCountries: string[] }) {
                 <Row k="Top priorities" v={topPriorities(prefs)} />
               </dl>
               {status !== "authenticated" && (
-                <p className="text-sm text-graphite-500">Sign in with Google to generate and save this trip.</p>
+                <p className="text-sm text-graphite-500">
+                  Sign in with Google to generate and save this trip.
+                </p>
               )}
             </div>
           )}
 
           <div className="mt-12 flex items-center justify-between border-t border-line pt-8">
-            <Button variant="outline" onClick={() => setStep(Math.max(0, step - 1))} disabled={step === 0}>
+            <Button
+              variant="outline"
+              onClick={() => setStep(Math.max(0, step - 1))}
+              disabled={step === 0}
+            >
               Back
             </Button>
             {step < STEPS.length - 1 ? (
@@ -633,12 +798,19 @@ export function Wizard({ initialCountries }: { initialCountries: string[] }) {
               </Button>
             ) : (
               <Button variant="primary" arrow onClick={onGenerate}>
-                {status === "authenticated" ? "Generate itinerary" : "Sign in and generate"}
+                {status === "authenticated"
+                  ? "Generate itinerary"
+                  : "Sign in and generate"}
               </Button>
             )}
           </div>
-          <p className="mt-4 min-h-[20px] text-right text-sm text-graphite-500" aria-live="polite">
-            {step === 0 && step0Missing.length > 0 ? `To continue, add ${listJoin(step0Missing)}.` : ""}
+          <p
+            className="mt-4 min-h-[20px] text-right text-sm text-graphite-500"
+            aria-live="polite"
+          >
+            {step === 0 && step0Missing.length > 0
+              ? `To continue, add ${listJoin(step0Missing)}.`
+              : ""}
           </p>
         </main>
       </div>
@@ -662,6 +834,8 @@ function topPriorities(prefs: Preferences): string {
     .map((k) => ({ k, v: prefs[k] }))
     .sort((a, b) => b.v - a.v)
     .slice(0, 3)
-    .map(({ k }) => SLIDER_GROUPS[0].sliders.find((s) => s.key === k)?.label ?? k)
+    .map(
+      ({ k }) => SLIDER_GROUPS[0].sliders.find((s) => s.key === k)?.label ?? k,
+    )
     .join(" · ");
 }

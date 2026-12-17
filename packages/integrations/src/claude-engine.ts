@@ -1,8 +1,21 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { itinerarySchema, type Itinerary } from "@via/core/itinerary/schema";
-import { buildItineraryPrompt, promptForLog, type PromptParts } from "@via/core/itinerary/prompt";
-import type { GenerationContext, ExperienceContext, EventContext } from "@via/core/types";
-import { addUsage, claudeCostMicros, NO_USAGE, type TokenUsage } from "./pricing";
+import {
+  buildItineraryPrompt,
+  promptForLog,
+  type PromptParts,
+} from "@via/core/itinerary/prompt";
+import type {
+  GenerationContext,
+  ExperienceContext,
+  EventContext,
+} from "@via/core/types";
+import {
+  addUsage,
+  claudeCostMicros,
+  NO_USAGE,
+  type TokenUsage,
+} from "./pricing";
 import { logApiUsage } from "./usage";
 
 /**
@@ -26,7 +39,10 @@ export const DEFAULT_MODELS: Record<ClaudeJob, string> = {
 };
 
 export function modelFor(job: ClaudeJob): string {
-  const env = job === "full" ? process.env.ANTHROPIC_MODEL_FULL : process.env.ANTHROPIC_MODEL_DAY;
+  const env =
+    job === "full"
+      ? process.env.ANTHROPIC_MODEL_FULL
+      : process.env.ANTHROPIC_MODEL_DAY;
   return env?.trim() || DEFAULT_MODELS[job];
 }
 
@@ -36,11 +52,13 @@ export function modelFor(job: ClaudeJob): string {
  * it and takes `between_tools` instead (no thinking without tool calls).
  * Other models keep their defaults.
  */
-export function thinkingParamsFor(
-  model: string,
-): { thinking?: { type: "disabled" } | { type: "between_tools" } } {
-  if (model.startsWith("claude-haiku-5")) return { thinking: { type: "disabled" } };
-  if (model.startsWith("claude-sonnet-5-5")) return { thinking: { type: "between_tools" } };
+export function thinkingParamsFor(model: string): {
+  thinking?: { type: "disabled" } | { type: "between_tools" };
+} {
+  if (model.startsWith("claude-haiku-5"))
+    return { thinking: { type: "disabled" } };
+  if (model.startsWith("claude-sonnet-5-5"))
+    return { thinking: { type: "between_tools" } };
   return {};
 }
 
@@ -86,7 +104,8 @@ export function extractJsonArray(text: string): unknown {
   const clean = text.replace(/```json|```/g, "").trim();
   const start = clean.indexOf("[");
   const end = clean.lastIndexOf("]");
-  if (start === -1 || end === -1) throw new Error("no JSON array found in response");
+  if (start === -1 || end === -1)
+    throw new Error("no JSON array found in response");
   return JSON.parse(clean.slice(start, end + 1));
 }
 
@@ -102,7 +121,11 @@ export function usageFrom(u: Anthropic.Usage): TokenUsage {
 /** System blocks: instructions, then the catalog, each a cache breakpoint. */
 export function systemBlocks(parts: PromptParts): Anthropic.TextBlockParam[] {
   return [
-    { type: "text", text: parts.instructions, cache_control: { type: "ephemeral" } },
+    {
+      type: "text",
+      text: parts.instructions,
+      cache_control: { type: "ephemeral" },
+    },
     { type: "text", text: parts.catalog, cache_control: { type: "ephemeral" } },
   ];
 }
@@ -112,7 +135,12 @@ async function callOnce(
   parts: PromptParts,
   opts: LiveOptions,
   signal: AbortSignal | undefined,
-): Promise<{ text: string; usage: TokenUsage; stopReason: string | null; latencyMs: number }> {
+): Promise<{
+  text: string;
+  usage: TokenUsage;
+  stopReason: string | null;
+  latencyMs: number;
+}> {
   const started = Date.now();
   const stream = getClient().messages.stream(
     {
@@ -170,8 +198,15 @@ export async function generateLive(
   opts: LiveOptions,
 ): Promise<LiveResult> {
   const model = modelFor(opts.job);
-  const signal = opts.timeoutMs ? AbortSignal.timeout(opts.timeoutMs) : undefined;
-  const base = { plan: opts.plan, dayStart: opts.dayStart, dayEnd: opts.dayEnd, lockedSummary: opts.lockedSummary };
+  const signal = opts.timeoutMs
+    ? AbortSignal.timeout(opts.timeoutMs)
+    : undefined;
+  const base = {
+    plan: opts.plan,
+    dayStart: opts.dayStart,
+    dayEnd: opts.dayEnd,
+    lockedSummary: opts.lockedSummary,
+  };
   const firstParts = buildItineraryPrompt(ctx, experiences, events, base);
 
   let parts = firstParts;
@@ -203,11 +238,19 @@ export async function generateLive(
           rawResponse,
         };
       } catch (err) {
-        problem = err instanceof Error ? err.message.slice(0, 1500) : String(err);
+        problem =
+          err instanceof Error ? err.message.slice(0, 1500) : String(err);
       }
     }
-    if (attempt === 1) throw new Error(`Claude's itinerary failed validation twice: ${problem}`);
-    parts = buildItineraryPrompt(ctx, experiences, events, { ...base, validationError: problem });
+    console.warn(
+      `[claude] ${opts.job} attempt ${attempt + 1} unusable (${res.stopReason}): ${problem.slice(0, 500)}`,
+    );
+    if (attempt === 1)
+      throw new Error(`Claude's itinerary failed validation twice: ${problem}`);
+    parts = buildItineraryPrompt(ctx, experiences, events, {
+      ...base,
+      validationError: problem,
+    });
   }
   throw new Error("unreachable");
 }

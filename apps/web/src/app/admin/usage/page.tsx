@@ -213,7 +213,7 @@ export default async function UsagePage() {
                   <th className={th}>Model</th>
                   <th className={th}>Tokens in / out (cached)</th>
                   <th className={th}>Cost</th>
-                  <th className={th}>Time</th>
+                  <th className={th} title="Start to saved, whole request">Total time</th>
                 </tr>
               </thead>
               <tbody>
