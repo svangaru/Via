@@ -8,16 +8,18 @@ import { Redis } from "@upstash/redis";
  * behavior (see rate-limit.ts). We never throw on a missing Redis so local dev
  * works without it.
  *
- * Reads UPSTASH_REDIS_REST_* (Upstash console) or KV_REST_API_* (the names the
- * Vercel Marketplace integration may inject).
+ * Reads UPSTASH_REDIS_REST_* (Upstash console), or the names the Vercel
+ * Marketplace integration injects: VIA_REDIS_KV_REST_API_* (our database, with
+ * the "VIA_REDIS" prefix Vercel added) or unprefixed KV_REST_API_*.
  */
 let client: Redis | null | undefined;
 
 export function getRedis(): Redis | null {
   if (client !== undefined) return client;
 
-  const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
+  const env = process.env;
+  const url = env.UPSTASH_REDIS_REST_URL || env.VIA_REDIS_KV_REST_API_URL || env.KV_REST_API_URL;
+  const token = env.UPSTASH_REDIS_REST_TOKEN || env.VIA_REDIS_KV_REST_API_TOKEN || env.KV_REST_API_TOKEN;
   client = url && token ? new Redis({ url, token }) : null;
   return client;
 }
