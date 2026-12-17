@@ -4,8 +4,8 @@ This document describes how to add a new country to Via.
 
 ## Overview
 
-The 10 most-visited countries are live (Italy, France, Spain, US, Türkiye,
-Mexico, Japan, Greece, Thailand, Portugal). The architecture already supports
+Ten countries are live (Italy, France, Spain, Brazil, Türkiye, Mexico, Japan,
+Greece, Thailand, Portugal). The architecture already supports
 multi-country:
 - `country_experiences` is **LIST-partitioned by `countryId`** (one partition per
   country, plus a `DEFAULT` safety-net partition). The partitioned DDL lives in

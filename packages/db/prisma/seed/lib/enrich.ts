@@ -50,22 +50,19 @@ export const COUNTRY_TIMEZONES: Record<string, string> = {
   TR: "Europe/Istanbul",
   JP: "Asia/Tokyo",
   TH: "Asia/Bangkok",
-  US: "America/New_York",
+  BR: "America/Sao_Paulo",
   MX: "America/Mexico_City",
 };
 
 /** Cities outside their country's default zone, keyed `CC:City`. */
 const CITY_TIMEZONES: Record<string, string> = {
-  "US:Grand Canyon": "America/Phoenix",
-  "US:Page": "America/Phoenix",
-  "US:Springdale": "America/Denver",
-  "US:Yellowstone": "America/Denver",
-  "US:Yosemite": "America/Los_Angeles",
-  "US:San Francisco": "America/Los_Angeles",
-  "US:Las Vegas": "America/Los_Angeles",
-  "US:Honolulu": "Pacific/Honolulu",
-  "US:New Orleans": "America/Chicago",
-  "US:Austin": "America/Chicago",
+  "BR:Salvador": "America/Bahia",
+  "BR:Lençóis": "America/Bahia",
+  "BR:Barreirinhas": "America/Fortaleza",
+  "BR:Fernando de Noronha": "America/Noronha",
+  "BR:Manaus": "America/Manaus",
+  "BR:Parintins": "America/Manaus",
+  "BR:Poconé": "America/Cuiaba",
   "MX:Valladolid": "America/Cancun",
   "MX:Tulum": "America/Cancun",
   "MX:Cozumel": "America/Cancun",
@@ -87,6 +84,7 @@ const BEACH_MONTHS: Record<string, number[]> = {
   TR: [6, 7, 8, 9],
   TH: [11, 12, 1, 2, 3, 4],
   MX: [11, 12, 1, 2, 3, 4],
+  BR: [12, 1, 2, 3, 4],
 };
 
 const OUTDOOR = new Set(["hike", "nature", "scenic", "photography", "beach", "swimming", "adventure", "skiing", "wildlife"]);

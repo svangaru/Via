@@ -5,7 +5,7 @@ Decisions (Dec 16, 2026):
 - pnpm monorepo (layout below); ML lives in `packages/ml`
 - Supabase Auth with Row Level Security (RLS), replacing NextAuth
 - Sliders 0–10, default 5 (0 = leave the category out)
-- All 10 seeded countries stay live; Italy gets the most depth
+- All 10 seeded countries stay live; Italy gets the most depth. Brazil replaced the United States (Dec 16, 2026)
 - Claude Sonnet 5.5 for full itineraries; Claude Haiku 5.5 for single-day swaps and link parsing
 - Frontend redesign right after Phases 0–1, before feature work
 - One branch per phase; try it on the Vercel preview URL, then merge into `main`
@@ -44,17 +44,17 @@ Dependency direction: `core` ← `db` ← `ml` (types only) / `integrations` ←
 - [x] pnpm workspaces; root scripts (`dev`, `build`, `test`, `lint`, `typecheck`, `db:*`) work from the root
 - [x] Code moved into packages; imports use `@via/core/…`, `@via/db/…`, `@via/ml/…`, `@via/integrations/…`
 - [x] Typecheck, lint, all 53 tests, production build and a local smoke test pass
-- [ ] Vercel: set Root Directory to `apps/web` **(you)**
+- [x] Vercel: set Root Directory to `apps/web` **(you)**
 - Later: `apps/ios` (iPhone app); optional `ml/` folder for Python offline evaluation; Turborepo if builds get slow
 
-## Phase 1 — Supabase Auth + RLS (replaces NextAuth)
+## Phase 1 — Supabase Auth + RLS (replaces NextAuth) ✅
 
 - [x] Supabase Auth with Google; remove NextAuth, its tables and `NEXTAUTH_*` env vars
 - [x] `users` profile row linked to `auth.users` (triggers on sign-up, sign-in, delete)
 - [x] RLS on every table (incl. partitions and `_prisma_migrations`), so Supabase's API, Realtime and the future iPhone app only see what policies allow. The web server keeps using Prisma (table owner, bypasses RLS) and checks access in code; moving its queries under RLS is a later option
 - [x] RLS policies: trips and children readable by collaborators, editable by owner/editor, viewer read-only; share links stay server-side
 - [x] Middleware refreshes the session; `/plan`, `/trip/*`, `/globe` redirect to sign-in
-- [ ] **(you)** Supabase → Authentication → Google: paste the Google client ID/secret; add Supabase's callback URL to the Google OAuth client
+- [x] **(you)** Supabase → Authentication → Google: paste the Google client ID/secret; add Supabase's callback URL to the Google OAuth client
 
 ## Redesign (between Phase 1 and Phase 2) ✅
 
@@ -76,9 +76,12 @@ Migration `20261217120000_phase2_data_model`; seed details in `packages/db/prism
 - [x] Backfill tags for all 10 countries (rule-based defaults plus hand-written details, Italy deepest)
 - [x] Frontend: local time zone label and event times in the venue's zone; "book by" date and official ticket link on each day
 - [x] Seed upserts experiences by name so ids stay stable (saved itinerary days link to them)
-- [ ] **(you)** Spot-check booking notes and links before relying on them; set `lastVerified` once checked
+- [ ] **(you)** Spot-check booking notes and links before relying on them (Brazil entries included); set `lastVerified` once checked
 
 ## Phase 3 — Cost guardrails and caching
+
+Also: record which cascade layer (rules / embeddings / claude) produced each trip; `modelVersion` names the Claude model today even when Claude never ran.
+
 
 - [ ] `api_usage` table (per checklist, `cost_usd_micros`, index on `(user_id, created_at)`) replaces `generation_logs`
 - [ ] Price table per model; cost computed at write time; daily per-user totals view

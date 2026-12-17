@@ -297,25 +297,31 @@ export const DETAILS: Record<string, ExperienceDetails> = {
   },
   "Grand Palace & Wat Phra Kaew": { addTags: ["iconic"] },
 
-  // ── United States ───────────────────────────────────────────────────────
-  "Statue of Liberty & Ellis Island": {
-    booking: { aheadDays: 30, notes: "Crown and pedestal tickets are limited; book through the official ferry operator, Statue City Cruises." },
+  // ── Brazil ──────────────────────────────────────────────────────────────
+  "Christ the Redeemer": {
+    booking: { aheadDays: 3, notes: "Cog-train slots up Corcovado sell out on clear days in high season; book a timed ticket ahead and go early." },
+    bestTimeOfDay: ["morning"],
     addTags: ["iconic"],
   },
-  "Golden Gate & Alcatraz": {
-    booking: { aheadDays: 30, notes: "Alcatraz ferries sell out weeks ahead in summer; buy from the official operator only." },
+  "Sugarloaf Mountain Cable Car": { bestTimeOfDay: ["evening"], addTags: ["romantic"] },
+  "Iguaçu Falls": { bestTimeOfDay: ["morning"], addTags: ["iconic", "photogenic"] },
+  "Samba Night in Lapa": { addTags: ["local-favorite"] },
+  "Bahian Food & Acarajé": { addTags: ["local-favorite"] },
+  "Pelourinho Old Town": { addTags: ["photogenic"] },
+  "Lençóis Maranhenses Lagoons": { bestMonths: [6, 7, 8, 9], addTags: ["photogenic", "hidden-gem"] },
+  "Pantanal Wildlife Safari": {
+    booking: { aheadDays: 30, notes: "Lodges along the Transpantaneira fill up in the July–October dry season, the best time for jaguars." },
+    bestMonths: [7, 8, 9, 10],
   },
-  "Antelope Canyon & Horseshoe Bend": {
-    booking: { aheadDays: 30, notes: "Antelope Canyon is entered only on Navajo-guided tours, which sell out." },
-    addTags: ["photogenic"],
+  "Amazon Lodge & Meeting of the Waters": {
+    booking: { aheadDays: 21, notes: "Book jungle lodges ahead; most include boat transfers from Manaus." },
   },
-  "Times Square & Broadway Show": {
-    booking: { aheadDays: 14, notes: "Popular shows sell out; same-day rush and lottery tickets are cheaper." },
+  "Fernando de Noronha Snorkel": {
+    booking: { aheadDays: 60, notes: "Visitor numbers are capped. Pay the daily island tax (TPA) and the national park fee, and book flights and stays months ahead." },
+    bestMonths: [9, 10, 11, 12, 1, 2],
+    addTags: ["hidden-gem"],
   },
-  "Central Park & The Met": { wheelchairAccessible: true },
-  "Zion Narrows Wade": { wheelchairAccessible: false, bestMonths: [6, 7, 8, 9] },
-  "Yosemite Valley & Falls": { bestMonths: [5, 6, 7, 8, 9] },
-  "Grand Canyon South Rim": { addTags: ["iconic"] },
+  "Chapada Diamantina Waterfall Hike": { effort: "strenuous", addTags: ["hidden-gem"] },
 
   // ── Mexico ──────────────────────────────────────────────────────────────
   "Frida Kahlo Casa Azul": {

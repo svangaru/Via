@@ -12,8 +12,8 @@ describe("seed enrichment", () => {
   });
 
   it("uses city zones where a country spans several", () => {
-    expect(timezoneFor("US", "San Francisco")).toBe("America/Los_Angeles");
-    expect(timezoneFor("US", "New York")).toBe("America/New_York");
+    expect(timezoneFor("BR", "Manaus")).toBe("America/Manaus");
+    expect(timezoneFor("BR", "Rio de Janeiro")).toBe("America/Sao_Paulo");
     expect(timezoneFor("IT", "Rome")).toBe("Europe/Rome");
   });
 
