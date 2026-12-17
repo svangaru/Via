@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { enrichExperience, priceLevelFor, timezoneFor } from "./enrich";
+import { enrichExperience, modesFor, priceLevelFor, timezoneFor } from "./enrich";
 import type { ExperienceSeed } from "./types";
 
 const base: ExperienceSeed = { category: "food", name: "Test", city: "Rome", lat: 0, lng: 0, cost: 30, hours: 2, pop: 8.8, desc: "" };
@@ -36,5 +36,15 @@ describe("seed enrichment", () => {
 
   it("leaves wheelchair access unknown unless checked", () => {
     expect(enrichExperience("IT", base).wheelchairAccessible).toBeNull();
+  });
+});
+
+describe("modesFor", () => {
+  it("derives modes from category and tags", () => {
+    expect(modesFor("beach", ["romantic"])).toEqual(["relaxing", "romantic"]);
+    expect(modesFor("cultural", ["photogenic"])).toEqual(["cultural", "photography"]);
+    expect(modesFor("photography", [])).toEqual(["photography"]);
+    expect(modesFor("skiing", [])).toEqual(["skiing"]);
+    expect(modesFor("nightlife", ["iconic"])).toEqual([]);
   });
 });

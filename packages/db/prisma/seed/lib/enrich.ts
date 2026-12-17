@@ -13,6 +13,8 @@ export type GroupFit = "solo" | "couple" | "friends" | "family";
 export type Effort = "easy" | "moderate" | "strenuous";
 export type TimeOfDay = "morning" | "afternoon" | "evening" | "night";
 export type TagSlug = "romantic" | "hidden-gem" | "iconic" | "photogenic" | "local-favorite";
+/** Trip modes (Phase 10) a seeded place can be derived into; the rest need their own data. */
+export type DerivedMode = "relaxing" | "cultural" | "romantic" | "photography" | "skiing";
 
 export interface EnrichedFields {
   setting: Setting;
@@ -30,6 +32,7 @@ export interface EnrichedFields {
   bookingNotes: string | null;
   timezone: string;
   tags: TagSlug[];
+  modes: DerivedMode[];
 }
 
 /** Per person, USD: under $15 · $15–50 · $50–120 · over $120. */
@@ -147,6 +150,23 @@ function defaultTags(e: ExperienceSeed): TagSlug[] {
   return [...tags];
 }
 
+const RELAXING = new Set(["beach", "swimming", "wellness", "scenic"]);
+const CULTURAL = new Set(["cultural", "spiritual", "city", "food", "food_festival", "music", "concert", "event"]);
+
+/**
+ * Which trip modes a place suits, from its category and tags. Keep in step with
+ * the backfill in migration 20261218120000_phase3_usage_audit_trip_modes.
+ */
+export function modesFor(category: string, tags: readonly TagSlug[]): DerivedMode[] {
+  const modes: DerivedMode[] = [];
+  if (RELAXING.has(category)) modes.push("relaxing");
+  if (CULTURAL.has(category)) modes.push("cultural");
+  if (tags.includes("romantic")) modes.push("romantic");
+  if (category === "photography" || tags.includes("photogenic")) modes.push("photography");
+  if (category === "skiing") modes.push("skiing");
+  return modes;
+}
+
 export function enrichExperience(countryCode: string, e: ExperienceSeed): EnrichedFields {
   const d: ExperienceDetails = DETAILS[e.name] ?? {};
   const effort = d.effort ?? defaultEffort(e);
@@ -180,5 +200,6 @@ export function enrichExperience(countryCode: string, e: ExperienceSeed): Enrich
     bookingNotes: d.booking?.notes ?? null,
     timezone: timezoneFor(countryCode, e.city),
     tags: [...tags],
+    modes: modesFor(e.category, [...tags]),
   };
 }

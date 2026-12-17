@@ -76,6 +76,8 @@ model CountryExperience {
   bookingNotes         String?     @db.Text
   timezone             String      @default("UTC") @db.VarChar(64)
   googlePlaceId        String?     @db.VarChar(255)
+  /// Trip modes this place suits (Phase 10), derived from category and tags.
+  modes                TripMode[]  @default([])
 
   country Country         @relation(fields: [countryId], references: [id], onDelete: Cascade)
   tags    ExperienceTag[]
@@ -129,9 +131,11 @@ model User {
   createdAt         DateTime  @default(now())
   lastLogin         DateTime?
 
-  trips          Trip[]
-  collaborations TripCollaborator[]
-  generationLogs GenerationLog[]
+  trips           Trip[]
+  collaborations  TripCollaborator[]
+  generationLogs  GenerationLog[]
+  apiUsage        ApiUsage[]
+  tripModeAnswers TripModeAnswer[]
 
   @@map("users")
 }
@@ -141,21 +145,62 @@ model User {
  * single-day generation writes a row here so we can (a) enforce per-user daily
  * caps durably even if Redis is cold, and (b) track token spend per user.
  */
+/// One row per itinerary generation or day redo, whatever produced it
+/// (Claude, the planner, the cache) and including blocked attempts. The audit
+/// trail for "who generated what"; paid API calls are itemised in api_usage.
 model GenerationLog {
-  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId       String   @db.Uuid
-  tripId       String?  @db.Uuid
-  kind         String   @db.VarChar(20) // "full" | "day"
-  engine       String   @db.VarChar(20) // "mock" | "live"
-  inputTokens  Int      @default(0)
-  outputTokens Int      @default(0)
-  costUsd      Decimal  @default(0) @db.Decimal(10, 4)
-  createdAt    DateTime @default(now())
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId           String   @db.Uuid
+  tripId           String?  @db.Uuid
+  itineraryId      String?  @db.Uuid
+  kind             String   @db.VarChar(20) // "full" | "day"
+  engine           String   @db.VarChar(20) // "mock" | "live" (what was asked for)
+  /// What produced the result: claude | planner | cache | mock | none
+  source           String   @default("unknown") @db.VarChar(20)
+  /// ok | fallback (Claude failed, planner used) | rate_limited | error
+  status           String   @default("ok") @db.VarChar(20)
+  model            String?  @db.VarChar(50)
+  inputTokens      Int      @default(0)
+  outputTokens     Int      @default(0)
+  cacheReadTokens  Int      @default(0)
+  cacheWriteTokens Int      @default(0)
+  /// Legacy estimate; costUsdMicros is the real figure from Phase 3 on.
+  costUsd          Decimal  @default(0) @db.Decimal(10, 4)
+  costUsdMicros    BigInt   @default(0)
+  latencyMs        Int?
+  createdAt        DateTime @default(now()) @db.Timestamptz(6)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
   @@map("generation_logs")
+}
+
+/// One row per paid external API call (Anthropic now; Google Places, Mapbox,
+/// Ticketmaster later). Cost is computed at write time from the price table.
+model ApiUsage {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Null for scheduled jobs that act for no one user.
+  userId           String?  @db.Uuid
+  tripId           String?  @db.Uuid
+  provider         String   @db.VarChar(30) // anthropic, google_places, mapbox, ticketmaster
+  route            String   @db.VarChar(30) // generate, regen_day, tiktok_parse, places_refresh
+  model            String?  @db.VarChar(50)
+  inputTokens      Int      @default(0)
+  outputTokens     Int      @default(0)
+  cacheReadTokens  Int      @default(0)
+  cacheWriteTokens Int      @default(0)
+  /// Millionths of a dollar, so small calls don't round to zero.
+  costUsdMicros    BigInt   @default(0)
+  latencyMs        Int?
+  status           String   @db.VarChar(20) // ok, error, rate_limited
+  createdAt        DateTime @default(now()) @db.Timestamptz(6)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@map("api_usage")
 }
 
 model Trip {
@@ -176,6 +221,8 @@ model Trip {
   arrivalTime     String?  @db.VarChar(20) // part of day: Morning/Afternoon/Evening/Late night
   departureTime   String?  @db.VarChar(20)
   status          String   @default("draft") // draft, planning, confirmed, completed
+  /// Why the trip is happening (Phase 10). Default keeps today's flow.
+  tripMode        TripMode @default(default)
   isCollaborative Boolean  @default(false)
   shareToken      String?  @db.Uuid
   createdAt       DateTime @default(now())
@@ -185,6 +232,7 @@ model Trip {
   preferences   TripPreference?
   itineraries   Itinerary[]
   collaborators TripCollaborator[]
+  modeAnswers   TripModeAnswer[]
 
   @@index([createdBy])
   @@map("trips")
@@ -238,16 +286,18 @@ model TripCollaborator {
 }
 
 model Itinerary {
-  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tripId       String    @db.Uuid
-  generatedAt  DateTime  @default(now())
-  modelVersion String    @db.VarChar(50)
-  rawPrompt    String    @db.Text
-  rawResponse  String    @db.Text
-  isActive     Boolean   @default(true)
-  shareToken   String?   @unique @db.VarChar(32)
-  isShared     Boolean   @default(false)
-  sharedAt     DateTime?
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tripId           String    @db.Uuid
+  generatedAt      DateTime  @default(now())
+  modelVersion     String    @db.VarChar(50)
+  /// What produced it: claude | planner | cache | mock | unknown (before Phase 3)
+  generationSource String    @default("unknown") @db.VarChar(20)
+  rawPrompt        String    @db.Text
+  rawResponse      String    @db.Text
+  isActive         Boolean   @default(true)
+  shareToken       String?   @unique @db.VarChar(32)
+  isShared         Boolean   @default(false)
+  sharedAt         DateTime?
 
   trip Trip           @relation(fields: [tripId], references: [id], onDelete: Cascade)
   days ItineraryDay[]
@@ -407,4 +457,38 @@ enum TimeOfDay {
   night
 
   @@map("time_of_day")
+}
+
+/// The reason for a trip (Phase 10). Configs exist for every mode; a few launch first.
+enum TripMode {
+  default
+  relaxing
+  cultural
+  romantic
+  photography
+  skiing
+  mountaineering
+  camping
+  golf
+
+  @@map("trip_mode")
+}
+
+/// A traveller's answers to a trip mode's questions. Keyed by user so group
+/// trips can have one row per person later without a migration.
+model TripModeAnswer {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tripId    String   @db.Uuid
+  userId    String   @db.Uuid
+  mode      TripMode
+  answers   Json     @default("{}")
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tripId, userId, mode])
+  @@index([userId])
+  @@map("trip_mode_answers")
 }

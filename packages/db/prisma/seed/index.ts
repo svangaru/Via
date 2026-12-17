@@ -97,6 +97,7 @@ async function seedCountry(seed: CountrySeed, tagIds: Map<string, string>): Prom
       bookingUrl: x.bookingUrl,
       bookingNotes: x.bookingNotes,
       timezone: x.timezone,
+      modes: x.modes,
     };
     const id = idByName.get(e.name);
     const row = id

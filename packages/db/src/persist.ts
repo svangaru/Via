@@ -14,13 +14,16 @@ import type { EventContext, ExperienceContext } from "@via/core/types";
 export async function persistItinerary(params: {
   tripId: string;
   itinerary: Itinerary;
+  /** The Claude model that wrote it, or "planner" / "mock" when none did. */
   modelVersion: string;
+  /** claude | planner | cache | mock */
+  generationSource: string;
   rawPrompt: string;
   rawResponse: string;
   experiences: ExperienceContext[];
   events: EventContext[];
 }): Promise<string> {
-  const { tripId, itinerary, modelVersion, rawPrompt, rawResponse, experiences, events } = params;
+  const { tripId, itinerary, modelVersion, generationSource, rawPrompt, rawResponse, experiences, events } = params;
 
   const expByName = new Map(experiences.map((e) => [e.name, e.id]));
   const eventByName = new Map(events.map((e) => [e.name, e.id]));
@@ -30,7 +33,7 @@ export async function persistItinerary(params: {
     await tx.itinerary.updateMany({ where: { tripId }, data: { isActive: false } });
 
     const itin = await tx.itinerary.create({
-      data: { tripId, modelVersion, rawPrompt, rawResponse, isActive: true },
+      data: { tripId, modelVersion, generationSource, rawPrompt, rawResponse, isActive: true },
     });
 
     for (const day of itinerary) {
@@ -171,6 +174,11 @@ function toWireDays(days: PersistedDay[]): Itinerary {
 }
 
 /** Loads the active itinerary for a trip as wire-shape days. */
+/** Whether the trip already has an itinerary (a new run should then be fresh, not cached). */
+export async function hasActiveItinerary(tripId: string): Promise<boolean> {
+  return (await prisma.itinerary.count({ where: { tripId, isActive: true } })) > 0;
+}
+
 export async function loadActiveItinerary(tripId: string): Promise<{
   itineraryId: string;
   engineModel: string;
