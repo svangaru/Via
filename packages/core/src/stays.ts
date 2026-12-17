@@ -14,8 +14,9 @@
  * where published (ISTAT, INE Spain, INE Portugal). Official averages run lower
  * (2–4 nights) because they include business and single-city trips, so they
  * were used as a floor, not the target. Figures are judgment calls from those
- * ranges; change them freely. Cities missing here fall back to the planner's
- * pace default.
+ * ranges; change them freely. Cities added in the second data pass (Dec 16,
+ * 2026: Puglia, the Loire, Madeira, Okinawa and so on) use the same sources
+ * and judgment. Cities missing here fall back to the planner's pace default.
  */
 
 export interface CityStay {
@@ -51,6 +52,16 @@ export const CITY_STAYS: Record<string, Record<string, CityStay>> = {
     Alba: s(1, 1),
     Saturnia: s(1, 1),
     Montecatini: s(1, 1),
+    Taormina: s(2, 1),
+    Matera: s(2, 1),
+    Alberobello: s(1, 1, true), // trulli town, usually a stop from Polignano or Bari
+    Lecce: s(2, 1),
+    "Polignano a Mare": s(2, 1), // Puglia coast base
+    Lucca: s(1, 1),
+    "San Gimignano": s(1, 1, true),
+    Montepulciano: s(1, 1),
+    Turin: s(2, 1),
+    Sirmione: s(2, 1), // Lake Garda
   },
   FR: {
     Paris: s(4, 3), // guides 3–5
@@ -66,6 +77,17 @@ export const CITY_STAYS: Record<string, Record<string, CityStay>> = {
     Chamonix: s(2, 1),
     Carcassonne: s(1, 1),
     Verdon: s(1, 1, true),
+    "Èze": s(1, 1, true),
+    Arles: s(1, 1),
+    "Aix-en-Provence": s(2, 1),
+    Annecy: s(2, 1),
+    Sarlat: s(3, 2), // Dordogne base
+    Biarritz: s(2, 1),
+    Strasbourg: s(2, 1),
+    Amboise: s(2, 1), // Loire château base
+    Bayeux: s(2, 1), // D-Day beaches base
+    "Étretat": s(1, 1, true),
+    Giverny: s(1, 1, true),
   },
   ES: {
     Barcelona: s(3, 2), // guides 3; platform-stay average 4.1 nights
@@ -81,6 +103,12 @@ export const CITY_STAYS: Record<string, Record<string, CityStay>> = {
     Pamplona: s(1, 1),
     "Logroño": s(1, 1),
     "Costa Brava": s(2, 1),
+    Toledo: s(1, 1, true), // day trip from Madrid
+    Segovia: s(1, 1, true),
+    "Cádiz": s(2, 1),
+    Bilbao: s(2, 1),
+    Salamanca: s(1, 1),
+    Palma: s(3, 2), // Mallorca
   },
   PT: {
     Lisbon: s(3, 2), // guides 3; Lisbon area average 2.3 nights
@@ -91,6 +119,13 @@ export const CITY_STAYS: Record<string, Record<string, CityStay>> = {
     "Évora": s(1, 1),
     "Peso da Régua": s(2, 1), // Douro Valley
     "Nazaré": s(1, 1, true),
+    Faro: s(2, 1), // eastern Algarve
+    Coimbra: s(1, 1),
+    "Óbidos": s(1, 1, true),
+    Aveiro: s(1, 1, true),
+    Comporta: s(2, 1),
+    Funchal: s(4, 3), // Madeira
+    "Ponta Delgada": s(4, 3), // Azores, São Miguel
   },
   GR: {
     Athens: s(3, 2), // guides 2–3
@@ -102,6 +137,12 @@ export const CITY_STAYS: Record<string, Record<string, CityStay>> = {
     Nafplio: s(2, 1),
     Kalambaka: s(1, 1), // Meteora
     Delphi: s(1, 1, true),
+    Naxos: s(3, 2),
+    Paros: s(3, 2),
+    Milos: s(3, 2),
+    Rhodes: s(3, 2),
+    Corfu: s(3, 2),
+    Thessaloniki: s(2, 1),
   },
   TR: {
     Istanbul: s(4, 3), // guides 3–4
@@ -111,6 +152,10 @@ export const CITY_STAYS: Record<string, Record<string, CityStay>> = {
     Fethiye: s(2, 2),
     Antalya: s(2, 2),
     Gaziantep: s(2, 1),
+    "Ürgüp": s(1, 1, true), // Cappadocia, next to Göreme
+    Izmir: s(1, 1),
+    Bodrum: s(3, 2),
+    "Kaş": s(3, 2),
   },
   JP: {
     Tokyo: s(4, 3), // guides 3–5
@@ -122,6 +167,14 @@ export const CITY_STAYS: Record<string, Record<string, CityStay>> = {
     Fujiyoshida: s(1, 1),
     Sapporo: s(2, 1),
     Niseko: s(3, 2), // ski stays run longer
+    Kamakura: s(1, 1, true), // day trip from Tokyo
+    Nikko: s(1, 1, true),
+    Fukuoka: s(2, 1),
+    Kanazawa: s(2, 1),
+    Takayama: s(2, 1),
+    Matsumoto: s(1, 1),
+    Nagano: s(1, 1),
+    Naha: s(3, 2), // Okinawa
   },
   TH: {
     Bangkok: s(3, 2), // guides 2–3
@@ -131,6 +184,13 @@ export const CITY_STAYS: Record<string, Record<string, CityStay>> = {
     "Ko Pha-ngan": s(3, 2),
     Kanchanaburi: s(2, 1),
     Ayutthaya: s(1, 1, true), // day trip from Bangkok
+    "Chiang Rai": s(1, 1),
+    Pai: s(2, 1),
+    Sukhothai: s(1, 1),
+    "Khao Sok": s(2, 1),
+    "Koh Lanta": s(3, 2),
+    "Koh Samui": s(3, 2),
+    "Koh Tao": s(3, 2),
   },
   MX: {
     "Mexico City": s(4, 3), // guides 4–7
@@ -143,6 +203,14 @@ export const CITY_STAYS: Record<string, Record<string, CityStay>> = {
     "San Miguel de Allende": s(2, 1),
     Puebla: s(1, 1),
     Creel: s(2, 1), // Copper Canyon
+    "Mérida": s(3, 2),
+    Bacalar: s(2, 1),
+    Holbox: s(2, 2),
+    "Isla Mujeres": s(2, 1),
+    "San Cristóbal": s(3, 2),
+    Palenque: s(1, 1),
+    "Puerto Vallarta": s(3, 2),
+    Guadalajara: s(2, 1),
   },
   BR: {
     "Rio de Janeiro": s(4, 3), // guides 4–5
@@ -157,6 +225,13 @@ export const CITY_STAYS: Record<string, Record<string, CityStay>> = {
     "Fernando de Noronha": s(3, 3), // most of a day to get there
     "Poconé": s(3, 2), // Pantanal
     Parintins: s(2, 2), // festival
+    "Ilha Grande": s(2, 2),
+    "Búzios": s(2, 1),
+    Jericoacoara: s(3, 2),
+    Recife: s(2, 1), // with Olinda and Porto de Galinhas
+    "Florianópolis": s(3, 2),
+    Bonito: s(3, 2),
+    "Belo Horizonte": s(2, 1), // Inhotim
   },
 };
 

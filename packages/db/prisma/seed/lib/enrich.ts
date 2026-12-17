@@ -1,5 +1,6 @@
 import type { ExperienceSeed } from "./types";
 import { DETAILS, type ExperienceDetails } from "./details";
+import { MORE_DETAILS } from "../countries/more";
 
 /**
  * Fills the Phase 2 fields for a seeded experience: sensible defaults derived
@@ -71,6 +72,15 @@ const CITY_TIMEZONES: Record<string, string> = {
   "MX:Cozumel": "America/Cancun",
   "MX:Playa del Carmen": "America/Cancun",
   "MX:Creel": "America/Chihuahua",
+  "MX:Mérida": "America/Merida",
+  "MX:Bacalar": "America/Cancun",
+  "MX:Holbox": "America/Cancun",
+  "MX:Isla Mujeres": "America/Cancun",
+  "BR:Jericoacoara": "America/Fortaleza",
+  "BR:Recife": "America/Recife",
+  "BR:Bonito": "America/Campo_Grande",
+  "PT:Funchal": "Atlantic/Madeira",
+  "PT:Ponta Delgada": "Atlantic/Azores",
 };
 
 export function timezoneFor(countryCode: string, city: string): string {
@@ -168,7 +178,7 @@ export function modesFor(category: string, tags: readonly TagSlug[]): DerivedMod
 }
 
 export function enrichExperience(countryCode: string, e: ExperienceSeed): EnrichedFields {
-  const d: ExperienceDetails = DETAILS[e.name] ?? {};
+  const d: ExperienceDetails = DETAILS[e.name] ?? MORE_DETAILS[e.name] ?? {};
   const effort = d.effort ?? defaultEffort(e);
   const kidFriendly = d.kidFriendly ?? !(ADULT_HINT.test(e.name) || e.category === "nightlife" || effort === "strenuous");
   const groupFit: GroupFit[] =

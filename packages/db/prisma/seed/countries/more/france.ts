@@ -1,0 +1,73 @@
+import type { MoreSeed } from "./types";
+
+/** France, second pass: deeper Paris, Nice, Lyon, Provence, Bordeaux; plus Strasbourg, Annecy, the Loire, Normandy, Dordogne, Biarritz, Èze. */
+export const franceMore: MoreSeed = {
+  experiences: [
+    // Paris
+    { category: "cultural", name: "Musée d'Orsay", city: "Paris", lat: 48.8600, lng: 2.3266, cost: 18, hours: 2.5, pop: 9.2, desc: "Monet, Van Gogh and Degas in a Belle Époque railway station." },
+    { category: "cultural", name: "Sainte-Chapelle & Île de la Cité", city: "Paris", lat: 48.8554, lng: 2.3450, cost: 14, hours: 2, pop: 9.0, desc: "Fifteen-metre walls of stained glass, then Notre-Dame and the river islands." },
+    { category: "scenic", name: "Seine River Cruise at Dusk", city: "Paris", lat: 48.8610, lng: 2.2950, cost: 20, hours: 1.5, pop: 8.8, desc: "Glide past the Louvre and Notre-Dame as the Eiffel Tower lights up." },
+    { category: "food", name: "Bistro Dinner in Saint-Germain", city: "Paris", lat: 48.8540, lng: 2.3330, cost: 60, hours: 2, pop: 8.6, desc: "Steak frites, a bottle of Côtes du Rhône and the classic Left Bank buzz." },
+    { category: "city", name: "Latin Quarter & Luxembourg Gardens", city: "Paris", lat: 48.8462, lng: 2.3372, cost: 0, hours: 2.5, pop: 8.6, desc: "Bookshops, the Panthéon and chairs around the Medici fountain." },
+    { category: "cultural", name: "Musée de l'Orangerie", city: "Paris", lat: 48.8638, lng: 2.3226, cost: 13, hours: 1.5, pop: 8.4, desc: "Monet's Water Lilies wrapped around two oval rooms." },
+    { category: "food", name: "Pastry & Cheese Walk", city: "Paris", lat: 48.8640, lng: 2.3630, cost: 45, hours: 2.5, pop: 8.3, desc: "Croissants, macarons and aged Comté from the city's best shops." },
+    { category: "nightlife", name: "Canal Saint-Martin Evening", city: "Paris", lat: 48.8710, lng: 2.3650, cost: 30, hours: 3, pop: 8.0, desc: "Wine bars and natural-wine bistros along the iron footbridges." },
+    { category: "photography", name: "Trocadéro at Sunrise", city: "Paris", lat: 48.8616, lng: 2.2886, cost: 0, hours: 1, pop: 8.4, desc: "The Eiffel Tower without the crowds, framed from the terraces." },
+    { category: "city", name: "Père Lachaise Cemetery", city: "Paris", lat: 48.8614, lng: 2.3933, cost: 0, hours: 2, pop: 8.0, desc: "Wander among the graves of Chopin, Oscar Wilde and Jim Morrison." },
+    // Riviera
+    { category: "scenic", name: "Èze Village & Nietzsche Path", city: "Èze", lat: 43.7280, lng: 7.3615, cost: 8, hours: 3.5, pop: 8.6, desc: "A perched medieval village with a cactus garden high above the sea." },
+    { category: "city", name: "Monaco & Monte-Carlo", city: "Nice", lat: 43.7384, lng: 7.4246, cost: 15, hours: 5, pop: 8.5, desc: "The palace, the casino square and the Grand Prix hairpin, a short train ride away." },
+    { category: "beach", name: "Promenade des Anglais & Beaches", city: "Nice", lat: 43.6950, lng: 7.2650, cost: 0, hours: 3, pop: 8.5, desc: "Seven kilometres of seafront, pebble beaches and blue chairs." },
+    { category: "food", name: "Cours Saleya Market & Socca", city: "Nice", lat: 43.6955, lng: 7.2757, cost: 15, hours: 2, pop: 8.3, desc: "Flowers and produce, then crispy chickpea socca from a wood oven." },
+    { category: "cultural", name: "Matisse & Chagall Museums", city: "Nice", lat: 43.7195, lng: 7.2760, cost: 16, hours: 3, pop: 8.0, desc: "Two masters on Cimiez hill, in villas with olive groves." },
+    { category: "photography", name: "Castle Hill Sunset", city: "Nice", lat: 43.6950, lng: 7.2810, cost: 0, hours: 1.5, pop: 8.4, desc: "The curve of the Baie des Anges from above the old town." },
+    // Provence
+    { category: "cultural", name: "Pont du Gard", city: "Avignon", lat: 43.9475, lng: 4.5354, cost: 10, hours: 3, pop: 8.8, desc: "A three-tiered Roman aqueduct over a river you can swim in." },
+    { category: "cultural", name: "Palais des Papes", city: "Avignon", lat: 43.9508, lng: 4.8075, cost: 13, hours: 2, pop: 8.5, desc: "The Gothic fortress where popes ruled in the 14th century." },
+    { category: "scenic", name: "Luberon Hill Villages", city: "Avignon", lat: 43.9000, lng: 5.2000, cost: 20, hours: 6, pop: 8.6, desc: "Gordes, Roussillon's ochre cliffs and the Sénanque abbey." },
+    { category: "food", name: "Châteauneuf-du-Pape Tasting", city: "Avignon", lat: 44.0560, lng: 4.8320, cost: 35, hours: 3, pop: 8.3, desc: "Big Rhône reds in the village where the popes summered." },
+    { category: "city", name: "Arles & Van Gogh Trail", city: "Arles", lat: 43.6767, lng: 4.6278, cost: 12, hours: 4, pop: 8.3, desc: "A Roman arena and the café terraces Van Gogh painted." },
+    { category: "wildlife", name: "Camargue Flamingos & White Horses", city: "Arles", lat: 43.4500, lng: 4.4300, cost: 40, hours: 4, pop: 8.1, desc: "Salt marshes full of pink flamingos and wild white horses." },
+    { category: "city", name: "Aix-en-Provence Markets & Cours Mirabeau", city: "Aix-en-Provence", lat: 43.5263, lng: 5.4454, cost: 10, hours: 3, pop: 8.3, desc: "Fountains, plane trees and Cézanne's studio." },
+    { category: "food", name: "Bouillabaisse in the Vieux-Port", city: "Marseille", lat: 43.2950, lng: 5.3740, cost: 70, hours: 2, pop: 8.2, desc: "The fishermen's stew, served in two courses, by the old harbour." },
+    { category: "cultural", name: "Notre-Dame de la Garde & Le Panier", city: "Marseille", lat: 43.2840, lng: 5.3713, cost: 0, hours: 3, pop: 8.3, desc: "The hilltop basilica's view, then the oldest quarter's lanes." },
+    // Lyon and the Alps
+    { category: "city", name: "Vieux Lyon & Traboules", city: "Lyon", lat: 45.7620, lng: 4.8270, cost: 0, hours: 2.5, pop: 8.4, desc: "Renaissance courtyards linked by hidden passageways." },
+    { category: "food", name: "Les Halles Paul Bocuse", city: "Lyon", lat: 45.7630, lng: 4.8510, cost: 35, hours: 2, pop: 8.4, desc: "Oysters, quenelles and praline tarts in the food capital's market hall." },
+    { category: "photography", name: "Fourvière Basilica View", city: "Lyon", lat: 45.7622, lng: 4.8226, cost: 0, hours: 1.5, pop: 8.2, desc: "The city and its two rivers from the hill, Mont Blanc on clear days." },
+    { category: "scenic", name: "Annecy Old Town & Lake", city: "Annecy", lat: 45.8992, lng: 6.1294, cost: 15, hours: 4, pop: 8.8, desc: "Canals through a pastel old town on Europe's cleanest lake." },
+    { category: "swimming", name: "Lake Annecy Swim & Bike", city: "Annecy", lat: 45.8500, lng: 6.1700, cost: 20, hours: 4, pop: 8.3, desc: "Cycle the lakeside path and swim off the beaches of Talloires." },
+    { category: "hike", name: "Lac Blanc Hike", city: "Chamonix", lat: 45.9800, lng: 6.8900, cost: 40, hours: 6, pop: 8.6, desc: "Mont Blanc reflected in an alpine lake at the end of a classic trail." },
+    // Bordeaux, Dordogne, Biarritz
+    { category: "food", name: "Saint-Émilion Wine Village", city: "Bordeaux", lat: 44.8940, lng: -0.1550, cost: 45, hours: 5, pop: 8.6, desc: "A medieval village of limestone cellars amid famous vineyards." },
+    { category: "city", name: "Bordeaux Water Mirror & Old Town", city: "Bordeaux", lat: 44.8417, lng: -0.5700, cost: 0, hours: 2.5, pop: 8.2, desc: "Place de la Bourse reflected in the world's largest water mirror." },
+    { category: "beach", name: "Dune du Pilat", city: "Bordeaux", lat: 44.5890, lng: -1.2130, cost: 0, hours: 4, pop: 8.4, desc: "Climb Europe's tallest sand dune above the Arcachon oyster beds." },
+    { category: "cultural", name: "Lascaux IV Cave Paintings", city: "Sarlat", lat: 45.0540, lng: 1.1670, cost: 22, hours: 2.5, pop: 8.4, desc: "A full replica of the 17,000-year-old Ice Age paintings." },
+    { category: "city", name: "Sarlat Medieval Market", city: "Sarlat", lat: 44.8890, lng: 1.2160, cost: 15, hours: 3, pop: 8.2, desc: "Golden stone lanes, walnuts, truffles and foie gras." },
+    { category: "scenic", name: "Dordogne Canoe & Castles", city: "Sarlat", lat: 44.8250, lng: 1.2200, cost: 25, hours: 4, pop: 8.3, desc: "Paddle beneath clifftop villages and châteaux." },
+    { category: "beach", name: "Biarritz Surf & Grande Plage", city: "Biarritz", lat: 43.4840, lng: -1.5590, cost: 45, hours: 3, pop: 8.1, desc: "Surf lessons on the Basque coast, then pintxos in town." },
+    // Alsace, Loire, Normandy
+    { category: "city", name: "Strasbourg Petite France", city: "Strasbourg", lat: 48.5810, lng: 7.7410, cost: 0, hours: 2.5, pop: 8.5, desc: "Half-timbered houses over canals and a pink sandstone cathedral." },
+    { category: "food", name: "Alsace Wine Route Villages", city: "Strasbourg", lat: 48.1630, lng: 7.3000, cost: 40, hours: 6, pop: 8.4, desc: "Riquewihr and Colmar's storybook lanes and Riesling cellars." },
+    { category: "event", name: "Strasbourg Christmas Market", city: "Strasbourg", lat: 48.5820, lng: 7.7490, cost: 20, hours: 3, pop: 8.6, desc: "France's oldest Christmas market around the cathedral.", bestSeason: ["Dec"] },
+    { category: "cultural", name: "Château de Chambord", city: "Amboise", lat: 47.6162, lng: 1.5170, cost: 19, hours: 3, pop: 8.7, desc: "The Loire's grandest château, with a double-helix staircase." },
+    { category: "cultural", name: "Chenonceau Château", city: "Amboise", lat: 47.3249, lng: 1.0703, cost: 17, hours: 2.5, pop: 8.8, desc: "A Renaissance castle built across the river Cher." },
+    { category: "cultural", name: "Clos Lucé & Amboise Castle", city: "Amboise", lat: 47.4100, lng: 0.9910, cost: 20, hours: 3, pop: 8.2, desc: "Leonardo da Vinci's last home and his inventions." },
+    { category: "cultural", name: "D-Day Beaches & Omaha", city: "Bayeux", lat: 49.3600, lng: -0.8540, cost: 90, hours: 7, pop: 8.9, desc: "Omaha Beach, Pointe du Hoc and the American Cemetery." },
+    { category: "cultural", name: "Bayeux Tapestry", city: "Bayeux", lat: 49.2740, lng: -0.7000, cost: 13, hours: 1.5, pop: 8.3, desc: "The 70-metre embroidered story of the Norman conquest." },
+    { category: "scenic", name: "Étretat Cliffs", city: "Étretat", lat: 49.7070, lng: 0.2030, cost: 0, hours: 3, pop: 8.6, desc: "White chalk arches and needles that Monet painted." },
+    { category: "cultural", name: "Monet's Garden at Giverny", city: "Giverny", lat: 49.0754, lng: 1.5332, cost: 12, hours: 4, pop: 8.6, desc: "The water-lily pond and Japanese bridge, a day out from Paris." },
+  ],
+  details: {
+    "Musée d'Orsay": { booking: { aheadDays: 3, url: "https://www.musee-orsay.fr", notes: "Timed tickets skip the main queue." } },
+    "Sainte-Chapelle & Île de la Cité": { booking: { aheadDays: 3, notes: "Timed entry; go on a sunny morning for the glass." } },
+    "Lascaux IV Cave Paintings": { booking: { aheadDays: 7, notes: "Guided timed visits in several languages." } },
+    "Château de Chambord": { booking: { aheadDays: 2, notes: "Timed tickets online in summer." } },
+    "D-Day Beaches & Omaha": { booking: { aheadDays: 7, notes: "Guided minivan tours from Bayeux fill up in summer." } },
+    "Seine River Cruise at Dusk": { addTags: ["romantic"] },
+    "Èze Village & Nietzsche Path": { addTags: ["photogenic", "romantic"] },
+    "Étretat Cliffs": { addTags: ["photogenic"] },
+    "Monet's Garden at Giverny": { bestMonths: [4, 5, 6, 7, 8, 9, 10] },
+    "Strasbourg Christmas Market": { bestMonths: [11, 12] },
+  },
+};

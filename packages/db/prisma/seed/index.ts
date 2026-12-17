@@ -3,6 +3,7 @@ import { countrySeeds } from "./countries/index";
 import type { CountrySeed } from "./lib/types";
 import { enrichExperience, timezoneFor, COUNTRY_TIMEZONES } from "./lib/enrich";
 import { EXTRA_EXPERIENCES } from "./lib/details";
+import { MORE_EXPERIENCES } from "./countries/more";
 
 const prisma = new PrismaClient();
 
@@ -62,7 +63,11 @@ async function seedCountry(seed: CountrySeed, tagIds: Map<string, string>): Prom
 
   // Upsert experiences by (country, name) so their ids stay stable across
   // re-seeds: saved itinerary days link to them by id.
-  const experiences = [...seed.experiences, ...(EXTRA_EXPERIENCES[seed.code] ?? [])];
+  const experiences = [
+    ...seed.experiences,
+    ...(EXTRA_EXPERIENCES[seed.code] ?? []),
+    ...(MORE_EXPERIENCES[seed.code] ?? []),
+  ];
   const existing = await prisma.countryExperience.findMany({
     where: { countryId: country.id },
     select: { id: true, name: true },

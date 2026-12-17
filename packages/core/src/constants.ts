@@ -358,16 +358,16 @@ export function codeForCountryName(name: string): string {
  * straight to what the itinerary can use. Users can still type a custom city.
  */
 export const COUNTRY_CITIES: Record<string, string[]> = {
-  IT: ["Rome", "Florence", "Venice", "Milan", "Naples", "Bologna", "Siena", "Verona", "Amalfi", "Palermo", "Como"],
-  FR: ["Paris", "Nice", "Lyon", "Marseille", "Bordeaux", "Avignon", "Reims", "Chamonix", "Carcassonne", "Versailles"],
-  ES: ["Madrid", "Barcelona", "Seville", "Granada", "Málaga", "San Sebastián", "Córdoba", "Ronda", "Logroño"],
-  BR: ["Rio de Janeiro", "Salvador", "São Paulo", "Foz do Iguaçu", "Paraty", "Ouro Preto", "Manaus", "Lençóis", "Barreirinhas", "Fernando de Noronha"],
-  TR: ["Istanbul", "Göreme", "Antalya", "Fethiye", "Pamukkale", "Selçuk", "Gaziantep"],
-  MX: ["Mexico City", "Oaxaca", "Tulum", "Playa del Carmen", "Guanajuato", "San Miguel de Allende", "Puebla", "Valladolid", "Cozumel"],
-  JP: ["Tokyo", "Kyoto", "Osaka", "Hiroshima", "Nara", "Hakone", "Sapporo", "Niseko", "Fujiyoshida"],
-  GR: ["Athens", "Santorini", "Mykonos", "Heraklion", "Chania", "Nafplio", "Delphi", "Zakynthos", "Kalambaka"],
-  TH: ["Bangkok", "Chiang Mai", "Phuket", "Krabi", "Ayutthaya", "Kanchanaburi", "Ko Pha-ngan"],
-  PT: ["Lisbon", "Porto", "Sintra", "Lagos", "Cascais", "Évora", "Nazaré"],
+  IT: ["Rome", "Florence", "Venice", "Milan", "Naples", "Bologna", "Siena", "Verona", "Amalfi", "Palermo", "Como", "Taormina", "Matera", "Lecce", "Turin", "Cinque Terre"],
+  FR: ["Paris", "Nice", "Lyon", "Marseille", "Bordeaux", "Avignon", "Reims", "Chamonix", "Carcassonne", "Versailles", "Strasbourg", "Annecy", "Amboise", "Bayeux", "Aix-en-Provence"],
+  ES: ["Madrid", "Barcelona", "Seville", "Granada", "Málaga", "San Sebastián", "Córdoba", "Ronda", "Logroño", "Valencia", "Bilbao", "Toledo", "Palma", "Cádiz"],
+  BR: ["Rio de Janeiro", "Salvador", "São Paulo", "Foz do Iguaçu", "Paraty", "Ouro Preto", "Manaus", "Lençóis", "Barreirinhas", "Fernando de Noronha", "Florianópolis", "Recife", "Jericoacoara", "Bonito"],
+  TR: ["Istanbul", "Göreme", "Antalya", "Fethiye", "Pamukkale", "Selçuk", "Gaziantep", "Bodrum", "Kaş", "Izmir"],
+  MX: ["Mexico City", "Oaxaca", "Tulum", "Playa del Carmen", "Guanajuato", "San Miguel de Allende", "Puebla", "Valladolid", "Cozumel", "Mérida", "Bacalar", "San Cristóbal", "Puerto Vallarta", "Guadalajara"],
+  JP: ["Tokyo", "Kyoto", "Osaka", "Hiroshima", "Nara", "Hakone", "Sapporo", "Niseko", "Fujiyoshida", "Kanazawa", "Takayama", "Fukuoka", "Nikko", "Naha"],
+  GR: ["Athens", "Santorini", "Mykonos", "Heraklion", "Chania", "Nafplio", "Delphi", "Zakynthos", "Kalambaka", "Naxos", "Paros", "Milos", "Rhodes", "Corfu", "Thessaloniki"],
+  TH: ["Bangkok", "Chiang Mai", "Phuket", "Krabi", "Ayutthaya", "Kanchanaburi", "Ko Pha-ngan", "Chiang Rai", "Koh Samui", "Koh Tao", "Koh Lanta", "Pai"],
+  PT: ["Lisbon", "Porto", "Sintra", "Lagos", "Cascais", "Évora", "Nazaré", "Faro", "Coimbra", "Funchal", "Ponta Delgada", "Óbidos"],
 };
 
 export function majorCities(code: string): string[] {
