@@ -184,6 +184,9 @@ importers:
       '@via/db':
         specifier: workspace:*
         version: link:../db
+      '@via/ml':
+        specifier: workspace:*
+        version: link:../ml
     devDependencies:
       '@types/node':
         specifier: ^20

@@ -8,6 +8,7 @@ import { dbToTripInput } from "@via/db/trip-mapping";
 import { cachedGroundingContext } from "@via/integrations/cache";
 import { dismissOptionSets, saveOptions } from "@via/db/options";
 import { planCard, planOptions, storablePlan } from "@via/ml/options";
+import { summarizeOptions } from "@via/integrations/option-summary";
 
 export const dynamic = "force-dynamic";
 
@@ -55,8 +56,10 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     }
     const shown = order.map((i) => options[i]);
 
+    const cards = shown.map((o) => planCard(o.plan, prefs));
     const requestId = randomUUID();
-    const ids = await saveOptions({
+    // One cheap Haiku call for all cards (fact lines if it's off or slow), alongside the save.
+    const [ids, { lines }] = await Promise.all([saveOptions({
       tripId: params.id,
       userId,
       requestId,
@@ -67,11 +70,11 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         plan: JSON.parse(JSON.stringify(storablePlan(o.plan))),
         shownPosition: position,
       })),
-    });
+    }), summarizeOptions(cards, { userId, tripId: params.id })]);
 
     return NextResponse.json({
       requestId,
-      options: shown.map((o, i) => ({ id: ids[i], card: planCard(o.plan, prefs) })),
+      options: shown.map((o, i) => ({ id: ids[i], card: cards[i], summary: lines[i] ?? null })),
     });
   } catch (err) {
     if (err instanceof HttpError) return NextResponse.json({ error: err.message }, { status: err.status });

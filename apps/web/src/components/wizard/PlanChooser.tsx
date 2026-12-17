@@ -9,6 +9,8 @@ import { countryImage } from "@via/core/country-images";
 export interface ShownOption {
   id: string;
   card: PlanCard;
+  /** One line on what sets this route apart from the others. */
+  summary?: string | null;
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -50,7 +52,7 @@ export function PlanChooser({
         </p>
 
         <div className={`mt-10 grid gap-6 ${options.length >= 3 ? "lg:grid-cols-3" : options.length === 2 ? "md:grid-cols-2" : ""}`}>
-          {options.map(({ id, card }, i) => (
+          {options.map(({ id, card, summary }, i) => (
             <article key={id} className="flex flex-col border border-line" aria-label={`Route ${i + 1}`}>
               <MiniRouteMap
                 stops={card.stops}
@@ -65,6 +67,7 @@ export function PlanChooser({
                     .filter((c, j, all) => j === 0 || all[j - 1] !== c)
                     .join(" → ")}
                 </p>
+                {summary && <p className="mt-2 text-[15px] leading-snug text-graphite-600">{summary}</p>}
 
                 <ol className="mt-5 border-t border-line">
                   {card.stops.map((s, j) => (

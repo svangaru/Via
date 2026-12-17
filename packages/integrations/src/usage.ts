@@ -21,7 +21,7 @@ export interface ApiCallRecord {
   userId?: string | null;
   tripId?: string | null;
   provider: "anthropic";
-  route: "generate" | "regen_day";
+  route: "generate" | "regen_day" | "route_summary";
   model: string;
   usage: TokenUsage;
   costUsdMicros: number;

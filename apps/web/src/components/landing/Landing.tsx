@@ -141,7 +141,7 @@ export function Landing() {
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-4 px-6 py-10 text-sm text-graphite-500 md:px-10">
           <Logo className="!text-xl" />
-          <span>Built with Next.js and Supabase</span>
+          <span>Built by Sri Vangaru</span>
         </div>
       </footer>
     </div>

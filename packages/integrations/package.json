@@ -16,7 +16,8 @@
     "@upstash/ratelimit": "^2.2.4",
     "@upstash/redis": "^1.41.1",
     "@via/core": "workspace:*",
-    "@via/db": "workspace:*"
+    "@via/db": "workspace:*",
+    "@via/ml": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^20",
