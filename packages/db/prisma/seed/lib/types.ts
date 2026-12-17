@@ -18,18 +18,6 @@ export interface ExperienceSeed {
   accessibility?: number;
 }
 
-export interface EventSeed {
-  name: string;
-  city: string;
-  /** ISO YYYY-MM-DD. */
-  start: string;
-  end: string;
-  cost: number;
-  source: string;
-  desc: string;
-  category?: string;
-}
-
 export interface CountrySeed {
   code: string; // ISO 3166-1 alpha-2
   name: string;
@@ -43,5 +31,4 @@ export interface CountrySeed {
   visaOnArrival: string[];
   bestMonths: number[]; // 1-12
   experiences: ExperienceSeed[];
-  events?: EventSeed[];
 }

@@ -78,6 +78,8 @@ export interface EventContext {
   starts_at?: string | null;
   /** IANA zone of the venue. */
   timezone?: string;
+  /** False when the dates are an estimate (lunar or not yet announced). */
+  confirmed?: boolean;
 }
 
 export type GenerationEngine = "mock" | "live";

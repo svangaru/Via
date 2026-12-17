@@ -28,9 +28,4 @@ export const mexico: CountrySeed = {
     { category: "nightlife", name: "Playa del Carmen Quinta", city: "Playa del Carmen", lat: 20.6296, lng: -87.0739, cost: 40, hours: 4, pop: 8.2, desc: "Beach clubs and rooftop bars along Fifth Avenue." },
     { category: "food", name: "Puebla Cuisine & Talavera", city: "Puebla", lat: 19.0414, lng: -98.2063, cost: 35, hours: 4, pop: 8.4, desc: "Mole poblano and chiles en nogada in the birthplace of both." },
   ],
-  events: [
-    { name: "Día de los Muertos", city: "Oaxaca", start: "2026-10-31", end: "2026-11-02", cost: 0, source: "tourism-board:oaxaca", desc: "Marigold altars, candlelit cemeteries, and parades for the Day of the Dead." },
-    { name: "Guelaguetza Festival", city: "Oaxaca", start: "2026-07-20", end: "2026-07-27", cost: 25, source: "eventbrite", category: "food_festival", desc: "Indigenous dance, costume, and food from across Oaxaca's regions." },
-    { name: "Cervantino Festival", city: "Guanajuato", start: "2026-10-07", end: "2026-10-25", cost: 30, source: "eventbrite", category: "music", desc: "Latin America's biggest arts festival fills Guanajuato's plazas." },
-  ],
 };

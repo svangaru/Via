@@ -4,8 +4,17 @@ import type { CountrySeed } from "./lib/types";
 import { enrichExperience, timezoneFor, COUNTRY_TIMEZONES } from "./lib/enrich";
 import { EXTRA_EXPERIENCES } from "./lib/details";
 import { MORE_EXPERIENCES } from "./countries/more";
+import { FESTIVALS } from "./lib/festivals";
+import { upcomingOccurrences } from "@via/core/festivals";
 
-const prisma = new PrismaClient();
+// The direct connection when there is one: a long run of sequential queries
+// over the pooler can stall on a dropped connection (Dec 17, 2026: hung 11 h).
+/** SEED_EVENTS_ONLY=1 rewrites the festival calendar without touching places. */
+const EVENTS_ONLY = Boolean(process.env.SEED_EVENTS_ONLY);
+
+const prisma = new PrismaClient(
+  process.env.DIRECT_URL ? { datasources: { db: { url: process.env.DIRECT_URL } } } : undefined,
+);
 
 /**
  * Seeds each country: upserts the master row, ensures a dedicated partition of
@@ -61,6 +70,70 @@ async function seedCountry(seed: CountrySeed, tagIds: Map<string, string>): Prom
   // policy closes that. Reads go through country_experiences and its policies.
   await prisma.$executeRawUnsafe(`ALTER TABLE "${partition}" ENABLE ROW LEVEL SECURITY`);
 
+  const placeCount = EVENTS_ONLY ? 0 : await seedPlaces(seed, country.id, tagIds);
+
+  // The festival calendar owns every event except Ticketmaster's (Phase 4,
+  // deferred): rewritten each run, for this year and next, from the date rules
+  // (itinerary links to old rows cascade away).
+  await prisma.liveEvent.deleteMany({
+    where: { countryId: country.id, NOT: { source: { startsWith: "ticketmaster" } } },
+  });
+  const today = new Date().toISOString().slice(0, 10);
+  const events = (FESTIVALS[seed.code] ?? []).flatMap((f) =>
+    upcomingOccurrences(f.rule, today).map((o) => ({
+      countryId: country.id,
+      name: f.name,
+      city: f.city,
+      category: f.category,
+      startDate: new Date(o.start),
+      endDate: new Date(o.end),
+      description: f.desc,
+      estimatedCostUsd: f.cost,
+      source: "festival-calendar",
+      isVerified: f.confirmed !== false,
+      timezone: timezoneFor(seed.code, f.city),
+    })),
+  );
+  if (events.length) await prisma.liveEvent.createMany({ data: events });
+
+  console.log(
+    `✓ ${seed.name} (${seed.code}): ${EVENTS_ONLY ? "places skipped" : `${placeCount} experiences`}, ${events.length} festival dates`,
+  );
+}
+
+async function main() {
+  console.log(`🌍 Seeding ${countrySeeds.length} countries…`);
+  const TAGS = [
+    ["romantic", "Romantic"],
+    ["hidden-gem", "Hidden gem"],
+    ["iconic", "Iconic"],
+    ["photogenic", "Photogenic"],
+    ["local-favorite", "Local favorite"],
+  ] as const;
+  const tagIds = new Map<string, string>();
+  for (const [slug, label] of TAGS) {
+    const t = await prisma.tag.upsert({ where: { slug }, update: { label }, create: { slug, label } });
+    tagIds.set(slug, t.id);
+  }
+  // SEED_COUNTRIES=FR,ES seeds only those countries (tags are always upserted).
+  const only = process.env.SEED_COUNTRIES?.split(",").map((c) => c.trim().toUpperCase()).filter(Boolean);
+  for (const seed of countrySeeds.filter((c) => !only?.length || only.includes(c.code.toUpperCase()))) {
+    await seedCountry(seed, tagIds);
+  }
+  console.log("🌍 Seed complete!");
+}
+
+main()
+  .catch((e) => {
+    console.error(e);
+    process.exit(1);
+  })
+  .finally(async () => {
+    await prisma.$disconnect();
+  });
+
+/** Upserts a country's places and their tags, and drops places no longer in the seed. */
+async function seedPlaces(seed: CountrySeed, countryId: string, tagIds: Map<string, string>): Promise<number> {
   // Upsert experiences by (country, name) so their ids stay stable across
   // re-seeds: saved itinerary days link to them by id.
   const experiences = [
@@ -69,7 +142,7 @@ async function seedCountry(seed: CountrySeed, tagIds: Map<string, string>): Prom
     ...(MORE_EXPERIENCES[seed.code] ?? []),
   ];
   const existing = await prisma.countryExperience.findMany({
-    where: { countryId: country.id },
+    where: { countryId },
     select: { id: true, name: true },
   });
   const idByName = new Map(existing.map((e) => [e.name, e.id]));
@@ -107,19 +180,19 @@ async function seedCountry(seed: CountrySeed, tagIds: Map<string, string>): Prom
     const id = idByName.get(e.name);
     const row = id
       ? await prisma.countryExperience.update({
-          where: { id_countryId: { id, countryId: country.id } },
+          where: { id_countryId: { id, countryId } },
           data,
           select: { id: true },
         })
       : await prisma.countryExperience.create({
-          data: { ...data, countryId: country.id },
+          data: { ...data, countryId },
           select: { id: true },
         });
 
     await prisma.experienceTag.deleteMany({ where: { experienceId: row.id } });
     if (x.tags.length) {
       await prisma.experienceTag.createMany({
-        data: x.tags.map((slug) => ({ experienceId: row.id, countryId: country.id, tagId: tagIds.get(slug)! })),
+        data: x.tags.map((slug) => ({ experienceId: row.id, countryId, tagId: tagIds.get(slug)! })),
       });
     }
   }
@@ -128,58 +201,7 @@ async function seedCountry(seed: CountrySeed, tagIds: Map<string, string>): Prom
   const keep = new Set(experiences.map((e) => e.name));
   const stale = existing.filter((e) => !keep.has(e.name)).map((e) => e.id);
   if (stale.length) {
-    await prisma.countryExperience.deleteMany({ where: { countryId: country.id, id: { in: stale } } });
+    await prisma.countryExperience.deleteMany({ where: { countryId, id: { in: stale } } });
   }
-
-  // Sample events are replaced wholesale (itinerary links cascade).
-  await prisma.liveEvent.deleteMany({ where: { countryId: country.id, source: { in: (seed.events ?? []).map((ev) => ev.source) } } });
-  for (const ev of seed.events ?? []) {
-    await prisma.liveEvent.create({
-      data: {
-        countryId: country.id,
-        name: ev.name,
-        city: ev.city,
-        category: ev.category ?? "event",
-        startDate: new Date(ev.start),
-        endDate: new Date(ev.end),
-        description: ev.desc,
-        estimatedCostUsd: ev.cost,
-        source: ev.source,
-        timezone: timezoneFor(seed.code, ev.city),
-      },
-    });
-  }
-
-  console.log(
-    `✓ ${seed.name} (${seed.code}): ${experiences.length} experiences, ${seed.events?.length ?? 0} events`,
-  );
+  return experiences.length;
 }
-
-async function main() {
-  console.log(`🌍 Seeding ${countrySeeds.length} countries…`);
-  const TAGS = [
-    ["romantic", "Romantic"],
-    ["hidden-gem", "Hidden gem"],
-    ["iconic", "Iconic"],
-    ["photogenic", "Photogenic"],
-    ["local-favorite", "Local favorite"],
-  ] as const;
-  const tagIds = new Map<string, string>();
-  for (const [slug, label] of TAGS) {
-    const t = await prisma.tag.upsert({ where: { slug }, update: { label }, create: { slug, label } });
-    tagIds.set(slug, t.id);
-  }
-  for (const seed of countrySeeds) {
-    await seedCountry(seed, tagIds);
-  }
-  console.log("🌍 Seed complete!");
-}
-
-main()
-  .catch((e) => {
-    console.error(e);
-    process.exit(1);
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });

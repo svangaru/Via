@@ -29,9 +29,4 @@ export const france: CountrySeed = {
     { category: "cultural", name: "Bordeaux Wine & Cité du Vin", city: "Bordeaux", lat: 44.8625, lng: -0.5503, cost: 50, hours: 4, pop: 8.5, desc: "The wine museum, then tastings of left-bank reds along the Garonne." },
     { category: "city", name: "Carcassonne Medieval City", city: "Carcassonne", lat: 43.2061, lng: 2.3639, cost: 18, hours: 3, pop: 8.4, desc: "Walk the double-walled ramparts of Europe's largest intact medieval fortress." },
   ],
-  events: [
-    { name: "Fête de la Musique", city: "Paris", start: "2026-06-21", end: "2026-06-21", cost: 0, source: "tourism-board:paris", category: "music", desc: "Free music takes over every street and square across France for one night." },
-    { name: "Cannes Film Festival", city: "Cannes", start: "2026-05-12", end: "2026-05-23", cost: 0, source: "eventbrite", desc: "The Croisette fills with premieres, stars, and red-carpet crowds." },
-    { name: "Bastille Day Fireworks", city: "Paris", start: "2026-07-14", end: "2026-07-14", cost: 0, source: "tourism-board:paris", desc: "Fireworks over the Eiffel Tower after the Champs-Élysées parade." },
-  ],
 };

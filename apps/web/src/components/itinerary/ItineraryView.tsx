@@ -167,6 +167,7 @@ export function ItineraryView({
                   <li key={e.id} className="flex justify-between gap-4 py-3 text-[15px]">
                     <span>
                       {e.name} <span className="text-graphite-500">· {e.city}</span>
+                      {e.confirmed === false && <span className="ml-2 text-[13px] text-graphite-500">(dates to confirm)</span>}
                     </span>
                     <span className="shrink-0 font-mono text-[13px] text-graphite-500">
                       {e.starts_at && e.timezone

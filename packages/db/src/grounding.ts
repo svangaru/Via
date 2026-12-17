@@ -63,6 +63,7 @@ export async function loadEvents(countryCodes: string[], startDate: string, endD
     description: e.description ?? "",
     starts_at: e.startsAt ? e.startsAt.toISOString() : null,
     timezone: e.timezone,
+    confirmed: e.isVerified,
   }));
 }
 

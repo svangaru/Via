@@ -29,8 +29,4 @@ export const turkey: CountrySeed = {
     { category: "adventure", name: "Saklıkent Gorge", city: "Fethiye", lat: 36.4922, lng: 29.3886, cost: 25, hours: 4, pop: 8.2, desc: "Wade through icy meltwater into an 18km canyon barely two metres wide." },
     { category: "food", name: "Gaziantep Baklava & Kebab", city: "Gaziantep", lat: 37.0662, lng: 37.3833, cost: 30, hours: 3, pop: 8.3, desc: "Pistachio baklava and fiery kebabs in Türkiye's UNESCO city of gastronomy." },
   ],
-  events: [
-    { name: "Istanbul Tulip Festival", city: "Istanbul", start: "2026-04-01", end: "2026-04-30", cost: 0, source: "tourism-board:istanbul", desc: "Millions of tulips bloom across Emirgan Park and the city's gardens." },
-    { name: "Cappadox Festival", city: "Göreme", start: "2026-06-18", end: "2026-06-21", cost: 60, source: "eventbrite", category: "music", desc: "Music, art, and outdoor walks among the valleys of Cappadocia." },
-  ],
 };

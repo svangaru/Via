@@ -29,9 +29,4 @@ export const japan: CountrySeed = {
     { category: "food", name: "Kaiseki Dinner", city: "Kyoto", lat: 35.0036, lng: 135.7681, cost: 130, hours: 2.5, pop: 8.6, desc: "A multi-course seasonal tasting menu, Japan's haute cuisine." },
     { category: "nightlife", name: "Golden Gai Bar Hop", city: "Tokyo", lat: 35.6938, lng: 139.7045, cost: 45, hours: 3, pop: 8.4, desc: "Tiny six-seat bars stacked in a warren of post-war Shinjuku lanes." },
   ],
-  events: [
-    { name: "Cherry Blossom Season", city: "Tokyo", start: "2026-03-25", end: "2026-04-07", cost: 0, source: "tourism-board:japan", desc: "Hanami picnics under sakura in Ueno and along the Meguro River." },
-    { name: "Gion Matsuri", city: "Kyoto", start: "2026-07-17", end: "2026-07-24", cost: 0, source: "tourism-board:kyoto", desc: "Towering float processions in Kyoto's grandest summer festival." },
-    { name: "Sapporo Snow Festival", city: "Sapporo", start: "2026-02-04", end: "2026-02-11", cost: 0, source: "eventbrite", desc: "Giant ice and snow sculptures across Odori Park." },
-  ],
 };

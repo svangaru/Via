@@ -38,12 +38,4 @@ export const italy: CountrySeed = {
     { category: "photography", name: "Val d'Orcia at Dawn", city: "Siena", lat: 43.06, lng: 11.69, cost: 0, hours: 3, pop: 9.1, desc: "Cypress lanes, rolling wheat, morning fog — Tuscany's most photographed valley." },
     { category: "wellness", name: "Tuscan Thermal Spa", city: "Montecatini", lat: 43.88, lng: 10.77, cost: 65, hours: 4, pop: 8.0, desc: "Art-nouveau terme: thermal pools, steam grottoes, and a very long lunch after." },
   ],
-  events: [
-    { name: "Calcio Storico Final", city: "Florence", start: "2026-06-24", end: "2026-06-24", cost: 30, source: "tourism-board:firenze", desc: "Renaissance-costume historic football in Piazza Santa Croce." },
-    { name: "Arena di Verona Opera Festival", city: "Verona", start: "2026-06-12", end: "2026-09-05", cost: 60, source: "eventbrite", desc: "Nightly opera in the Roman arena all summer." },
-    { name: "Luminara di San Ranieri", city: "Pisa", start: "2026-06-16", end: "2026-06-16", cost: 0, source: "tourism-board:pisa", desc: "70,000 candles light the Arno riverfront for one night." },
-    { name: "Umbria Jazz Festival", city: "Perugia", start: "2026-07-10", end: "2026-07-19", cost: 40, source: "residentadvisor", desc: "Ten days of jazz across Perugia's old town." },
-    { name: "Ravello Festival Opening", city: "Amalfi", start: "2026-06-28", end: "2026-08-30", cost: 45, source: "eventbrite", desc: "Symphonies on a terrace 350m above the Tyrrhenian Sea." },
-    { name: "Taormina Film Fest", city: "Sicily", start: "2026-06-13", end: "2026-06-19", cost: 25, source: "eventbrite", desc: "Screenings in the ancient Greek theatre with Etna behind the screen." },
-  ],
 };

@@ -28,8 +28,4 @@ export const portugal: CountrySeed = {
     { category: "adventure", name: "Nazaré Big-Wave Viewpoint", city: "Nazaré", lat: 39.6025, lng: -9.0859, cost: 0, hours: 3, pop: 8.5, desc: "The lighthouse fort above the canyon that produces the planet's biggest surf." },
     { category: "cultural", name: "Évora & Chapel of Bones", city: "Évora", lat: 38.5714, lng: -7.9135, cost: 8, hours: 4, pop: 8.2, desc: "A Roman temple and a chapel lined with monks' bones in the Alentejo." },
   ],
-  events: [
-    { name: "Festa de São João", city: "Porto", start: "2026-06-23", end: "2026-06-24", cost: 0, source: "tourism-board:porto", desc: "All-night street party with grilled sardines and plastic hammers." },
-    { name: "NOS Alive Festival", city: "Lisbon", start: "2026-07-09", end: "2026-07-11", cost: 75, source: "eventbrite", category: "music", desc: "Major international acts on the riverfront at Algés." },
-  ],
 };

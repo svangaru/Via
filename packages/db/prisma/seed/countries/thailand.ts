@@ -28,9 +28,4 @@ export const thailand: CountrySeed = {
     { category: "scenic", name: "Ayutthaya Ruins", city: "Ayutthaya", lat: 14.3692, lng: 100.5877, cost: 12, hours: 5, pop: 8.6, desc: "The Buddha head wrapped in tree roots among a former capital's brick temples." },
     { category: "nightlife", name: "Full Moon Party", city: "Ko Pha-ngan", lat: 9.6783, lng: 100.0561, cost: 20, hours: 5, pop: 8.0, desc: "Beachfront all-night party under the full moon on Haad Rin." },
   ],
-  events: [
-    { name: "Songkran Water Festival", city: "Chiang Mai", start: "2026-04-13", end: "2026-04-15", cost: 0, source: "tourism-board:thailand", desc: "City-wide water fights for the Thai New Year." },
-    { name: "Yi Peng Lantern Festival", city: "Chiang Mai", start: "2026-11-24", end: "2026-11-25", cost: 0, source: "eventbrite", desc: "Thousands of paper lanterns released into the night sky." },
-    { name: "Loy Krathong", city: "Bangkok", start: "2026-11-24", end: "2026-11-25", cost: 0, source: "tourism-board:thailand", desc: "Candlelit floats set adrift on rivers and canals nationwide." },
-  ],
 };

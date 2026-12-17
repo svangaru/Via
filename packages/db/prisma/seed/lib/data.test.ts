@@ -4,6 +4,8 @@ import { CATEGORY_TO_PREF } from "@via/core/constants";
 import { countrySeeds } from "../countries";
 import { MORE_DETAILS, MORE_EXPERIENCES } from "../countries/more";
 import { DETAILS, EXTRA_EXPERIENCES } from "./details";
+import { FESTIVALS } from "./festivals";
+import { upcomingOccurrences } from "@via/core/festivals";
 
 const all = countrySeeds.map((c) => ({
   code: c.code,
@@ -47,5 +49,22 @@ describe("seed data", () => {
     const names = new Set(all.flatMap((c) => c.places.map((p) => p.name)));
     const orphans = [...Object.keys(DETAILS), ...Object.keys(MORE_DETAILS)].filter((n) => !names.has(n));
     expect(orphans).toEqual([]);
+  });
+});
+
+describe("festival calendar", () => {
+  it("only uses cities that have places, with no semicolons, and dates for the coming year", () => {
+    const cities = new Map(all.map((c) => [c.code, new Set(c.places.map((p) => p.city))]));
+    const problems: string[] = [];
+    for (const [code, festivals] of Object.entries(FESTIVALS)) {
+      for (const f of festivals) {
+        if (!cities.get(code)?.has(f.city)) problems.push(`${code} ${f.name}: no places in ${f.city}`);
+        if (f.desc.includes(";") || f.name.includes(";")) problems.push(`${f.name}: semicolon`);
+        if (!upcomingOccurrences(f.rule, "2027-01-01", 1).length && f.rule.kind !== "dates")
+          problems.push(`${f.name}: no 2027 date`);
+      }
+    }
+    expect(problems).toEqual([]);
+    expect(Object.keys(FESTIVALS).sort()).toEqual(all.map((c) => c.code).sort());
   });
 });

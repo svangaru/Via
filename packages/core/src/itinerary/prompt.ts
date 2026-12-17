@@ -33,7 +33,7 @@ How to use the plan:
 - "(continues)" means the morning place takes most of the day: write the afternoon as more time there or a light follow-on nearby.
 - Arrival and departure days are light. Nothing goes after the flight home except "On your way home".
 - Travel days: put the journey in transport_from_previous ({"mode","duration","cost_usd","booking_note"}) and keep the rest of that day near the station or hotel.
-- Weave in a listed event only when its city and dates match the day.
+- Weave in a listed event only when its city and dates match the day. For an event marked dates_unconfirmed, say in that slot's tips to check the dates before booking around it.
 
 Rules for every day:
 - Costs in USD per person, scaled to the traveler's daily budget. daily_total_cost_usd is the three slots plus the night's stay plus any travel that day.
@@ -97,7 +97,14 @@ export function buildItineraryPrompt(
   const countryNames = trip.countries.map((c) => countryFlavor(c).name).join(", ");
   const endCity = trip.returnTrip ? trip.startCity : trip.endCity || trip.startCity;
 
-  const eventsCtx = events.map((e) => ({ name: e.name, city: e.city, start: e.start, end: e.end, cost_usd: e.cost_usd }));
+  const eventsCtx = events.map((e) => ({
+    name: e.name,
+    city: e.city,
+    start: e.start,
+    end: e.end,
+    cost_usd: e.cost_usd,
+    ...(e.confirmed === false ? { dates_unconfirmed: true } : {}),
+  }));
 
   const lines = [
     count === totalDays

@@ -29,9 +29,4 @@ export const spain: CountrySeed = {
     { category: "photography", name: "Ronda Clifftop Town", city: "Ronda", lat: 36.7423, lng: -5.1664, cost: 0, hours: 3, pop: 8.8, desc: "The Puente Nuevo bridge spanning a 120m gorge that splits the white town." },
     { category: "scenic", name: "Montserrat Monastery", city: "Montserrat", lat: 41.5949, lng: 1.8376, cost: 25, hours: 5, pop: 8.6, desc: "Cable car to a monastery wedged in surreal serrated peaks near Barcelona." },
   ],
-  events: [
-    { name: "La Tomatina", city: "Valencia", start: "2026-08-26", end: "2026-08-26", cost: 12, source: "eventbrite", desc: "The world's biggest tomato fight in the streets of Buñol near Valencia." },
-    { name: "San Fermín Running of the Bulls", city: "Pamplona", start: "2026-07-06", end: "2026-07-14", cost: 0, source: "tourism-board:navarra", desc: "Nine days of bull-runs, processions, and all-night fiesta in Pamplona." },
-    { name: "Feria de Abril", city: "Seville", start: "2026-04-21", end: "2026-04-26", cost: 0, source: "tourism-board:sevilla", category: "food_festival", desc: "Sevillanas, flamenco dresses, and casetas along the fairground." },
-  ],
 };

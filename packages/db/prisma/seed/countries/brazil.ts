@@ -30,10 +30,4 @@ export const brazil: CountrySeed = {
     { category: "cultural", name: "Ouro Preto Baroque Churches", city: "Ouro Preto", lat: -20.3856, lng: -43.5035, cost: 10, hours: 4, pop: 8.4, desc: "Gold-rush hill town of Aleijadinho's carved soapstone and gold-leaf churches." },
     { category: "hike", name: "Chapada Diamantina Waterfall Hike", city: "Lençóis", lat: -12.6006, lng: -41.475, cost: 30, hours: 7, pop: 8.5, desc: "Table mountains, caves and the 340 m Fumaça waterfall that blows back up in the wind." },
   ],
-  events: [
-    { name: "Réveillon at Copacabana", city: "Rio de Janeiro", start: "2026-12-31", end: "2027-01-01", cost: 0, source: "tourism-board:rio", category: "event", desc: "Millions in white on the sand for New Year's Eve fireworks over the bay." },
-    { name: "Rio Carnival", city: "Rio de Janeiro", start: "2027-02-05", end: "2027-02-10", cost: 0, source: "tourism-board:rio-carnival", category: "music", desc: "Street blocos all over the city. Samba school parades at the Sambadrome need tickets." },
-    { name: "Salvador Carnival", city: "Salvador", start: "2027-02-04", end: "2027-02-10", cost: 0, source: "tourism-board:salvador", category: "music", desc: "Trios elétricos, giant sound trucks, roll through the streets with axé bands on top." },
-    { name: "Parintins Folklore Festival", city: "Parintins", start: "2027-06-25", end: "2027-06-27", cost: 40, source: "tourism-board:parintins", category: "event", desc: "Rival Boi Bumbá teams Garantido and Caprichoso face off on an Amazon river island." },
-  ],
 };

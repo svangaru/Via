@@ -28,8 +28,4 @@ export const greece: CountrySeed = {
     { category: "food", name: "Cretan Cooking & Raki", city: "Chania", lat: 35.5138, lng: 24.018, cost: 65, hours: 4, pop: 8.4, desc: "Farm-to-table Cretan dishes and raki in a Venetian-harbour town." },
     { category: "scenic", name: "Nafplio Old Town & Palamidi", city: "Nafplio", lat: 37.5681, lng: 22.8027, cost: 8, hours: 4, pop: 8.3, desc: "999 steps to a Venetian fortress over Greece's prettiest seaside town." },
   ],
-  events: [
-    { name: "Athens & Epidaurus Festival", city: "Athens", start: "2026-06-01", end: "2026-08-15", cost: 35, source: "eventbrite", category: "concert", desc: "Theatre and music in the ancient Odeon of Herodes Atticus." },
-    { name: "Ochi Day Celebrations", city: "Athens", start: "2026-10-28", end: "2026-10-28", cost: 0, source: "tourism-board:greece", desc: "National-day parades and flag-draped streets nationwide." },
-  ],
 };
