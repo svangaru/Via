@@ -31,12 +31,21 @@ describe("parseSummaries", () => {
     expect(parseSummaries('```json\n["A", " B  c ", "D"]\n```', 3)).toEqual(["A", "B c", "D"]);
   });
 
+  it("puts keyed lines on the right cards whatever order they come in", () => {
+    expect(parseSummaries('{"2": "B", "3": "C", "1": "A"}', 3)).toEqual(["A", "B", "C"]);
+    expect(parseSummaries('{"1": "A", "3": "C"}', 3)).toBeNull();
+  });
+
   it("drops route-number openers", () => {
-    expect(parseSummaries('["Route 1 is the only one with Pamukkale", "Route 2: one base", "This route stays put"]', 3)).toEqual([
+    expect(parseSummaries('["Route 1 is the only one with Pamukkale", "Route 2: one city", "This route stays put"]', 3)).toEqual([
       "The only one with Pamukkale",
-      "One base",
+      "One city",
       "Stays put",
     ]);
+  });
+
+  it("turns colons and semicolons into commas", () => {
+    expect(parseSummaries('["Two cities: Rome and Florence; slow pace"]', 1)).toEqual(["Two cities, Rome and Florence, slow pace"]);
   });
 
   it("rejects the wrong count, empty lines and non-arrays", () => {
@@ -56,13 +65,13 @@ describe("parseSummaries", () => {
 describe("fallbackSummaries", () => {
   it("says what each card has most or least of", () => {
     const [a, b, c] = fallbackSummaries([fewer, balanced, more]);
-    expect(a).toBe("Fewest moves: 2 bases, longest in Rome; least time travelling");
-    expect(b).toMatch(/^3 bases/);
-    expect(c).toBe("Most ground covered: 4 bases; the only one with Bologna");
+    expect(a).toBe("Fewest moves with 2 cities, longest in Rome, least time travelling");
+    expect(b).toMatch(/^3 cities/);
+    expect(c).toBe("Most ground covered with 4 cities, the only one with Bologna");
   });
 
   it("handles a single card", () => {
-    expect(fallbackSummaries([card([stop("Rome", 7)])])).toEqual(["One base, 7 nights in Rome"]);
+    expect(fallbackSummaries([card([stop("Rome", 7)])])).toEqual(["7 nights in Rome and nowhere else"]);
   });
 });
 
@@ -71,6 +80,7 @@ describe("summaryPrompt", () => {
     const p = summaryPrompt([fewer, balanced, more]);
     expect(p).toContain("Route 3: Rome -> Florence -> Bologna -> Venice");
     expect(p).toContain("Colosseum");
-    expect(p).toContain("JSON array of 3 strings");
+    expect(p).toContain("all 3 routes");
+    expect(p).toContain("8 days (7 nights)");
   });
 });
