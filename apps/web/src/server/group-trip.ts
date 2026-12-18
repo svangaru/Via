@@ -3,6 +3,15 @@ import { prisma } from "@via/db/client";
 import type { SwapSuggestion } from "@via/core/weather-swap";
 import type { BookByReminder } from "@via/core/itinerary/booking";
 import { loadTripAlerts } from "./trip-alerts";
+import {
+  BUDGET_LEVEL_KEYS,
+  affordableLevel,
+  budgetLevelInfo,
+  isBudgetLevel,
+  levelTripUsd,
+  tripBudgetLevel,
+  type BudgetLevel,
+} from "@via/core/budget-level";
 import { loadActiveItinerary } from "@via/db/persist";
 import { addDays, daysBetween, todayIso, toIsoDate } from "@via/core/dates";
 import { GLOBE_COUNTRIES, countryFlavor, defaultCity } from "@via/core/constants";
@@ -201,6 +210,20 @@ export interface GroupView {
     closesAt: string | null;
   } | null;
   hasItinerary: boolean;
+  /** Budget levels: mine, what the group can afford, the organizer's pick and a per-person estimate. */
+  budget: {
+    mine: BudgetLevel | null;
+    affordable: BudgetLevel | null;
+    /** The organizer's pick (null = the affordable level). */
+    chosen: BudgetLevel | null;
+    /** What the planner uses. */
+    level: BudgetLevel | null;
+    answered: number;
+    people: number;
+    /** Per person at the trip's level, once the dates are picked (no flights). */
+    perPersonUsd: number | null;
+    days: number | null;
+  };
   /** Weather swaps waiting for an answer and places to book soon (once there's a plan). */
   alerts: { swaps: (SwapSuggestion & { dayNumber: number })[]; bookBy: BookByReminder[] } | null;
   myCost: PersonCost | null;
@@ -220,7 +243,7 @@ export async function loadGroupView(userId: string, tripId: string): Promise<Gro
   const picked = trip.datesPickedAt ? { start: toIsoDate(trip.startDate), end: toIsoDate(trip.endDate) } : null;
   const now = new Date();
 
-  const [full, availRows, flightRows, voteRows, feedRows, me, active, commentRows] = await Promise.all([
+  const [full, availRows, flightRows, voteRows, feedRows, me, active, commentRows, budgetRows] = await Promise.all([
     prisma.trip.findUniqueOrThrow({
       where: { id: tripId },
       select: {
@@ -240,6 +263,7 @@ export async function loadGroupView(userId: string, tripId: string): Promise<Gro
       take: 200,
       select: { id: true, userId: true, body: true, createdAt: true, user: { select: { name: true, email: true } } },
     }),
+    prisma.tripMemberBudget.findMany({ where: { tripId }, select: { userId: true, level: true } }),
   ]);
 
   const people = [
@@ -391,6 +415,24 @@ export async function loadGroupView(userId: string, tripId: string): Promise<Gro
     routes,
     hasItinerary: !!active,
     alerts,
+    budget: (() => {
+      const valid = budgetRows.filter((b) => people.some((p) => p.id === b.userId) && isBudgetLevel(b.level));
+      const affordable = affordableLevel(valid.map((b) => b.level as BudgetLevel));
+      const chosen = isBudgetLevel(trip.budgetLevel) ? trip.budgetLevel : null;
+      const level = tripBudgetLevel(chosen, affordable);
+      const days = picked ? daysBetween(picked.start, picked.end) : null;
+      const mine = valid.find((b) => b.userId === userId)?.level;
+      return {
+        mine: isBudgetLevel(mine) ? mine : null,
+        affordable,
+        chosen,
+        level,
+        answered: valid.length,
+        people: people.length,
+        perPersonUsd: level && days ? levelTripUsd(level, days) : null,
+        days,
+      };
+    })(),
     myCost,
     feed: feedRows.map((f) => ({ id: f.id, name: displayName(f.user), kind: f.kind, detail: f.detail, createdAt: f.createdAt.toISOString() })),
     comments: commentRows.map((c) => ({ id: c.id, name: displayName(c.user), body: c.body, createdAt: c.createdAt.toISOString(), mine: c.userId === userId })),
@@ -442,6 +484,10 @@ export const groupActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("decideDestination"), country: z.string().length(2).toUpperCase() }),
   /** Organizer: on to the next step now. */
   z.object({ action: z.literal("advance") }),
+  /** Any member: the most they're comfortable spending (null clears it). */
+  z.object({ action: z.literal("myBudget"), level: z.enum(BUDGET_LEVEL_KEYS).nullable() }),
+  /** Organizer: the trip's budget level (null = what the whole group can afford). */
+  z.object({ action: z.literal("tripBudget"), level: z.enum(BUDGET_LEVEL_KEYS).nullable() }),
   /** Any member: their home airport (saved on their profile) and their own flights. */
   z.object({
     action: z.literal("flights"),
@@ -454,6 +500,29 @@ export const groupActionSchema = z.discriminatedUnion("action", [
   }),
 ]);
 export type GroupAction = z.infer<typeof groupActionSchema>;
+
+/** What the whole group can afford: the lowest level any member picked. */
+export async function groupAffordableLevel(tripId: string): Promise<BudgetLevel | null> {
+  const rows = await prisma.tripMemberBudget.findMany({ where: { tripId }, select: { level: true } });
+  return affordableLevel(rows.map((r) => (isBudgetLevel(r.level) ? r.level : null)));
+}
+
+/**
+ * Keeps the planner's daily budget (trip_preferences.budgetPerDayUsd) on the
+ * trip's level: the organizer's pick, else what the group can afford. Leaves
+ * it alone when there's no level yet.
+ */
+export async function syncTripBudget(tripId: string): Promise<void> {
+  const trip = await prisma.trip.findUniqueOrThrow({ where: { id: tripId }, select: { budgetLevel: true } });
+  const level = tripBudgetLevel(trip.budgetLevel, await groupAffordableLevel(tripId));
+  if (!level) return;
+  const budgetPerDayUsd = budgetLevelInfo(level).perDayUsd;
+  await prisma.tripPreference.upsert({
+    where: { tripId },
+    create: { tripId, budgetPerDayUsd, dietaryRestrictions: [] },
+    update: { budgetPerDayUsd },
+  });
+}
 
 /**
  * The activity feed: trip_activity plus answers to weather swaps
@@ -575,6 +644,27 @@ export async function runGroupAction(userId: string, tripId: string, input: unkn
     case "advance": {
       needOrganizer(trip);
       return advance(trip, userId);
+    }
+
+    case "myBudget": {
+      if (body.level) {
+        await prisma.tripMemberBudget.upsert({
+          where: { tripId_userId: { tripId, userId } },
+          create: { tripId, userId, level: body.level },
+          update: { level: body.level },
+        });
+      } else {
+        await prisma.tripMemberBudget.deleteMany({ where: { tripId, userId } });
+      }
+      await syncTripBudget(tripId);
+      return { saved: true };
+    }
+
+    case "tripBudget": {
+      needOrganizer(trip);
+      await prisma.trip.update({ where: { id: tripId }, data: { budgetLevel: body.level } });
+      await syncTripBudget(tripId);
+      return { saved: true };
     }
 
     case "flights": {

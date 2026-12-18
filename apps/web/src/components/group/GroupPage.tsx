@@ -8,6 +8,7 @@ import { GROUP_STAGES, STAGE_LABEL, datesIn, nameList, rangesFromDays, shareMess
 import type { PersonalPrefs } from "@via/core/group";
 import type { PartOfDay } from "@via/core/types";
 import { bookByLabel } from "@via/core/itinerary/booking";
+import { BUDGET_LEVELS, budgetLevelInfo, type BudgetLevel } from "@via/core/budget-level";
 import type { GroupView } from "@/server/group-trip";
 import { AvailabilityCalendar } from "@/components/group/AvailabilityCalendar";
 import { FitGlobe } from "@/components/group/FitGlobe";
@@ -598,6 +599,8 @@ function PreferencesStep({
       <p className="mt-2 text-[15px] text-graphite-600">
         Set what you&apos;d like to do; everyone&apos;s sliders are blended. Add when you land and leave, and Day 1 starts once the last person is in.
       </p>
+      <BudgetCard view={view} busy={busy} act={act} />
+
       {view.dates && f.findFlightsUrl && (
         <a href={f.findFlightsUrl} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex text-[15px] font-medium underline underline-offset-4">
           Find flights on Google Flights{f.myHomeAirport ? ` from ${f.myHomeAirport}` : ""} ↗
@@ -695,6 +698,86 @@ function PreferencesStep({
       <div className="-mx-6 mt-8 md:-mx-10">
         <MySliders tripId={view.tripId} initial={sliders.initial} base={sliders.base} voices={sliders.voices} />
       </div>
+    </div>
+  );
+}
+
+// ── Budget ──────────────────────────────────────────────────────────────────
+
+/**
+ * Each person picks the most they're comfortable spending; the group sees
+ * only the lowest level (never whose it is). The organizer picks the trip's
+ * level, which starts at what everyone can afford.
+ */
+function BudgetCard({ view, busy, act }: { view: GroupView; busy: string | null; act: Act }) {
+  const b = view.budget;
+  const label = (k: BudgetLevel | null) => (k ? budgetLevelInfo(k).label : null);
+  const pill = (on: boolean) =>
+    `rounded border px-3 py-2 text-left text-[15px] transition-colors disabled:opacity-50 ${
+      on ? "border-ink bg-ink text-white" : "border-graphite-200 hover:border-ink"
+    }`;
+  const usd = (n: number) => `$${n.toLocaleString()}`;
+  return (
+    <div className="mt-8 rounded border border-line p-5">
+      <p className="via-label">Budget</p>
+      <p className="mt-2 text-[15px] text-graphite-600">
+        The most you&apos;re comfortable spending per day, per person (stays, food and sights; flights apart). The group only sees the lowest answer, not whose it is.
+      </p>
+      <div className="mt-4 grid gap-2 sm:grid-cols-4">
+        {BUDGET_LEVELS.map((l) => (
+          <button
+            key={l.key}
+            disabled={!!busy}
+            onClick={() => act("myBudget", { action: "myBudget", level: b.mine === l.key ? null : l.key })}
+            className={pill(b.mine === l.key)}
+            aria-pressed={b.mine === l.key}
+            title={l.blurb}
+          >
+            <span className="block">{l.label}</span>
+            <span className={`block font-mono text-[13px] ${b.mine === l.key ? "text-graphite-200" : "text-graphite-500"}`}>
+              ~{usd(l.perDayUsd)}/day
+            </span>
+          </button>
+        ))}
+      </div>
+      <p className="mt-4 text-[15px]">
+        {b.affordable ? (
+          <>
+            Everyone can afford: <span className="font-medium">{label(b.affordable)}</span>{" "}
+            <span className="text-graphite-600">
+              ({b.answered} of {b.people} {b.people === 1 ? "person" : "people"} answered)
+            </span>
+          </>
+        ) : (
+          <span className="text-graphite-600">Nobody has picked a budget yet.</span>
+        )}
+      </p>
+      {b.level && (
+        <p className="mt-1 text-[15px] text-graphite-600">
+          Trip budget: {label(b.level)}
+          {b.chosen ? " (the organizer's pick)" : " (what everyone can afford)"}
+          {b.perPersonUsd !== null && b.days !== null ? `, about ${usd(b.perPersonUsd)} each for ${b.days} days before flights.` : "."}
+          {view.myCost && view.myCost.flightUsd !== null ? ` Your flights: about ${usd(view.myCost.flightUsd)}.` : ""}
+        </p>
+      )}
+      {view.isOrganizer && (
+        <label className="mt-4 block text-sm text-graphite-500">
+          Trip budget level (you decide; the planner uses it)
+          <select
+            value={b.chosen ?? ""}
+            disabled={!!busy}
+            onChange={(e) => act("tripBudget", { action: "tripBudget", level: e.target.value || null })}
+            className="via-field mt-1 block w-full sm:w-auto"
+          >
+            <option value="">{b.affordable ? `What everyone can afford (${label(b.affordable)})` : "What everyone can afford"}</option>
+            {BUDGET_LEVELS.map((l) => (
+              <option key={l.key} value={l.key}>
+                {l.label} (~{usd(l.perDayUsd)}/day)
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
     </div>
   );
 }

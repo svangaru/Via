@@ -149,6 +149,7 @@ model User {
   groupVotes       GroupVote[]
   tripActivity     TripActivity[]
   weatherDecisions WeatherSwapDecision[]
+  tripBudgets      TripMemberBudget[]
 
   @@map("users")
 }
@@ -255,6 +256,9 @@ model Trip {
   datesPickedAt       DateTime? @db.Timestamptz(6)
   destinationClosesAt DateTime? @db.Timestamptz(6)
   routeClosesAt       DateTime? @db.Timestamptz(6)
+  /// Group trips (phase 5): the organizer's budget level (budget | moderate | comfortable | luxury);
+  /// null = what the whole group can afford (the lowest member's pick).
+  budgetLevel         String?   @db.VarChar(12)
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 
@@ -274,6 +278,7 @@ model Trip {
   groupVotes    GroupVote[]
   activity      TripActivity[]
   weatherDecisions WeatherSwapDecision[]
+  memberBudgets    TripMemberBudget[]
 
   @@index([createdBy])
   @@map("trips")
@@ -762,4 +767,21 @@ model WeatherSwapDecision {
 
   @@index([tripId, createdAt])
   @@map("weather_swap_decisions")
+}
+
+/// The most a member is comfortable spending on a group trip (phase 5, Dec 18, 2026).
+/// Only the server reads these; the group sees the lowest level, never whose it is.
+model TripMemberBudget {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tripId    String   @db.Uuid
+  userId    String   @db.Uuid
+  /// budget | moderate | comfortable | luxury
+  level     String   @db.VarChar(12)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tripId, userId])
+  @@map("trip_member_budgets")
 }

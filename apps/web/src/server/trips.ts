@@ -3,6 +3,7 @@ import { prefsToDb, accomStyleToTravelStyle } from "@via/db/trip-mapping";
 import type { SaveTripBody } from "@via/core/api/schemas";
 import { hasRole, isTripRole, type TripRole } from "@via/core/roles";
 import { HttpError } from "@/server/session";
+import { levelForDaily } from "@via/core/budget-level";
 
 /**
  * Upserts a draft trip and its preferences for a user. The wizard calls this as
@@ -47,9 +48,17 @@ export async function saveDraftTrip(
     // The owner and editors change the trip; anyone else gets a new draft of their own.
     if (hasRole(await tripRole(userId, tripId), "editor")) {
       // Group trips keep the name the organizer gave them (phase 5.6).
-      const current = await prisma.trip.findUnique({ where: { id: tripId }, select: { groupStage: true } });
+      const current = await prisma.trip.findUnique({
+        where: { id: tripId },
+        select: { groupStage: true, preferences: { select: { budgetPerDayUsd: true } } },
+      });
       const { tripName, ...rest } = tripData;
-      await prisma.trip.update({ where: { id: tripId }, data: current?.groupStage ? rest : { tripName, ...rest } });
+      // Group trips (phase 5): a daily budget changed in the planner becomes the
+      // trip's budget level; left as it was, the group's level still applies.
+      const before = current?.preferences?.budgetPerDayUsd;
+      const budgetChanged = !!current?.groupStage && (before == null || Number(before) !== trip.budget);
+      const groupData = current?.groupStage ? { ...rest, ...(budgetChanged ? { budgetLevel: levelForDaily(trip.budget) } : {}) } : null;
+      await prisma.trip.update({ where: { id: tripId }, data: groupData ?? { tripName, ...rest } });
       await prisma.tripPreference.upsert({
         where: { tripId },
         create: { tripId, ...prefData },
