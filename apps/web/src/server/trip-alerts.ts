@@ -7,7 +7,7 @@ import type { ExperienceContext } from "@via/core/types";
 
 /**
  * What the whole trip should know about (phase 5, Dec 18, 2026): weather
- * swaps on offer and places to book soon. Everyone on the trip sees both;
+ * swaps on offer and places to book soon (confirmed trips only, phase 5.7). Everyone on the trip sees both;
  * only editors and the owner act on swaps. In-app only: no email or push.
  */
 export interface TripAlerts {
@@ -43,9 +43,12 @@ export async function loadTripAlerts(params: {
   experiences: ExperienceContext[];
   /** IANA zone of the trip's first day, for "today". */
   timezone: string;
+  /** Phase 5.7: book-by reminders only for trips people are taking. */
+  confirmed: boolean;
   now?: Date;
 }): Promise<TripAlerts> {
   const swaps = withoutKept(allSwaps(params.days, params.experiences), await keptSwaps(params.tripId));
+  if (!params.confirmed) return { swaps, bookBy: [] };
   const today = todayInZone(params.timezone, params.now);
   return { swaps, bookBy: bookByReminders(params.days, bookingIndex(params.experiences), today) };
 }

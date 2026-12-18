@@ -16,7 +16,6 @@ import { isAdminUser } from "@/server/admin";
 import { chooseOption, linkOptionItinerary } from "@via/db/options";
 import type { TripPlan } from "@via/ml/planner";
 import { asTripPlan } from "@via/ml/options";
-import { scoredCatalog, withBackups } from "@/server/flex";
 
 export const dynamic = "force-dynamic";
 /** Sonnet writing a two-week trip can take a couple of minutes. */
@@ -145,9 +144,8 @@ export async function POST(req: Request) {
         });
 
         send({ type: "phase", message: "Saving your trip…", progress: 0.9 });
-        // 1–2 backups per slot, saved with the trip so they load instantly (phase 5.5).
-        const playable = withoutVotedOut(experiences, group.out);
-        const itinerary = withBackups(result.itinerary, scoredCatalog(tripInput, prefs, playable));
+        // Backups are saved when the trip is confirmed (phase 5.7), not here.
+        const itinerary = result.itinerary;
         const itineraryId = await persistItinerary({
           tripId,
           itinerary,

@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { requireUserId, HttpError } from "@/server/session";
 import { loadTripAs } from "@/server/trips";
 import { activateItinerary } from "@via/db/persist";
-import { assertNotWriting, logPlanSwitch } from "@/server/plan-status";
+import { logPlanSwitch } from "@/server/plan-status";
+import { assertNotWriting } from "@/server/writing";
 
 /**
  * Makes an older itinerary version the trip's current one. On a confirmed

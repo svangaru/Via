@@ -88,6 +88,8 @@ try {
       endCity: "Florence",
       endCountry: "IT",
       countries: ["IT"],
+      // Book-by reminders are for confirmed trips (phase 5.7).
+      status: "confirmed",
       isCollaborative: true,
       groupStage: "plan",
       windowStart: new Date(start),

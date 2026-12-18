@@ -1,12 +1,13 @@
 import type { Itinerary } from "@via/core/itinerary/schema";
 import type { ExperienceContext, Preferences, TripInput } from "@via/core/types";
 import { dbToTripInput } from "@via/db/trip-mapping";
-import { loadActiveItinerary } from "@via/db/persist";
+import { loadActiveItinerary, setDayAlternates } from "@via/db/persist";
 import { cachedGroundingContext } from "@via/integrations/cache";
 import { backupsForTrip } from "@via/ml/flex";
 import { scorePlaces, type ScoredPlace } from "@via/ml/scoring";
 import { HttpError } from "@/server/session";
 import { loadTripAs } from "@/server/trips";
+import { assertNotWriting } from "@/server/writing";
 import { groupPlanning, withoutVotedOut, planningTrip } from "@/server/group";
 
 /**
@@ -20,14 +21,30 @@ export function scoredCatalog(trip: TripInput, prefs: Preferences, experiences: 
   return scorePlaces(experiences, prefs, trip);
 }
 
-/** The itinerary with 1–2 backups per slot attached, ready to save. */
-export function withBackups(itinerary: Itinerary, scored: ScoredPlace[]): Itinerary {
-  const backups = backupsForTrip(itinerary, scored);
-  return itinerary.map((d) => ({ ...d, alternates: backups[d.day_number] }));
+/**
+ * Saves 1–2 backups per slot on the trip's current version (phase 5.7: when
+ * it's confirmed, so only trips people are taking store them; they load with
+ * the Today view, with no request). Never throws: confirming has happened.
+ */
+export async function saveBackups(trip: Awaited<ReturnType<typeof loadTripAs>>): Promise<void> {
+  try {
+    const active = await loadActiveItinerary(trip.id);
+    if (!active) return;
+    const group = await groupPlanning(trip.id, trip.preferences);
+    const tripInput = planningTrip(dbToTripInput(trip, trip.preferences), group);
+    const { experiences } = await cachedGroundingContext(tripInput.countries, tripInput.startDate, tripInput.endDate);
+    const scored = scoredCatalog(tripInput, group.prefs, withoutVotedOut(experiences, group.out));
+    const backups = backupsForTrip(active.days, scored);
+    await setDayAlternates(active.itineraryId, backups);
+  } catch (err) {
+    console.error("[backups] could not save:", err instanceof Error ? err.message : err);
+  }
 }
 
 export async function loadFlex(userId: string, tripId: string) {
   const trip = await loadTripAs(userId, tripId, "editor");
+  // Phase 5.7: editing waits while Claude writes the plan's details.
+  await assertNotWriting(tripId);
   const active = await loadActiveItinerary(tripId);
   if (!active) throw new HttpError(404, "No itinerary yet");
   const group = await groupPlanning(tripId, trip.preferences);

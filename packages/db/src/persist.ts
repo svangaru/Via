@@ -450,3 +450,19 @@ export async function logPlanChanges(rows: PlanChangeRecord[]): Promise<void> {
     console.error("[plan changes] could not log:", err instanceof Error ? err.message : err);
   }
 }
+
+/**
+ * Writes saved backups onto a version's days in place (phase 5.7: backups are
+ * saved when a trip is confirmed). Not an itinerary edit: the slots don't
+ * change, the same way the weather cron writes notes in place. Later versions
+ * carry them forward (saveEditedVersion).
+ */
+export async function setDayAlternates(itineraryId: string, byDay: Record<number, Prisma.InputJsonValue>): Promise<void> {
+  const entries = Object.entries(byDay);
+  if (!entries.length) return;
+  await prisma.$transaction(
+    entries.map(([dayNumber, alternates]) =>
+      prisma.itineraryDay.updateMany({ where: { itineraryId, dayNumber: Number(dayNumber) }, data: { alternates } }),
+    ),
+  );
+}

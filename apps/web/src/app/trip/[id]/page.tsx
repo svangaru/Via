@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
-import { todayDay } from "@via/core/dates";
+import { todayDay, todayIso } from "@via/core/dates";
+import { inForecastWindow } from "@via/core/weather";
 import { getCurrentUserId } from "@/server/session";
 import { loadTripAs } from "@/server/trips";
 import { hasRole } from "@via/core/roles";
@@ -81,6 +82,7 @@ export default async function TripPage({
         days: active.days,
         experiences,
         timezone: active.timezones[active.days[0]?.day_number ?? 1] ?? "UTC",
+        confirmed: trip.status === "confirmed",
       });
   const swaps: Record<number, SwapSuggestion> = alerts?.swaps ?? {};
 
@@ -110,6 +112,10 @@ export default async function TripPage({
   }
 
   const plan = await loadPlanStatus(trip);
+  // Phase 5.7: only confirmed trips get daily forecasts; say so when it matters.
+  const todayUtc = todayIso();
+  const forecastNotice =
+    !plan.confirmed && !viewingOld && trip.status !== "completed" && active.days.some((d) => inForecastWindow(d.date, todayUtc));
   const primaryCode = tripInput.countries[0] ?? "IT";
   const flavor = countryFlavor(primaryCode);
 
@@ -155,6 +161,13 @@ export default async function TripPage({
         </div>
       </div>
       {alerts && alerts.bookBy.length > 0 && <BookByReminders items={alerts.bookBy} />}
+      {forecastNotice && (
+        <p className="border-b border-line bg-linen">
+          <span className="mx-auto block max-w-[1280px] px-6 py-3 text-[15px] text-graphite-600 md:px-10">
+            Confirm the plan to get forecast updates. Until then, weather notes stay as they were when the plan was made.
+          </span>
+        </p>
+      )}
       <ItineraryView
         key={active.itineraryId}
         readOnly={viewingOld || !canEdit}

@@ -359,6 +359,7 @@ export async function loadGroupView(userId: string, tripId: string): Promise<Gro
       days: active.days,
       experiences,
       timezone: active.timezones[active.days[0]?.day_number ?? 1] ?? "UTC",
+      confirmed: trip.status === "confirmed",
       now,
     });
     alerts = {

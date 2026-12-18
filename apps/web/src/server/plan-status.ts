@@ -1,8 +1,10 @@
 import { prisma } from "@via/db/client";
 import { canConfirmPlan, canUndoConfirm } from "@via/core/roles";
-import { firstName, stillWriting } from "@via/core/plan-status";
+import { firstName } from "@via/core/plan-status";
 import { HttpError } from "@/server/session";
 import { loadTripAs } from "@/server/trips";
+import { saveBackups } from "@/server/flex";
+import { assertNotWriting } from "@/server/writing";
 
 /**
  * "Use this plan" (phase 5.7). A confirmed trip's active plan is its current
@@ -24,14 +26,6 @@ export async function loadPlanStatus(trip: { status: string; confirmedAt: Date |
     ? await prisma.user.findUnique({ where: { id: trip.confirmedBy }, select: { name: true, email: true } })
     : null;
   return { confirmed: true, by: user ? firstName(user) : null, at: trip.confirmedAt?.toISOString() ?? null };
-}
-
-/** Throws 409 while Claude is still writing the trip's current version (phase 5.7 instant plans). */
-export async function assertNotWriting(tripId: string, now = new Date()): Promise<void> {
-  const active = await prisma.itinerary.findFirst({ where: { tripId, isActive: true }, select: { writingSince: true } });
-  if (stillWriting(active?.writingSince, now)) {
-    throw new HttpError(409, "Still writing the details of this plan. Try again in a minute");
-  }
 }
 
 /**
@@ -97,6 +91,8 @@ export async function confirmPlan(userId: string, tripId: string): Promise<{ iti
       data: { tripId, userId, action: "confirm", itineraryId, optionId: option?.optionId ?? null, variant: option?.variant ?? null },
     }),
   ]);
+  // Backups are saved only for trips people are taking (phase 5.7).
+  await saveBackups(trip);
   return { itineraryId };
 }
 
