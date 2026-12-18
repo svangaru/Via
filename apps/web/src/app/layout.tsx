@@ -17,7 +17,19 @@ const mono = JetBrains_Mono({
   display: "swap",
 });
 
+/**
+ * Absolute base for Open Graph image URLs: the production domain on
+ * production, the deployment's own URL on previews, localhost in dev.
+ */
+const siteUrl =
+  process.env.VERCEL_ENV === "production"
+    ? "https://via-planner.vercel.app"
+    : process.env.VERCEL_URL
+      ? `https://${process.env.VERCEL_URL}`
+      : `http://localhost:${process.env.PORT ?? 3000}`;
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: "Via — AI Travel Planner",
   description:
     "Pick a country on the globe, tell us what you care about, and get a day-by-day itinerary built from real places and live events.",

@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { loadShareCard } from "@/server/share-card";
 import { notFound } from "next/navigation";
 import { isValidShareToken } from "@/server/sharing";
 import { loadSharedItinerary } from "@via/db/persist";
@@ -10,6 +12,18 @@ import { Logo, ButtonLink } from "@/components/ui/primitives";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
+
+/** Title, description and Open Graph tags; the image is ./opengraph-image.tsx. */
+export async function generateMetadata({ params }: { params: { token: string } }): Promise<Metadata> {
+  const card = await loadShareCard(params.token);
+  return {
+    title: card.metaTitle,
+    description: card.metaDescription,
+    openGraph: { title: card.metaTitle, description: card.metaDescription, type: "website", siteName: "Via" },
+    twitter: { card: "summary_large_image", title: card.metaTitle, description: card.metaDescription },
+    robots: { index: false },
+  };
+}
 
 /** /share/[token] — public, read-only view of a shared itinerary. No auth. */
 export default async function SharePage({ params }: { params: { token: string } }) {
