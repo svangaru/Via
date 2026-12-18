@@ -1,6 +1,7 @@
 /**
  * Country photos for route and trip cards (Unsplash, chosen Dec 17, 2026).
- * Two per live country, cropped to 2:1 at 640 and 1280 px wide and stored in
+ * Three per live country (the third added Dec 17, 2026), cropped to 2:1 at
+ * 640 and 1280 px wide and stored in
  * apps/web/public/images/countries/<code>-<n>-<width>.jpg. Countries without
  * photos (the inactive ones on the globe) fall back to the plain route map.
  *
@@ -16,7 +17,7 @@ export interface CountryImage {
 }
 
 const WITH_PHOTOS = new Set(["BR", "ES", "FR", "GR", "IT", "JP", "MX", "PT", "TH", "TR"]);
-export const IMAGES_PER_COUNTRY = 2;
+export const IMAGES_PER_COUNTRY = 3;
 
 /** Photo `n` (0-based, wraps) of a country, or null when it has none. */
 export function countryImage(code: string, n: number): CountryImage | null {
