@@ -148,6 +148,7 @@ model User {
   memberFlights    TripMemberFlight[]
   groupVotes       GroupVote[]
   tripActivity     TripActivity[]
+  weatherDecisions WeatherSwapDecision[]
 
   @@map("users")
 }
@@ -272,6 +273,7 @@ model Trip {
   memberFlights TripMemberFlight[]
   groupVotes    GroupVote[]
   activity      TripActivity[]
+  weatherDecisions WeatherSwapDecision[]
 
   @@index([createdBy])
   @@map("trips")
@@ -737,4 +739,27 @@ model TripActivity {
 
   @@index([tripId, createdAt])
   @@map("trip_activity")
+}
+
+/// A weather swap someone on the trip answered (phase 5, Dec 18, 2026): "accept" made
+/// the swap, "keep" turned it down for everyone. Also shown in the group's activity feed.
+model WeatherSwapDecision {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tripId      String   @db.Uuid
+  userId      String   @db.Uuid
+  /// The version the suggestion was made on.
+  itineraryId String?  @db.Uuid
+  dayNumber   Int
+  slot        String   @db.VarChar(10)
+  fromPlace   String   @db.VarChar(200)
+  toPlace     String   @db.VarChar(200)
+  /// accept | keep
+  decision    String   @db.VarChar(8)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tripId, createdAt])
+  @@map("weather_swap_decisions")
 }

@@ -1,5 +1,8 @@
 import { z } from "zod";
 import { prisma } from "@via/db/client";
+import type { SwapSuggestion } from "@via/core/weather-swap";
+import type { BookByReminder } from "@via/core/itinerary/booking";
+import { loadTripAlerts } from "./trip-alerts";
 import { loadActiveItinerary } from "@via/db/persist";
 import { addDays, daysBetween, todayIso, toIsoDate } from "@via/core/dates";
 import { GLOBE_COUNTRIES, countryFlavor, defaultCity } from "@via/core/constants";
@@ -198,6 +201,8 @@ export interface GroupView {
     closesAt: string | null;
   } | null;
   hasItinerary: boolean;
+  /** Weather swaps waiting for an answer and places to book soon (once there's a plan). */
+  alerts: { swaps: (SwapSuggestion & { dayNumber: number })[]; bookBy: BookByReminder[] } | null;
   myCost: PersonCost | null;
   feed: FeedItem[];
   /** Comments on the group page itself (day_comments, day 0). */
@@ -226,12 +231,7 @@ export async function loadGroupView(userId: string, tripId: string): Promise<Gro
     prisma.tripAvailability.findMany({ where: { tripId }, orderBy: { startDate: "asc" }, select: { userId: true, startDate: true, endDate: true } }),
     prisma.tripMemberFlight.findMany({ where: { tripId } }),
     prisma.groupVote.findMany({ where: { tripId }, select: { userId: true, topic: true, choice: true } }),
-    prisma.tripActivity.findMany({
-      where: { tripId },
-      orderBy: { createdAt: "desc" },
-      take: 40,
-      select: { id: true, kind: true, detail: true, createdAt: true, user: { select: { name: true, email: true } } },
-    }),
+    loadFeedRows(tripId),
     prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { homeAirport: true } }),
     loadActiveItinerary(tripId),
     prisma.dayComment.findMany({
@@ -325,8 +325,20 @@ export async function loadGroupView(userId: string, tripId: string): Promise<Gro
 
   // My share of the cost, once there's a plan.
   let myCost: PersonCost | null = null;
+  let alerts: GroupView["alerts"] = null;
   if (active && picked) {
     const { experiences } = await cachedGroundingContext(trip.countries, picked.start, picked.end);
+    const found = await loadTripAlerts({
+      tripId,
+      days: active.days,
+      experiences,
+      timezone: active.timezones[active.days[0]?.day_number ?? 1] ?? "UTC",
+      now,
+    });
+    alerts = {
+      swaps: Object.entries(found.swaps).map(([day, s]) => ({ ...s, dayNumber: Number(day) })),
+      bookBy: found.bookBy,
+    };
     const firstCity = active.days[0]?.city;
     const point = firstCity ? cityPoints(experiences).get(firstCity) : undefined;
     const home = homeAirportPoint(myHome);
@@ -378,6 +390,7 @@ export async function loadGroupView(userId: string, tripId: string): Promise<Gro
     },
     routes,
     hasItinerary: !!active,
+    alerts,
     myCost,
     feed: feedRows.map((f) => ({ id: f.id, name: displayName(f.user), kind: f.kind, detail: f.detail, createdAt: f.createdAt.toISOString() })),
     comments: commentRows.map((c) => ({ id: c.id, name: displayName(c.user), body: c.body, createdAt: c.createdAt.toISOString(), mine: c.userId === userId })),
@@ -441,6 +454,36 @@ export const groupActionSchema = z.discriminatedUnion("action", [
   }),
 ]);
 export type GroupAction = z.infer<typeof groupActionSchema>;
+
+/**
+ * The activity feed: trip_activity plus answers to weather swaps
+ * (weather_swap_decisions, phase 5), newest first.
+ */
+async function loadFeedRows(tripId: string) {
+  const user = { select: { name: true, email: true } };
+  const [activity, weather] = await Promise.all([
+    prisma.tripActivity.findMany({
+      where: { tripId },
+      orderBy: { createdAt: "desc" },
+      take: 40,
+      select: { id: true, kind: true, detail: true, createdAt: true, user },
+    }),
+    prisma.weatherSwapDecision.findMany({
+      where: { tripId },
+      orderBy: { createdAt: "desc" },
+      take: 40,
+      select: { id: true, decision: true, dayNumber: true, slot: true, fromPlace: true, toPlace: true, createdAt: true, user },
+    }),
+  ]);
+  const fromWeather = weather.map((w) => ({
+    id: w.id,
+    kind: w.decision === "keep" ? "weather_kept" : "weather_swapped",
+    detail: `Day ${w.dayNumber} ${w.slot}: ${w.fromPlace} → ${w.toPlace}`,
+    createdAt: w.createdAt,
+    user: w.user,
+  }));
+  return [...activity, ...fromWeather].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 40);
+}
 
 async function log(tripId: string, userId: string, kind: string, detail?: string) {
   await prisma.tripActivity.create({ data: { tripId, userId, kind, detail: detail?.slice(0, 300) ?? null } });

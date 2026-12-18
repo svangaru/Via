@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { addDays, daysBetween, dateOverlaps, formatDate, todayIso } from "./dates";
+import { addDays, daysBetween, dateOverlaps, formatDate, todayInZone, todayIso } from "./dates";
 
 describe("dates", () => {
   it("counts inclusive days between two dates", () => {
@@ -27,5 +27,14 @@ describe("todayIso", () => {
     // 11:30pm on Dec 16 local time is Dec 16, whatever UTC says.
     expect(todayIso(new Date(2026, 11, 16, 23, 30))).toBe("2026-12-16");
     expect(todayIso(new Date(2026, 0, 5, 0, 5))).toBe("2026-01-05");
+  });
+});
+
+describe("todayInZone", () => {
+  it("uses the zone's date", () => {
+    const now = new Date("2026-12-18T23:30:00Z");
+    expect(todayInZone("Europe/Rome", now)).toBe("2026-12-19");
+    expect(todayInZone("America/Los_Angeles", now)).toBe("2026-12-18");
+    expect(todayInZone("Not/AZone", now)).toBe("2026-12-18");
   });
 });

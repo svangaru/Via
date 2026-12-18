@@ -227,21 +227,26 @@ export function DayCard({
             <span className="via-label mr-3">{swap.alert === "rain" ? "Rain likely" : "Very hot"}</span>
             Swap {swap.from} for {swap.to}, indoors, in the {swap.slot}?
           </p>
-          <div className="flex shrink-0 gap-2">
-            <button
-              onClick={onDismissSwap}
-              className="h-10 rounded border border-graphite-200 px-4 text-[15px] text-graphite-600 transition-colors hover:border-ink hover:text-ink"
-            >
-              Keep plan
-            </button>
-            <button
-              onClick={onSwap}
-              disabled={swapLoading}
-              className="h-10 rounded bg-ink px-4 text-[15px] text-white transition-opacity disabled:opacity-50"
-            >
-              {swapLoading ? "Swapping…" : "Swap"}
-            </button>
-          </div>
+          {onSwap && onDismissSwap ? (
+            <div className="flex shrink-0 gap-2">
+              <button
+                onClick={onDismissSwap}
+                disabled={swapLoading}
+                className="h-10 rounded border border-graphite-200 px-4 disabled:opacity-50 text-[15px] text-graphite-600 transition-colors hover:border-ink hover:text-ink"
+              >
+                Keep plan
+              </button>
+              <button
+                onClick={onSwap}
+                disabled={swapLoading}
+                className="h-10 rounded bg-ink px-4 text-[15px] text-white transition-opacity disabled:opacity-50"
+              >
+                {swapLoading ? "Swapping…" : "Swap"}
+              </button>
+            </div>
+          ) : (
+            <p className="shrink-0 text-[14px] text-graphite-500">An editor can swap it or keep the plan.</p>
+          )}
         </div>
       )}
       {day.local_tip && (

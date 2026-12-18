@@ -41,6 +41,7 @@ export function ItineraryView({
   group = null,
   isOwner = false,
   swaps = {},
+  canDecideSwaps = !readOnly,
 }: {
   tripId: string;
   initialDays: ItineraryDay[];
@@ -66,6 +67,8 @@ export function ItineraryView({
   isOwner?: boolean;
   /** Weather swaps on offer, by day number (worked out on the server). */
   swaps?: Record<number, SwapSuggestion>;
+  /** Editors and the owner answer swaps; viewers only see them (phase 5). */
+  canDecideSwaps?: boolean;
 }) {
   const { show, toast } = useToast();
   const [days, setDays] = useState<ItineraryDay[]>(initialDays);
@@ -228,7 +231,10 @@ export function ItineraryView({
       return next;
     });
 
-  const acceptSwap = async (dayNumber: number) => {
+  const acceptSwap = (dayNumber: number) => decideSwap(dayNumber, "accept");
+  /** "Keep plan": recorded for the whole trip, so nobody sees the suggestion again. */
+  const keepPlan = (dayNumber: number) => decideSwap(dayNumber, "keep");
+  const decideSwap = async (dayNumber: number, decision: "accept" | "keep") => {
     const offer = offers[dayNumber];
     if (!offer) return;
     setSwapDay(dayNumber);
@@ -236,13 +242,13 @@ export function ItineraryView({
       const res = await fetch(`/api/trips/${tripId}/swap`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ dayNumber, slot: offer.slot, to: offer.to }),
+        body: JSON.stringify({ dayNumber, slot: offer.slot, to: offer.to, decision }),
       });
-      const data: { day?: ItineraryDay; error?: string } = await res.json();
-      if (!res.ok || !data.day) throw new Error(data.error ?? "Swap failed");
-      setDays((arr) => arr.map((d) => (d.day_number === dayNumber ? data.day! : d)));
+      const data: { day?: ItineraryDay; kept?: boolean; error?: string } = await res.json();
+      if (!res.ok || (!data.day && !data.kept)) throw new Error(data.error ?? "Swap failed");
+      if (data.day) setDays((arr) => arr.map((d) => (d.day_number === dayNumber ? data.day! : d)));
       dropOffer(dayNumber);
-      router.refresh();
+      if (data.day) router.refresh();
     } catch (err) {
       show(err instanceof Error ? err.message : "Swap failed");
     } finally {
@@ -407,9 +413,9 @@ export function ItineraryView({
                   onRegen={() => regenerate(d.day_number)}
                   regenLoading={regenDay === d.day_number}
                   readOnly={readOnly}
-                  swap={readOnly || locks.has(d.day_number) ? null : (offers[d.day_number] ?? null)}
-                  onSwap={() => acceptSwap(d.day_number)}
-                  onDismissSwap={() => dropOffer(d.day_number)}
+                  swap={locks.has(d.day_number) ? null : (offers[d.day_number] ?? null)}
+                  onSwap={canDecideSwaps ? () => acceptSwap(d.day_number) : undefined}
+                  onDismissSwap={canDecideSwaps ? () => keepPlan(d.day_number) : undefined}
                   swapLoading={swapDay === d.day_number}
                   talk={talkFor(d.day_number)}
                   flex={locks.has(d.day_number) ? null : flexFor(d)}

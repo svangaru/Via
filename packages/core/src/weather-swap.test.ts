@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ItineraryDay } from "./itinerary/schema";
 import type { ExperienceContext } from "./types";
-import { applySwap, suggestSwap, usedPlaceNames, weatherAlert, HEAT_PHRASE, RAIN_PHRASE } from "./weather-swap";
+import { applySwap, suggestSwap, withoutKept, usedPlaceNames, weatherAlert, HEAT_PHRASE, RAIN_PHRASE } from "./weather-swap";
 import { weatherNote } from "./weather";
 
 const place = (name: string, setting: "indoor" | "outdoor" | "mixed", extra: Partial<ExperienceContext> = {}): ExperienceContext => ({
@@ -51,5 +51,24 @@ describe("weather swaps", () => {
     expect(swapped.morning.tips).toBe("Swapped in for Appian Way Bike Ride because of rain in the forecast. Book timed entry.");
     expect(swapped.daily_total_cost_usd).toBe(140);
     expect(swapped.afternoon).toEqual(d.afternoon);
+  });
+});
+
+describe("kept swaps", () => {
+  const swaps = {
+    2: { slot: "morning" as const, alert: "rain" as const, from: "Boboli Gardens", to: "Uffizi Gallery" },
+    3: { slot: "afternoon" as const, alert: "heat" as const, from: "Beach", to: "Museum" },
+  };
+  it("hides the kept slot's suggestion", () => {
+    const out = withoutKept(swaps, [{ dayNumber: 2, slot: "morning", from: "Boboli Gardens", to: "Uffizi Gallery" }]);
+    expect(Object.keys(out)).toEqual(["3"]);
+  });
+  it("stays hidden when a different indoor place would now be suggested", () => {
+    const out = withoutKept(swaps, [{ dayNumber: 2, slot: "morning", from: "Boboli Gardens", to: "Bargello" }]);
+    expect(Object.keys(out)).toEqual(["3"]);
+  });
+  it("shows again once a different place is in the slot", () => {
+    const out = withoutKept(swaps, [{ dayNumber: 2, slot: "morning", from: "Piazzale Michelangelo", to: "Uffizi Gallery" }]);
+    expect(Object.keys(out)).toEqual(["2", "3"]);
   });
 });

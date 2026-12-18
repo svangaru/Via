@@ -7,6 +7,7 @@ import { daysBetween, formatDate } from "@via/core/dates";
 import { GROUP_STAGES, STAGE_LABEL, datesIn, nameList, rangesFromDays, shareMessage, stageIndex, type DateRange } from "@via/core/group-trip";
 import type { PersonalPrefs } from "@via/core/group";
 import type { PartOfDay } from "@via/core/types";
+import { bookByLabel } from "@via/core/itinerary/booking";
 import type { GroupView } from "@/server/group-trip";
 import { AvailabilityCalendar } from "@/components/group/AvailabilityCalendar";
 import { FitGlobe } from "@/components/group/FitGlobe";
@@ -63,6 +64,10 @@ function feedLine(f: GroupView["feed"][number]): string {
       return `${f.name} shared route options`;
     case "route_picked":
       return `${f.name} picked the route`;
+    case "weather_swapped":
+      return `${f.name} swapped a place for the weather${f.detail ? ` (${f.detail})` : ""}`;
+    case "weather_kept":
+      return `${f.name} kept the plan despite the weather${f.detail ? ` (${f.detail.replace(/ → .*$/, "")})` : ""}`;
     default:
       return f.name;
   }
@@ -713,6 +718,41 @@ function PlanStep({ view, busy, act, onPick }: { view: GroupView; busy: string |
               ? ` plus about $${view.myCost.flightUsd.toLocaleString()} for your flights, so roughly $${view.myCost.totalUsd.toLocaleString()} in all.`
               : ". Add your home airport for a flight estimate."}
           </p>
+        )}
+        {view.alerts && view.alerts.swaps.length > 0 && (
+          <div className="mt-6 border-t border-line pt-5">
+            <p className="via-label mb-2">Weather</p>
+            <ul className="space-y-1.5 text-[15px]">
+              {view.alerts.swaps.map((s) => (
+                <li key={s.dayNumber}>
+                  {s.alert === "rain" ? "Rain likely" : "Very hot"} on day {s.dayNumber}: Via suggests {s.to} instead of {s.from} in the {s.slot}.
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-sm text-graphite-500">
+              {view.myRole === "viewer" ? "An editor or the organizer decides on the trip page." : "Swap it or keep the plan on the trip page."}
+            </p>
+          </div>
+        )}
+        {view.alerts && view.alerts.bookBy.length > 0 && (
+          <div className="mt-6 border-t border-line pt-5">
+            <p className="via-label mb-2">Book soon</p>
+            <ul className="space-y-1.5 text-[15px]">
+              {view.alerts.bookBy.map((b) => (
+                <li key={`${b.dayNumber}-${b.name}`}>
+                  <span className={b.daysLeft <= 2 ? "font-medium" : ""}>{bookByLabel(b.daysLeft)}</span>:{" "}
+                  {b.url ? (
+                    <a href={b.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
+                      {b.name} ↗
+                    </a>
+                  ) : (
+                    b.name
+                  )}{" "}
+                  <span className="text-graphite-600">(day {b.dayNumber}, book by {formatDate(b.bookBy)})</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
         <div className="mt-5">
           <ButtonLink href={`/trip/${view.tripId}`} variant="primary" arrow>

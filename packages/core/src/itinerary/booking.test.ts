@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookingIndex, bookingsForDay } from "./booking";
+import { bookByLabel, bookByReminders, bookingIndex, bookingsForDay } from "./booking";
 import type { ExperienceContext } from "../types";
 import type { ItineraryDay } from "./schema";
 
@@ -54,5 +54,39 @@ describe("booking", () => {
   it("defaults to one day ahead when no lead time is set", () => {
     const i = bookingIndex([exp("The Last Supper", { requires_booking: true })]);
     expect(bookingsForDay(day, i)[0].bookBy).toBe("2026-06-20");
+  });
+});
+
+describe("book-by reminders", () => {
+  const index = bookingIndex([
+    exp("The Last Supper", { requires_booking: true, book_ahead_days: 10 }),
+    exp("Navigli Aperitivo Crawl", { requires_booking: true, book_ahead_days: 1 }),
+  ]);
+  // Day 2 is Jun 21: Last Supper book by Jun 11, aperitivo by Jun 20.
+
+  it("shows places due within 14 days, soonest first", () => {
+    const r = bookByReminders([day], index, "2026-06-01");
+    expect(r.map((x) => [x.name, x.daysLeft])).toEqual([["The Last Supper", 10]]);
+    const later = bookByReminders([day], index, "2026-06-10");
+    expect(later.map((x) => [x.name, x.daysLeft])).toEqual([
+      ["The Last Supper", 1],
+      ["Navigli Aperitivo Crawl", 10],
+    ]);
+  });
+
+  it("keeps overdue places while the day is ahead, drops past days", () => {
+    expect(bookByReminders([day], index, "2026-06-15")[0]).toMatchObject({ name: "The Last Supper", daysLeft: -4 });
+    expect(bookByReminders([day], index, "2026-06-22")).toEqual([]);
+  });
+
+  it("nothing far out", () => {
+    expect(bookByReminders([day], index, "2026-05-01")).toEqual([]);
+  });
+
+  it("labels", () => {
+    expect(bookByLabel(-2)).toMatch(/passed/);
+    expect(bookByLabel(0)).toBe("Book today");
+    expect(bookByLabel(1)).toBe("Book by tomorrow");
+    expect(bookByLabel(6)).toBe("Book within 6 days");
   });
 });

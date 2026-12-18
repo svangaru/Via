@@ -5,7 +5,9 @@ import { loadTripAs } from "@/server/trips";
 import { dbToTripInput } from "@via/db/trip-mapping";
 import { cachedGroundingContext } from "@via/integrations/cache";
 import { loadActiveItinerary, logPlanChanges, saveEditedVersion } from "@via/db/persist";
-import { applySwap, suggestSwap, usedPlaceNames } from "@via/core/weather-swap";
+import { applySwap, suggestSwap, usedPlaceNames, withoutKept } from "@via/core/weather-swap";
+import { prisma } from "@via/db/client";
+import { keptSwaps } from "@/server/trip-alerts";
 
 export const dynamic = "force-dynamic";
 
@@ -13,16 +15,21 @@ const bodySchema = z.object({
   dayNumber: z.number().int().positive(),
   slot: z.enum(["morning", "afternoon", "evening"]),
   to: z.string().min(1),
+  /** "accept" makes the swap; "keep" turns it down for everyone on the trip. */
+  decision: z.enum(["accept", "keep"]).default("accept"),
 });
 
 /**
- * Accepts a weather swap. The suggestion is worked out again here and must
- * match what the traveler saw, so only real suggestions can be applied.
+ * Accepts or turns down a weather swap (editors and the owner; viewers see the
+ * suggestion but can't decide). The suggestion is worked out again here and
+ * must match what the traveler saw, so only real suggestions can be applied.
+ * Either answer goes in the trip's activity feed, and a kept suggestion stops
+ * showing for everyone (phase 5, Dec 18, 2026).
  */
 export async function POST(req: Request, { params }: { params: { id: string } }) {
   try {
     const userId = await requireUserId();
-    const { dayNumber, slot, to } = bodySchema.parse(await req.json());
+    const { dayNumber, slot, to, decision } = bodySchema.parse(await req.json());
 
     const trip = await loadTripAs(userId, params.id, "editor");
     const active = await loadActiveItinerary(params.id);
@@ -32,10 +39,17 @@ export async function POST(req: Request, { params }: { params: { id: string } })
 
     const tripInput = dbToTripInput(trip, trip.preferences);
     const { experiences, events } = await cachedGroundingContext(tripInput.countries, tripInput.startDate, tripInput.endDate);
-    const swap = suggestSwap(day, experiences, usedPlaceNames(active.days));
+    const suggested = suggestSwap(day, experiences, usedPlaceNames(active.days));
+    const swap = suggested ? (withoutKept({ [dayNumber]: suggested }, await keptSwaps(params.id))[dayNumber] ?? null) : null;
     const place = experiences.find((e) => e.name === to);
     if (!swap || swap.slot !== slot || swap.to !== to || !place) {
       throw new HttpError(409, "That swap is no longer suggested. Reload the trip to see the latest weather");
+    }
+    const answer = { tripId: params.id, userId, itineraryId: active.itineraryId, dayNumber, slot, fromPlace: swap.from, toPlace: swap.to };
+
+    if (decision === "keep") {
+      await prisma.weatherSwapDecision.create({ data: { ...answer, decision: "keep" } });
+      return NextResponse.json({ kept: true });
     }
 
     const updated = applySwap(day, swap, place);
@@ -52,6 +66,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     await logPlanChanges([
       { tripId: params.id, userId, itineraryId: versionId, dayNumber, slot, kind: "weather_swap", reason: "weather", oldPlace: swap.from, newPlace: swap.to },
     ]);
+    await prisma.weatherSwapDecision.create({ data: { ...answer, decision: "accept" } });
     return NextResponse.json({ day: updated, versionId });
   } catch (err) {
     if (err instanceof HttpError) return NextResponse.json({ error: err.message }, { status: err.status });

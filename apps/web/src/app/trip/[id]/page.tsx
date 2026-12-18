@@ -12,7 +12,9 @@ import { cachedGroundingContext } from "@via/integrations/cache";
 import { dbToTripInput } from "@via/db/trip-mapping";
 import { countryFlavor } from "@via/core/constants";
 import { bookingIndex } from "@via/core/itinerary/booking";
-import { suggestSwap, usedPlaceNames, type SwapSuggestion } from "@via/core/weather-swap";
+import type { SwapSuggestion } from "@via/core/weather-swap";
+import { loadTripAlerts } from "@/server/trip-alerts";
+import { BookByReminders } from "@/components/itinerary/BookByReminders";
 import { ItineraryView } from "@/components/itinerary/ItineraryView";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { prisma } from "@via/db/client";
@@ -59,15 +61,17 @@ export default async function TripPage({
     if (!(e.city in cityCoords)) cityCoords[e.city] = { lat: e.lat, lng: e.lng };
   }
 
-  // Weather swaps on offer (the current version only: older ones are read-only).
-  const swaps: Record<number, SwapSuggestion> = {};
-  if (!viewingOld && canEdit) {
-    const used = usedPlaceNames(active.days);
-    for (const d of active.days) {
-      const s = suggestSwap(d, experiences, used);
-      if (s) swaps[d.day_number] = s;
-    }
-  }
+  // Weather swaps and book-by reminders (the current version only: older
+  // ones are read-only). Everyone sees them; editors and the owner decide swaps.
+  const alerts = viewingOld
+    ? null
+    : await loadTripAlerts({
+        tripId: params.id,
+        days: active.days,
+        experiences,
+        timezone: active.timezones[active.days[0]?.day_number ?? 1] ?? "UTC",
+      });
+  const swaps: Record<number, SwapSuggestion> = alerts?.swaps ?? {};
 
   const [people, group] = await Promise.all([
     loadPeople(params.id, userId, trip.role),
@@ -123,6 +127,7 @@ export default async function TripPage({
           )}
         </div>
       </div>
+      {alerts && alerts.bookBy.length > 0 && <BookByReminders items={alerts.bookBy} />}
       <ItineraryView
         key={active.itineraryId}
         readOnly={viewingOld || !canEdit}
@@ -136,6 +141,7 @@ export default async function TripPage({
         bookings={bookingIndex(experiences)}
         timezones={active.timezones}
         swaps={swaps}
+        canDecideSwaps={canEdit && !viewingOld}
         headline={{
           start: tripInput.startDate,
           end: tripInput.endDate,

@@ -76,3 +76,12 @@ export function formatLocalDateTime(instant: string, timeZone: string): string {
     return instant;
   }
 }
+
+/** Today's date as `YYYY-MM-DD` in an IANA zone (UTC when the zone is unknown). */
+export function todayInZone(timeZone: string, now: Date = new Date()): string {
+  try {
+    return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  } catch {
+    return now.toISOString().slice(0, 10);
+  }
+}

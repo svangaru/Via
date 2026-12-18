@@ -103,3 +103,33 @@ export function applySwap(day: ItineraryDay, swap: SwapSuggestion, place: Experi
     daily_total_cost_usd: Math.max(0, day.daily_total_cost_usd - old.cost_usd + place.cost_usd),
   };
 }
+
+/**
+ * A swap someone on the trip turned down ("Keep plan"), as stored in
+ * plan_changes (kind "weather_kept"). Group trips decide once for everyone
+ * (phase 5, Dec 18, 2026): a kept suggestion stops showing for the whole group.
+ */
+export interface KeptSwap {
+  dayNumber: number;
+  slot: string | null;
+  from: string | null;
+  to: string | null;
+}
+
+/**
+ * The suggestions nobody has turned down yet. "Keep plan" keeps the place in
+ * that slot, so any swap for the same day, slot and place stays hidden, even
+ * if a different indoor place would now be suggested.
+ */
+export function withoutKept(
+  swaps: Record<number, SwapSuggestion>,
+  kept: KeptSwap[],
+): Record<number, SwapSuggestion> {
+  const out: Record<number, SwapSuggestion> = {};
+  for (const [day, s] of Object.entries(swaps)) {
+    const n = Number(day);
+    if (kept.some((k) => k.dayNumber === n && k.slot === s.slot && k.from === s.from)) continue;
+    out[n] = s;
+  }
+  return out;
+}
