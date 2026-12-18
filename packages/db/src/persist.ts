@@ -23,6 +23,8 @@ export async function persistItinerary(params: {
   rawResponse: string;
   experiences: ExperienceContext[];
   events: EventContext[];
+  /** Phase 5.7: a planner draft Claude is still writing (replaceDraftWithText finishes it). */
+  writing?: boolean;
 }): Promise<string> {
   const {
     tripId,
@@ -33,6 +35,7 @@ export async function persistItinerary(params: {
     rawResponse,
     experiences,
     events,
+    writing = false,
   } = params;
 
   const expByName = new Map(experiences.map((e) => [e.name, e.id]));
@@ -83,6 +86,7 @@ export async function persistItinerary(params: {
           rawPrompt,
           rawResponse,
           isActive: true,
+          writingSince: writing ? new Date() : null,
         },
         select: { id: true },
       });
@@ -259,6 +263,8 @@ export async function loadActiveItinerary(
   days: Itinerary;
   /** IANA zone per day number. */
   timezones: Record<number, string>;
+  /** Phase 5.7: when Claude started writing this planner draft; null once written. */
+  writingSince: string | null;
 } | null> {
   const itin = await prisma.itinerary.findFirst({
     where: versionId ? { tripId, id: versionId } : { tripId, isActive: true },
@@ -271,7 +277,76 @@ export async function loadActiveItinerary(
     shareToken: itin.shareToken,
     days: toWireDays(itin.days),
     timezones: dayTimezones(itin.days),
+    writingSince: itin.writingSince?.toISOString() ?? null,
   };
+}
+
+/**
+ * Instant plans (phase 5.7): replaces a planner draft's text with the written
+ * version in place (same itinerary id and day rows, so no new version: it's
+ * the same plan with its details written) and clears the writing marker. The
+ * caller keeps the same days and places (mergeWrittenDays). Does nothing if
+ * the draft is gone or already finished. Returns whether it was replaced.
+ */
+export async function replaceDraftWithText(params: {
+  itineraryId: string;
+  itinerary: Itinerary;
+  modelVersion: string;
+  generationSource: string;
+  rawPrompt: string;
+  rawResponse: string;
+  experiences: ExperienceContext[];
+  events: EventContext[];
+}): Promise<boolean> {
+  const { itineraryId, itinerary, experiences, events } = params;
+  const expByName = new Map(experiences.map((e) => [e.name, e.id]));
+  const eventByName = new Map(events.map((e) => [e.name, e.id]));
+  return prisma.$transaction(
+    async (tx) => {
+      const draft = await tx.itinerary.findUnique({
+        where: { id: itineraryId },
+        select: { writingSince: true, days: { select: { id: true, dayNumber: true, timezone: true } } },
+      });
+      if (!draft?.writingSince) return false;
+      const rowByDay = new Map(draft.days.map((d) => [d.dayNumber, d]));
+      const ids = draft.days.map((d) => d.id);
+      await tx.itineraryDayExperience.deleteMany({ where: { itineraryDayId: { in: ids } } });
+      await tx.itineraryDayEvent.deleteMany({ where: { itineraryDayId: { in: ids } } });
+      const placeLinks: Prisma.ItineraryDayExperienceCreateManyInput[] = [];
+      const eventLinks: Prisma.ItineraryDayEventCreateManyInput[] = [];
+      for (const day of itinerary) {
+        const row = rowByDay.get(day.day_number);
+        if (!row) continue;
+        await tx.itineraryDay.update({
+          where: { id: row.id },
+          data: { ...itineraryDayToRow(itineraryId, day), timezone: row.timezone },
+        });
+        for (const experienceId of collectExperienceIds(day, expByName)) placeLinks.push({ itineraryDayId: row.id, experienceId });
+        const eventId = day.event_highlight ? eventByName.get(day.event_highlight.name) : undefined;
+        if (eventId) eventLinks.push({ itineraryDayId: row.id, eventId });
+      }
+      if (placeLinks.length) await tx.itineraryDayExperience.createMany({ data: placeLinks, skipDuplicates: true });
+      if (eventLinks.length) await tx.itineraryDayEvent.createMany({ data: eventLinks, skipDuplicates: true });
+      // Last, so the update broadcast (live updates) comes once everything is written.
+      await tx.itinerary.update({
+        where: { id: itineraryId },
+        data: {
+          modelVersion: params.modelVersion,
+          generationSource: params.generationSource,
+          rawPrompt: params.rawPrompt,
+          rawResponse: params.rawResponse,
+          writingSince: null,
+        },
+      });
+      return true;
+    },
+    { timeout: 30_000, maxWait: 10_000 },
+  );
+}
+
+/** Ends a draft's writing without new text (phase 5.7: Claude failed; the planner's version stays). */
+export async function finishDraft(itineraryId: string): Promise<void> {
+  await prisma.itinerary.updateMany({ where: { id: itineraryId, writingSince: { not: null } }, data: { writingSince: null } });
 }
 
 /**

@@ -88,6 +88,12 @@ interface GenerateParams {
   /** The group's net votes by place name. */
   votes?: ReadonlyMap<string, number>;
   onText?: (delta: string) => void;
+  /**
+   * Phase 5.7 instant plans: called with the planner's own itinerary just
+   * before Claude starts writing (live, cache miss only), so it can be shown
+   * at once. Not called when the result is immediate (mock, cache, no plan).
+   */
+  onDraft?: (draft: Itinerary) => Promise<void>;
 }
 
 /**
@@ -174,6 +180,8 @@ async function writeItinerary(
       };
     }
   }
+
+  if (params.onDraft) await params.onDraft(planToItinerary(plan, ctx.prefs));
 
   try {
     const live = await generateLive(ctx, experiences, events, {

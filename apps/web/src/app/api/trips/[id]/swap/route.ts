@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireUserId, HttpError } from "@/server/session";
 import { loadTripAs } from "@/server/trips";
+import { assertNotWriting } from "@/server/writing";
 import { dbToTripInput } from "@via/db/trip-mapping";
 import { cachedGroundingContext } from "@via/integrations/cache";
 import { loadActiveItinerary, logPlanChanges, saveEditedVersion } from "@via/db/persist";
@@ -32,6 +33,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     const { dayNumber, slot, to, decision } = bodySchema.parse(await req.json());
 
     const trip = await loadTripAs(userId, params.id, "editor");
+    await assertNotWriting(params.id);
     const active = await loadActiveItinerary(params.id);
     if (!active) throw new HttpError(404, "No itinerary");
     const day = active.days.find((d) => d.day_number === dayNumber);

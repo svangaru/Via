@@ -19,6 +19,8 @@ import type { SwapSuggestion } from "@via/core/weather-swap";
 import { loadTripAlerts } from "@/server/trip-alerts";
 import { BookByReminders } from "@/components/itinerary/BookByReminders";
 import { LiveRefresh } from "@/components/itinerary/LiveRefresh";
+import { WritingBanner } from "@/components/itinerary/WritingBanner";
+import { stillWriting } from "@via/core/plan-status";
 import { PlanStatusBar } from "@/components/itinerary/PlanStatusBar";
 import { loadPlanStatus } from "@/server/plan-status";
 import { canConfirmPlan, canUndoConfirm } from "@via/core/roles";
@@ -55,6 +57,8 @@ export default async function TripPage({
   // Never generated: reopen it in the wizard (viewers have nothing to see yet).
   if (!active) redirect(versionId ? `/trip/${params.id}` : canEdit ? `/plan?trip=${params.id}` : "/profile");
   const viewingOld = versions.some((v) => v.id === active.itineraryId && !v.isActive);
+  // Phase 5.7: Claude is still writing this planner draft; editing waits.
+  const writing = !viewingOld && stillWriting(active.writingSince);
   // Phase 5.7: on a confirmed trip's days, phones open the Today view (the
   // full itinerary stays one tap away, with ?view=full).
   const onTripDay = trip.status === "confirmed" && !viewingOld && !!todayDay(active.days, active.timezones);
@@ -128,8 +132,10 @@ export default async function TripPage({
       {versions.length > 1 && (
         <VersionBar tripId={params.id} versions={versions} viewingId={active.itineraryId} canEdit={canEdit} confirmed={plan.confirmed} />
       )}
+      {writing && <WritingBanner />}
       {!viewingOld && (
         <PlanStatusBar
+          writing={writing}
           tripId={params.id}
           {...plan}
           canConfirm={canConfirmPlan(trip.role, !!trip.groupStage) && trip.status !== "completed"}
@@ -170,7 +176,8 @@ export default async function TripPage({
       )}
       <ItineraryView
         key={active.itineraryId}
-        readOnly={viewingOld || !canEdit}
+        readOnly={viewingOld || !canEdit || writing}
+        revision={writing ? "writing" : "written"}
         group={group}
         tripId={params.id}
         initialDays={active.days}
@@ -180,7 +187,7 @@ export default async function TripPage({
         bookings={bookingIndex(experiences)}
         timezones={active.timezones}
         swaps={swaps}
-        canDecideSwaps={canEdit && !viewingOld}
+        canDecideSwaps={canEdit && !viewingOld && !writing}
         headline={{
           start: tripInput.startDate,
           end: tripInput.endDate,

@@ -3,6 +3,7 @@ import { requireUserId, HttpError } from "@/server/session";
 import { z } from "zod";
 import { regenerateDaySchema } from "@via/core/api/schemas";
 import { loadTripAs } from "@/server/trips";
+import { assertNotWriting } from "@/server/writing";
 import { groupPlanning, withoutVotedOut, planningTrip } from "@/server/group";
 import { dbToTripInput } from "@via/db/trip-mapping";
 import { cachedGroundingContext } from "@via/integrations/cache";
@@ -30,6 +31,7 @@ export async function POST(
     const engine = z.enum(["mock", "live"]).default("live").parse(json.engine);
 
     const trip = await loadTripAs(userId, params.id, "editor");
+    await assertNotWriting(params.id);
 
     const active = await loadActiveItinerary(params.id);
     if (!active) throw new HttpError(404, "No itinerary to regenerate");

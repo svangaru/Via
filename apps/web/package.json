@@ -15,6 +15,7 @@
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.1",
     "@types/pdfkit": "^0.17.6",
+    "@vercel/functions": "^4.0.4",
     "@via/core": "workspace:*",
     "@via/db": "workspace:*",
     "@via/integrations": "workspace:*",

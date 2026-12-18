@@ -44,6 +44,7 @@ export function ItineraryView({
   group = null,
   swaps = NO_SWAPS,
   canDecideSwaps = !readOnly,
+  revision = "",
 }: {
   tripId: string;
   initialDays: ItineraryDay[];
@@ -70,9 +71,20 @@ export function ItineraryView({
   swaps?: Record<number, SwapSuggestion>;
   /** Editors and the owner answer swaps; viewers only see them (phase 5). */
   canDecideSwaps?: boolean;
+  /**
+   * Phase 5.7 instant plans: changes when Claude's text replaces the planner's
+   * draft in the same version. The days are taken over in place, so the
+   * reader keeps their scroll position, open day and map view.
+   */
+  revision?: string;
 }) {
   const { show, toast } = useToast();
   const [days, setDays] = useState<ItineraryDay[]>(initialDays);
+  const [seenRevision, setSeenRevision] = useState(revision);
+  if (revision !== seenRevision) {
+    setSeenRevision(revision);
+    setDays(initialDays);
+  }
   const [locks, setLocks] = useState<Set<number>>(new Set());
   const [view, setView] = useState<"days" | "map">("days");
   const [showEvents, setShowEvents] = useState(false);
