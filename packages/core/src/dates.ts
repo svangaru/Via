@@ -85,3 +85,15 @@ export function todayInZone(timeZone: string, now: Date = new Date()): string {
     return now.toISOString().slice(0, 10);
   }
 }
+
+/**
+ * The trip day that is "today" (phase 5.7, the Today view): the day whose date
+ * is today in that day's own zone. Null before the trip and after it ends.
+ */
+export function todayDay<D extends { day_number: number; date: string }>(
+  days: D[],
+  timezones: Record<number, string>,
+  now: Date = new Date(),
+): D | null {
+  return days.find((d) => d.date === todayInZone(timezones[d.day_number] ?? "UTC", now)) ?? null;
+}

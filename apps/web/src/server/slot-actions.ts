@@ -18,6 +18,7 @@ import {
   usedNames,
 } from "@via/ml/flex";
 import { redoSlotLive } from "@via/integrations/slot-redo";
+import { saveProposal, takeProposal } from "@/server/proposals";
 import { assertWithinQuota, QuotaExceededError } from "@via/integrations/guardrails";
 import { logGeneration } from "@via/integrations/usage";
 import { NO_USAGE } from "@via/integrations/pricing";
@@ -29,16 +30,32 @@ const target = { dayNumber: z.number().int().positive(), slot: slotName };
 
 export const slotActionSchema = z.discriminatedUnion("action", [
   /** 2–3 places that could take the slot (no change saved). */
-  z.object({ action: z.literal("alternatives"), ...target, exclude: z.array(z.string()).max(30).default([]) }),
+  z.object({
+    action: z.literal("alternatives"),
+    ...target,
+    exclude: z.array(z.string()).max(30).default([]),
+    /** "Raining" in the Today view (phase 5.7): indoor places only. */
+    indoorOnly: z.boolean().default(false),
+  }),
   /** Put one of them in. Free: no Claude, no quota. */
   z.object({
     action: z.literal("swap"),
     ...target,
     to: z.string().min(1).max(200),
-    reason: z.enum(["didnt_want", "missed"]).default("didnt_want"),
+    reason: z.enum(["didnt_want", "missed", "weather"]).default("didnt_want"),
   }),
   /** "Something else": Haiku redoes just this slot. Counts as a day redo. */
-  z.object({ action: z.literal("redo"), ...target, turnedDown: z.array(z.string()).max(30).default([]) }),
+  z.object({
+    action: z.literal("redo"),
+    ...target,
+    turnedDown: z.array(z.string()).max(30).default([]),
+    /** Phase 5.7 Today view: what the traveler wants, in their words. */
+    note: z.string().max(200).optional(),
+    /** Phase 5.7 Today view: show the change first; accept it with redo_accept. */
+    preview: z.boolean().default(false),
+  }),
+  /** Save a redo shown with preview (it's kept on the server, so what's saved is what was shown). */
+  z.object({ action: z.literal("redo_accept"), dayNumber: z.number().int().positive(), proposalId: z.string().uuid() }),
   /** "I missed this". */
   z.object({ action: z.literal("skip"), ...target }),
   /** Move a missed slot to a free slot on a later day. */
@@ -80,7 +97,7 @@ export async function runSlotAction(userId: string, tripId: string, body: SlotAc
   switch (body.action) {
     case "alternatives": {
       const current = f.catalog.get(day[body.slot].activity);
-      const alternatives = slotAlternatives({ day, slot: body.slot, scored: f.scored, used, count: 3, exclude: body.exclude, near: current ?? null });
+      const alternatives = slotAlternatives({ day, slot: body.slot, scored: f.scored, used, count: 3, exclude: body.exclude, near: current ?? null, indoorOnly: body.indoorOnly });
       return ({ alternatives });
     }
 
@@ -130,7 +147,7 @@ export async function runSlotAction(userId: string, tripId: string, body: SlotAc
       };
       if (engine === "live") {
         try {
-          const r = await redoSlotLive({ day, slot: body.slot, candidates, turnedDown, audit: { userId, tripId: tripId } });
+          const r = await redoSlotLive({ day, slot: body.slot, candidates, turnedDown, note: body.note, audit: { userId, tripId: tripId } });
           content = r.slot;
           source = "claude";
           model = r.model;
@@ -145,13 +162,27 @@ export async function runSlotAction(userId: string, tripId: string, body: SlotAc
         content = fallback();
       }
       const updated = putSlot(day, body.slot, content);
-      const versionId = await save(replaceDays(days, updated), [day.day_number], `Day ${day.day_number} ${label[body.slot]}: ${old.activity} → ${content.activity}`, [
-        { dayNumber: day.day_number, slot: body.slot, kind: "slot_redo", reason: "didnt_want", oldPlace: old.activity, newPlace: content.activity },
-      ]);
+      let versionId: string | null = null;
+      let proposalId: string | null = null;
+      if (body.preview) {
+        proposalId = await saveProposal({
+          tripId,
+          userId,
+          baseItineraryId: f.active.itineraryId,
+          dayNumber: day.day_number,
+          slot: body.slot,
+          content,
+          oldPlace: old.activity,
+        });
+      } else {
+        versionId = await save(replaceDays(days, updated), [day.day_number], `Day ${day.day_number} ${label[body.slot]}: ${old.activity} → ${content.activity}`, [
+          { dayNumber: day.day_number, slot: body.slot, kind: "slot_redo", reason: "didnt_want", oldPlace: old.activity, newPlace: content.activity },
+        ]);
+      }
       await logGeneration({
         userId,
         tripId: tripId,
-        itineraryId: versionId,
+        itineraryId: versionId ?? undefined,
         kind: "day",
         engine,
         source,
@@ -161,7 +192,22 @@ export async function runSlotAction(userId: string, tripId: string, body: SlotAc
         costUsdMicros,
         latencyMs: Date.now() - started,
       });
-      return ({ day: updated, versionId });
+      return body.preview ? { proposal: { proposalId, slot: body.slot, before: old.activity, after: content } } : { day: updated, versionId };
+    }
+
+    case "redo_accept": {
+      const p = await takeProposal(body.proposalId);
+      if (!p || p.tripId !== tripId || p.userId !== userId || p.dayNumber !== day.day_number) {
+        throw new HttpError(410, "That suggestion has expired. Ask again");
+      }
+      if (p.baseItineraryId !== f.active.itineraryId || day[p.slot].activity !== p.oldPlace) {
+        throw new HttpError(409, "The plan changed since that suggestion. Ask again");
+      }
+      const updated = putSlot(day, p.slot, p.content);
+      const versionId = await save(replaceDays(days, updated), [day.day_number], `Day ${day.day_number} ${label[p.slot]}: ${p.oldPlace} → ${p.content.activity}`, [
+        { dayNumber: day.day_number, slot: p.slot, kind: "slot_redo", reason: "didnt_want", oldPlace: p.oldPlace, newPlace: p.content.activity },
+      ]);
+      return { day: updated, versionId };
     }
 
     case "skip": {

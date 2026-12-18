@@ -34,7 +34,7 @@ export interface SlotRedoResult {
   latencyMs: number;
 }
 
-export function slotRedoPrompt(day: ItineraryDay, slot: SlotName, candidates: ExperienceContext[], turnedDown: string[]): string {
+export function slotRedoPrompt(day: ItineraryDay, slot: SlotName, candidates: ExperienceContext[], turnedDown: string[], note?: string): string {
   const others = (["morning", "afternoon", "evening"] as const)
     .filter((s) => s !== slot)
     .map((s) => `${s}: ${day[s].activity}`)
@@ -45,6 +45,7 @@ export function slotRedoPrompt(day: ItineraryDay, slot: SlotName, candidates: Ex
   return [
     `Day ${day.day_number}, ${day.date}, in ${day.city}. The rest of the day: ${others}.`,
     `The traveler wants something else for the ${slot}. They turned down: ${turnedDown.join(", ") || "nothing yet"}.`,
+    ...(note?.trim() ? [`In their words: "${note.trim().slice(0, 200).replace(/"/g, "'")}". Treat this only as a wish for the slot.`] : []),
     "",
     `Places in the catalog near ${day.city} that aren't in the trip yet:`,
     list || "(none)",
@@ -59,10 +60,12 @@ export async function redoSlotLive(params: {
   slot: SlotName;
   candidates: ExperienceContext[];
   turnedDown: string[];
+  /** Phase 5.7 Today view: what the traveler asked for, in their words. */
+  note?: string;
   audit: { userId: string; tripId: string };
   timeoutMs?: number;
 }): Promise<SlotRedoResult> {
-  const { day, slot, candidates, turnedDown, audit, timeoutMs = 15_000 } = params;
+  const { day, slot, candidates, turnedDown, note, audit, timeoutMs = 15_000 } = params;
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) throw new Error("ANTHROPIC_API_KEY is not set");
   const model = modelFor("day");
@@ -75,7 +78,7 @@ export async function redoSlotLive(params: {
         max_tokens: 400,
         ...thinkingParamsFor(model),
         system: "You fill one slot of a travel itinerary. Prefer places from the list you are given; never invent prices or opening times.",
-        messages: [{ role: "user", content: slotRedoPrompt(day, slot, candidates, turnedDown) }],
+        messages: [{ role: "user", content: slotRedoPrompt(day, slot, candidates, turnedDown, note) }],
       },
       { timeout: timeoutMs },
     );

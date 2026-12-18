@@ -1,4 +1,6 @@
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
+import { todayDay } from "@via/core/dates";
 import { getCurrentUserId } from "@/server/session";
 import { loadTripAs } from "@/server/trips";
 import { hasRole } from "@via/core/roles";
@@ -33,7 +35,7 @@ export default async function TripPage({
   searchParams,
 }: {
   params: { id: string };
-  searchParams: { version?: string };
+  searchParams: { version?: string; view?: string };
 }) {
   const userId = await getCurrentUserId();
   if (!userId) redirect("/auth/signin?callbackUrl=/trip/" + params.id);
@@ -52,6 +54,11 @@ export default async function TripPage({
   // Never generated: reopen it in the wizard (viewers have nothing to see yet).
   if (!active) redirect(versionId ? `/trip/${params.id}` : canEdit ? `/plan?trip=${params.id}` : "/profile");
   const viewingOld = versions.some((v) => v.id === active.itineraryId && !v.isActive);
+  // Phase 5.7: on a confirmed trip's days, phones open the Today view (the
+  // full itinerary stays one tap away, with ?view=full).
+  const onTripDay = trip.status === "confirmed" && !viewingOld && !!todayDay(active.days, active.timezones);
+  const phone = /Mobi|Android|iPhone/i.test(headers().get("user-agent") ?? "");
+  if (onTripDay && phone && searchParams.view !== "full") redirect(`/trip/${params.id}/today`);
 
   const tripInput = dbToTripInput(trip, trip.preferences);
   const { experiences, events } = await cachedGroundingContext(
@@ -129,6 +136,11 @@ export default async function TripPage({
           <a href={flightsUrl} target="_blank" rel="noopener noreferrer" className="font-medium underline underline-offset-4">
             Find flights{home ? ` from ${home}` : ""} ↗
           </a>
+          {onTripDay && (
+            <a href={`/trip/${params.id}/today`} className="font-medium underline underline-offset-4">
+              Today
+            </a>
+          )}
           {trip.groupStage && (
             <a href={`/group/${params.id}`} className="text-graphite-600 underline-offset-4 hover:text-ink hover:underline">
               Group page

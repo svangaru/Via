@@ -72,12 +72,15 @@ export function slotAlternatives(params: {
   near?: { lat: number; lng: number } | null;
   /** Names to leave out (alternatives the traveler already turned down). */
   exclude?: Iterable<string>;
+  /** "Raining" (phase 5.7): only places with an indoor setting. */
+  indoorOnly?: boolean;
 }): Alternative[] {
-  const { day, slot, scored, used, count = 3, near = null } = params;
+  const { day, slot, scored, used, count = 3, near = null, indoorOnly = false } = params;
   const exclude = new Set(params.exclude ?? []);
   const city = norm(day.city);
   return scored
     .filter((p) => norm(p.city) === city && !used.has(p.name) && !exclude.has(p.name) && suitsSlot(p, slot))
+    .filter((p) => !indoorOnly || p.setting === "indoor")
     .map((p) => {
       const km = near ? distanceKm(near, p) : null;
       // 1 point per km, so a place across town has to be clearly better.
@@ -373,4 +376,44 @@ export function localMinutes(at: Date, timeZone: string): number {
 /** The local calendar date (YYYY-MM-DD) in a zone. */
 export function localDate(at: Date, timeZone: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
+}
+
+// ── Today view (phase 5.7) ──────────────────────────────────────────────────
+
+/** Where the day is now: the slot under way (null before or after the day) and the next one. */
+export function slotNow(nowMinutes: number): { current: SlotName | null; next: SlotName | null } {
+  const current = SLOTS.find((s) => nowMinutes >= SLOT_WINDOWS[s][0] && nowMinutes < SLOT_WINDOWS[s][1]) ?? null;
+  const next = SLOTS.find((s) => SLOT_WINDOWS[s][0] > nowMinutes) ?? null;
+  return { current, next };
+}
+
+export interface NearbyFood {
+  name: string;
+  description: string;
+  cost_usd: number;
+  distanceKm: number;
+  lat: number;
+  lng: number;
+}
+
+/**
+ * "Need food nearby": food places in the catalog nearest a point, within
+ * `maxKm`, closest first. Places already in the trip are fine (it's a meal,
+ * not a slot change); nothing is saved.
+ */
+export function foodNearby(params: {
+  near: { lat: number; lng: number };
+  catalog: Iterable<ExperienceContext>;
+  count?: number;
+  maxKm?: number;
+}): NearbyFood[] {
+  const { near, count = 5, maxKm = 5 } = params;
+  const out: NearbyFood[] = [];
+  for (const p of params.catalog) {
+    if (!/^food/.test(p.category)) continue;
+    const km = distanceKm(near, p);
+    if (km > maxKm) continue;
+    out.push({ name: p.name, description: p.description, cost_usd: p.cost_usd, distanceKm: Math.round(km * 10) / 10, lat: p.lat, lng: p.lng });
+  }
+  return out.sort((a, b) => a.distanceKm - b.distanceKm || a.name.localeCompare(b.name)).slice(0, count);
 }

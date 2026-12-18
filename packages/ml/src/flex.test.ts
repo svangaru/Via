@@ -3,6 +3,8 @@ import type { ItineraryDay } from "@via/core/itinerary/schema";
 import type { ExperienceContext } from "@via/core/types";
 import {
   backupsForTrip,
+  foodNearby,
+  slotNow,
   localMinutes,
   markSkipped,
   moveSlot,
@@ -185,5 +187,37 @@ describe("replanRestOfDay", () => {
 describe("localMinutes", () => {
   it("reads the time in the trip's zone", () => {
     expect(localMinutes(new Date("2027-05-01T10:30:00Z"), "Europe/Rome")).toBe(12 * 60 + 30);
+  });
+});
+
+describe("Today view helpers (phase 5.7)", () => {
+  it("Raining: indoorOnly keeps only indoor places", () => {
+    const wet = catalogList.map((p) => ({ ...p, setting: p.name === "Pantheon" || p.name === "Capitoline Museums" ? ("indoor" as const) : ("outdoor" as const) }));
+    const wetScored: ScoredPlace[] = wet.map((p, i) => ({ ...p, score: 90 - i * 5 }));
+    const d = day(1, "Colosseum", "Borghese Gallery", "Jazz Club");
+    const all = slotAlternatives({ day: d, slot: "morning", scored: wetScored, used: usedNames([d]), count: 10 });
+    const dry = slotAlternatives({ day: d, slot: "morning", scored: wetScored, used: usedNames([d]), count: 10, indoorOnly: true });
+    expect(all.length).toBeGreaterThan(dry.length);
+    expect(dry.map((a) => a.name).sort()).toEqual(["Capitoline Museums", "Pantheon"]);
+  });
+
+  it("slotNow finds the slot under way and the next one", () => {
+    expect(slotNow(8 * 60)).toEqual({ current: null, next: "morning" });
+    expect(slotNow(10 * 60)).toEqual({ current: "morning", next: "afternoon" });
+    expect(slotNow(19 * 60)).toEqual({ current: "evening", next: null });
+    expect(slotNow(23 * 60)).toEqual({ current: null, next: null });
+  });
+
+  it("Need food nearby: food places only, closest first, within range", () => {
+    const near = { lat: 41.9, lng: 12.5 };
+    const list = [
+      ...catalogList,
+      place("Far Trattoria", { category: "food", lat: 41.95, lng: 12.5 }), // ~5.6 km
+      place("Close Pizzeria", { category: "food", lat: 41.901, lng: 12.5 }),
+      place("Street Market", { category: "food_festival", lat: 41.91, lng: 12.5 }),
+    ];
+    const out = foodNearby({ near, catalog: list });
+    expect(out.map((f) => f.name)).toEqual(["Aperitivo Crawl", "Trastevere Food Tour", "Close Pizzeria", "Street Market"]);
+    expect(out.every((f) => f.distanceKm <= 5)).toBe(true);
   });
 });
