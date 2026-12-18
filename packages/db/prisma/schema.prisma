@@ -133,23 +133,25 @@ model User {
   createdAt         DateTime  @default(now())
   lastLogin         DateTime?
 
-  trips            Trip[]
-  collaborations   TripCollaborator[]
-  generationLogs   GenerationLog[]
-  apiUsage         ApiUsage[]
-  tripModeAnswers  TripModeAnswer[]
-  itineraryOptions ItineraryOption[]
-  tripInvites      TripInvite[]
-  memberPrefs      TripMemberPreference[]
-  activityVotes    ActivityVote[]
-  dayComments      DayComment[]
-  planChanges      PlanChange[]
-  availability     TripAvailability[]
-  memberFlights    TripMemberFlight[]
-  groupVotes       GroupVote[]
-  tripActivity     TripActivity[]
-  weatherDecisions WeatherSwapDecision[]
-  tripBudgets      TripMemberBudget[]
+  trips             Trip[]
+  collaborations    TripCollaborator[]
+  generationLogs    GenerationLog[]
+  apiUsage          ApiUsage[]
+  tripModeAnswers   TripModeAnswer[]
+  itineraryOptions  ItineraryOption[]
+  tripInvites       TripInvite[]
+  memberPrefs       TripMemberPreference[]
+  activityVotes     ActivityVote[]
+  dayComments       DayComment[]
+  planChanges       PlanChange[]
+  availability      TripAvailability[]
+  memberFlights     TripMemberFlight[]
+  groupVotes        GroupVote[]
+  tripActivity      TripActivity[]
+  weatherDecisions  WeatherSwapDecision[]
+  tripBudgets       TripMemberBudget[]
+  planConfirmations PlanConfirmation[]
+  tripDepartures    TripDeparture[]
 
   @@map("users")
 }
@@ -259,26 +261,31 @@ model Trip {
   /// Group trips (phase 5): the organizer's budget level (budget | moderate | comfortable | luxury);
   /// null = what the whole group can afford (the lowest member's pick).
   budgetLevel         String?   @db.VarChar(12)
+  /// Phase 5.7: when the trip became the plan ("Use this plan") and who did it; null unless confirmed.
+  confirmedAt         DateTime? @db.Timestamptz(6)
+  confirmedBy         String?   @db.Uuid
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 
-  creator       User                   @relation(fields: [createdBy], references: [id], onDelete: Cascade)
-  preferences   TripPreference?
-  itineraries   Itinerary[]
-  collaborators TripCollaborator[]
-  modeAnswers   TripModeAnswer[]
-  options       ItineraryOption[]
-  invites       TripInvite[]
-  memberPrefs   TripMemberPreference[]
-  votes         ActivityVote[]
-  comments      DayComment[]
-  planChanges   PlanChange[]
-  availability  TripAvailability[]
-  memberFlights TripMemberFlight[]
-  groupVotes    GroupVote[]
-  activity      TripActivity[]
+  creator          User                   @relation(fields: [createdBy], references: [id], onDelete: Cascade)
+  preferences      TripPreference?
+  itineraries      Itinerary[]
+  collaborators    TripCollaborator[]
+  modeAnswers      TripModeAnswer[]
+  options          ItineraryOption[]
+  invites          TripInvite[]
+  memberPrefs      TripMemberPreference[]
+  votes            ActivityVote[]
+  comments         DayComment[]
+  planChanges      PlanChange[]
+  availability     TripAvailability[]
+  memberFlights    TripMemberFlight[]
+  groupVotes       GroupVote[]
+  activity         TripActivity[]
   weatherDecisions WeatherSwapDecision[]
   memberBudgets    TripMemberBudget[]
+  confirmations    PlanConfirmation[]
+  departures       TripDeparture[]
 
   @@index([createdBy])
   @@map("trips")
@@ -346,6 +353,8 @@ model Itinerary {
   sharedAt         DateTime?
   /// Phase 5.5: what an edit changed ("Swapped Pantheon for Capitoline Museums"); null for generated versions.
   changeNote       String?   @db.VarChar(200)
+  /// Phase 5.7: set while Claude writes the text for this planner draft; null once written (or failed).
+  writingSince     DateTime? @db.Timestamptz(6)
 
   trip    Trip              @relation(fields: [tripId], references: [id], onDelete: Cascade)
   days    ItineraryDay[]
@@ -784,4 +793,58 @@ model TripMemberBudget {
 
   @@unique([tripId, userId])
   @@map("trip_member_budgets")
+}
+
+/// Phase 5.7: each "Use this plan", undo and version switch while confirmed, a
+/// strong preference signal for phase 9. optionId/variant: which of the three
+/// plans the confirmed version came from (null when unknown).
+model PlanConfirmation {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tripId      String   @db.Uuid
+  userId      String   @db.Uuid
+  itineraryId String?  @db.Uuid
+  optionId    String?  @db.Uuid
+  variant     String?  @db.VarChar(16)
+  /// confirm | undo | switch
+  action      String   @db.VarChar(8)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tripId, createdAt])
+  @@map("plan_confirmations")
+}
+
+/// Phase 5.7: someone who was removed from a trip or left it, so its link can
+/// say so. Deleted when they rejoin.
+model TripDeparture {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tripId    String   @db.Uuid
+  userId    String   @db.Uuid
+  /// removed | left
+  reason    String   @db.VarChar(8)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tripId, userId])
+  @@map("trip_departures")
+}
+
+/// Phase 5.7: the small record kept when a trip is deleted, so its former
+/// members (and only they) are told it was deleted. Nothing else is kept:
+/// invite tokens only as SHA-256 hashes, never the tokens.
+model DeletedTrip {
+  /// The deleted trip's id.
+  id                 String   @id @db.Uuid
+  tripName           String   @db.VarChar(200)
+  organizerFirstName String   @db.VarChar(100)
+  deletedAt          DateTime @default(now()) @db.Timestamptz(6)
+  memberIds          String[] @db.Uuid
+  inviteTokenHashes  String[] @default([]) @db.Char(64)
+
+  @@index([inviteTokenHashes], type: Gin)
+  @@map("deleted_trips")
 }
