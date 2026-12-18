@@ -200,10 +200,9 @@ export async function addComment(tripId: string, userId: string, dayNumber: numb
 }
 
 /** The author or the trip's owner may delete a comment. */
-export async function deleteComment(tripId: string, commentId: string, userId: string, isOwner: boolean): Promise<boolean> {
-  const { count } = await prisma.dayComment.deleteMany({
-    where: { id: commentId, tripId, ...(isOwner ? {} : { userId }) },
-  });
+/** Only the author deletes a comment: not the owner, not an editor. */
+export async function deleteComment(tripId: string, commentId: string, userId: string): Promise<boolean> {
+  const { count } = await prisma.dayComment.deleteMany({ where: { id: commentId, tripId, userId } });
   return count > 0;
 }
 

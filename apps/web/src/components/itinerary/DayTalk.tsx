@@ -13,8 +13,6 @@ export interface DayTalk {
   comments: DayComment[];
   onComment: (body: string) => Promise<boolean>;
   onDeleteComment: (id: string) => void;
-  /** The owner may delete anyone's comment. */
-  canDeleteAll: boolean;
 }
 
 function Thumb({ down = false }: { down?: boolean }) {
@@ -103,7 +101,7 @@ export function DayComments({ dayNumber, talk }: { dayNumber: number; talk: DayT
                 <p className="text-sm">
                   <span className="font-medium">{c.mine ? "You" : c.name}</span>
                   <span className="ml-2 font-mono text-[12px] text-graphite-500">{when(c.createdAt)}</span>
-                  {(c.mine || talk.canDeleteAll) && (
+                  {c.mine && (
                     <button
                       onClick={() => talk.onDeleteComment(c.id)}
                       className="ml-3 text-[12px] text-graphite-500 hover:text-ink"

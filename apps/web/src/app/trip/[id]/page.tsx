@@ -134,7 +134,6 @@ export default async function TripPage({
         key={active.itineraryId}
         readOnly={viewingOld || !canEdit}
         group={group}
-        isOwner={trip.role === "owner"}
         tripId={params.id}
         initialDays={active.days}
         events={events}

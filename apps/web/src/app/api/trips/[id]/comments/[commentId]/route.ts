@@ -5,13 +5,13 @@ import { deleteComment } from "@/server/group";
 
 export const dynamic = "force-dynamic";
 
-/** The author, or the trip's owner, deletes a comment. */
+/** Only the author deletes their own comment. */
 export async function DELETE(_req: Request, { params }: { params: { id: string; commentId: string } }) {
   try {
     const userId = await requireUserId();
-    const trip = await loadTripAs(userId, params.id, "viewer");
+    await loadTripAs(userId, params.id, "viewer");
     if (!/^[0-9a-f-]{36}$/i.test(params.commentId)) throw new HttpError(404, "Comment not found");
-    if (!(await deleteComment(params.id, params.commentId, userId, trip.role === "owner"))) {
+    if (!(await deleteComment(params.id, params.commentId, userId))) {
       throw new HttpError(404, "Comment not found");
     }
     return NextResponse.json({ deleted: params.commentId });

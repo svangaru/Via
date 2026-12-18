@@ -42,7 +42,6 @@ export function ItineraryView({
   timezones = {},
   readOnly = false,
   group = null,
-  isOwner = false,
   swaps = NO_SWAPS,
   canDecideSwaps = !readOnly,
 }: {
@@ -67,7 +66,6 @@ export function ItineraryView({
   readOnly?: boolean;
   /** Votes, comments and day leanings; null hides them (older versions, share pages). */
   group?: GroupView | null;
-  isOwner?: boolean;
   /** Weather swaps on offer, by day number (worked out on the server). */
   swaps?: Record<number, SwapSuggestion>;
   /** Editors and the owner answer swaps; viewers only see them (phase 5). */
@@ -233,7 +231,6 @@ export function ItineraryView({
           comments: comments[dayNumber] ?? [],
           onComment: (body) => comment(dayNumber, body),
           onDeleteComment: (id) => void deleteComment(dayNumber, id),
-          canDeleteAll: isOwner,
         }
       : null;
   const dropOffer = (dayNumber: number) =>
