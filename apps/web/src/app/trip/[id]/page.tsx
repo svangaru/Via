@@ -3,7 +3,8 @@ import { headers } from "next/headers";
 import { todayDay, todayIso } from "@via/core/dates";
 import { inForecastWindow } from "@via/core/weather";
 import { getCurrentUserId } from "@/server/session";
-import { loadTripAs } from "@/server/trips";
+import { loadTripAs, tripAccess } from "@/server/trips";
+import { AccessMessage } from "@/components/trip/AccessMessages";
 import { hasRole } from "@via/core/roles";
 import { loadPeople } from "@/server/people";
 import { PeoplePanel } from "@/components/itinerary/PeoplePanel";
@@ -44,7 +45,17 @@ export default async function TripPage({
   if (!userId) redirect("/auth/signin?callbackUrl=/trip/" + params.id);
 
   const trip = await loadTripAs(userId, params.id).catch(() => null);
-  if (!trip) redirect("/");
+  if (!trip) {
+    // Phase 5.7: former members are told the trip was deleted, or that they
+    // were removed or left; anyone else gets the same "not on this trip" page,
+    // whether the trip exists or not.
+    const [access, me] = await Promise.all([
+      tripAccess(userId, params.id),
+      prisma.user.findUnique({ where: { id: userId }, select: { email: true } }),
+    ]);
+    if (access.kind === "member") throw new Error("Could not load this trip. Try again");
+    return <AccessMessage access={access} email={me?.email ?? null} returnTo={`/trip/${params.id}`} />;
+  }
   const canEdit = hasRole(trip.role, "editor");
 
   const versionId = searchParams.version && /^[0-9a-f-]{36}$/i.test(searchParams.version) ? searchParams.version : undefined;

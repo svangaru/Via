@@ -30,7 +30,7 @@ export async function DELETE(_req: Request, { params }: { params: { id: string; 
     const leaving = memberId === userId;
     const trip = await loadTripAs(userId, params.id, leaving ? "viewer" : "owner");
     if (leaving && trip.role === "owner") throw new HttpError(400, "The owner can't leave their own trip. Delete it instead");
-    if (!(await removeMember(params.id, memberId))) throw new HttpError(404, "Not on this trip");
+    if (!(await removeMember(params.id, memberId, leaving ? "left" : "removed"))) throw new HttpError(404, "Not on this trip");
     return NextResponse.json({ removed: memberId });
   } catch (err) {
     return errorResponse(err);

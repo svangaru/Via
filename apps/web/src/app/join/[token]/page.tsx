@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUserId } from "@/server/session";
-import { inviteInfo } from "@/server/people";
+import { deletedTripForInvite, inviteInfo } from "@/server/people";
 import { tripRole } from "@/server/trips";
 import { formatDate } from "@via/core/dates";
 import { ButtonLink, Logo } from "@/components/ui/primitives";
@@ -42,6 +42,9 @@ export default async function JoinPage({
   if (info && userId && (await tripRole(userId, info.tripId))) redirect(tripPage(info.tripId));
 
   const live = info && info.status !== "expired" ? info : null;
+  // Phase 5.7: a link to a trip that was deleted says so. Only former members
+  // learn the name, who deleted it and when.
+  const deleted = info ? null : await deletedTripForInvite(params.token, userId);
   const email = userId
     ? ((await prisma.user.findUnique({ where: { id: userId }, select: { email: true } }))?.email ?? null)
     : null;
@@ -56,7 +59,7 @@ export default async function JoinPage({
         <div className="py-20 lg:py-0">
           <p className="pb-5 font-mono text-[13px] text-graphite-400">invite</p>
           <h1 className="max-w-[560px] text-[clamp(44px,6vw,80px)] font-light leading-[0.96] tracking-tightest">
-            {live ? "You've been invited to a trip!" : info ? "This link has expired." : "This link no longer works."}
+            {live ? "You've been invited to a trip!" : info ? "This link has expired." : deleted ? "This trip was deleted." : "This link no longer works."}
           </h1>
           {live && (
             <>
@@ -80,7 +83,31 @@ export default async function JoinPage({
 
       <section className="flex items-center justify-center px-6 py-16 md:px-10">
         <div className="w-full max-w-[400px]">
-          {!live ? (
+          {deleted ? (
+            <>
+              <h2 className="text-[clamp(28px,3.5vw,40px)] font-normal leading-[1.1] tracking-tighter">This trip was deleted</h2>
+              {deleted.wasMember && (
+                <p className="mt-3 text-[17px] text-graphite-500">
+                  {deleted.deletedBy} deleted {deleted.tripName} on {formatDate(deleted.deletedAt.slice(0, 10))}.
+                </p>
+              )}
+              <div className="mt-10 flex flex-wrap gap-3">
+                <ButtonLink href="/plan" variant="ink">
+                  Plan a new trip
+                </ButtonLink>
+                {deleted.wasMember && (
+                  <>
+                    <ButtonLink href="/group/new" variant="outline">
+                      Start a group trip
+                    </ButtonLink>
+                    <ButtonLink href="/profile" variant="text">
+                      Go to my trips
+                    </ButtonLink>
+                  </>
+                )}
+              </div>
+            </>
+          ) : !live ? (
             <>
               <h2 className="text-[clamp(28px,3.5vw,40px)] font-normal leading-[1.1] tracking-tighter">Ask for a new link</h2>
               <p className="mb-10 mt-3 text-[17px] text-graphite-500">

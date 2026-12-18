@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { prisma } from "@via/db/client";
 import { toIsoDate } from "@via/core/dates";
 import { countryFlavor } from "@via/core/constants";
@@ -194,6 +194,8 @@ export async function joinByToken(userId: string, token: string, now = new Date(
   }
   const role = roleAfterJoin(current, info.role);
   await prisma.$transaction([
+    // Rejoining clears "removed" or "left" (phase 5.7).
+    prisma.tripDeparture.deleteMany({ where: { tripId: info.tripId, userId } }),
     prisma.tripCollaborator.upsert({
       where: { tripId_userId: { tripId: info.tripId, userId } },
       create: { tripId: info.tripId, userId, role },
@@ -211,10 +213,48 @@ export async function setMemberRole(tripId: string, memberId: string, role: Invi
   return count > 0;
 }
 
-/** Removes a member (the owner removing someone, or someone leaving). */
-export async function removeMember(tripId: string, memberId: string): Promise<boolean> {
-  const { count } = await prisma.tripCollaborator.deleteMany({ where: { tripId, userId: memberId } });
-  return count > 0;
+/**
+ * Removes a member (the owner removing someone, or someone leaving). Phase
+ * 5.7: remembers which, so their link says "You're no longer on this trip" or
+ * "You left this trip" rather than asking for an invite.
+ */
+export async function removeMember(tripId: string, memberId: string, reason: "removed" | "left"): Promise<boolean> {
+  return prisma.$transaction(async (tx) => {
+    const { count } = await tx.tripCollaborator.deleteMany({ where: { tripId, userId: memberId } });
+    if (count === 0) return false;
+    await tx.tripDeparture.upsert({
+      where: { tripId_userId: { tripId, userId: memberId } },
+      create: { tripId, userId: memberId, reason },
+      update: { reason, createdAt: new Date() },
+    });
+    return true;
+  });
+}
+
+/** Invite tokens are kept for deleted trips only as SHA-256 hex (phase 5.7). */
+export function hashInviteToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+export interface DeletedInvite {
+  tripName: string;
+  deletedBy: string;
+  deletedAt: string;
+  /** The person opening the link was on the trip (they get the details). */
+  wasMember: boolean;
+}
+
+/** An invite link to a trip that was deleted (phase 5.7). Null for anything else. */
+export async function deletedTripForInvite(token: string, userId: string | null): Promise<DeletedInvite | null> {
+  if (!isInviteToken(token)) return null;
+  const record = await prisma.deletedTrip.findFirst({ where: { inviteTokenHashes: { has: hashInviteToken(token) } } });
+  if (!record) return null;
+  return {
+    tripName: record.tripName,
+    deletedBy: record.organizerFirstName,
+    deletedAt: record.deletedAt.toISOString(),
+    wasMember: !!userId && record.memberIds.includes(userId),
+  };
 }
 
 /**

@@ -4,6 +4,7 @@ import type { SaveTripBody } from "@via/core/api/schemas";
 import { hasRole, isTripRole, type TripRole } from "@via/core/roles";
 import { HttpError } from "@/server/session";
 import { levelForDaily } from "@via/core/budget-level";
+import { decideTripAccess, type TripAccess } from "@via/core/trip-access";
 
 /**
  * Upserts a draft trip and its preferences for a user. The wizard calls this as
@@ -125,5 +126,37 @@ export async function listTrips(userId: string) {
     where: { createdBy: userId },
     orderBy: { createdAt: "desc" },
     include: { preferences: true },
+  });
+}
+
+/**
+ * What a trip or group link shows someone who can't open it (phase 5.7):
+ * former members learn it was deleted, or that they were removed or left;
+ * anyone else gets "outsider", the same whether the trip exists, was deleted
+ * or never existed. API routes keep answering 404 to all of them.
+ */
+export async function tripAccess(userId: string, tripId: string): Promise<TripAccess> {
+  if (!UUID.test(tripId)) return { kind: "outsider" };
+  const trip = await prisma.trip.findUnique({
+    where: { id: tripId },
+    select: {
+      createdBy: true,
+      collaborators: { where: { userId }, select: { role: true } },
+      departures: { where: { userId }, select: { reason: true } },
+    },
+  });
+  const deleted = trip ? null : await prisma.deletedTrip.findUnique({ where: { id: tripId } });
+  const reason = trip?.departures[0]?.reason;
+  return decideTripAccess({
+    userId,
+    exists: !!trip,
+    member: !!trip && (trip.createdBy === userId || trip.collaborators.length > 0),
+    departure: reason === "removed" || reason === "left" ? reason : null,
+    deleted: deleted && {
+      tripName: deleted.tripName,
+      organizerFirstName: deleted.organizerFirstName,
+      deletedAt: deleted.deletedAt.toISOString(),
+      memberIds: deleted.memberIds,
+    },
   });
 }

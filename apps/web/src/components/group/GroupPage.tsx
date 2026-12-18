@@ -121,6 +121,8 @@ export function GroupPage({
 
   const refresh = async () => {
     const res = await fetch(`/api/trips/${id}/group`, { cache: "no-store" });
+    // Phase 5.7: the trip was deleted, or I was removed: the page says which.
+    if (res.status === 404) return router.refresh();
     if (!res.ok) return;
     const next = (await res.json()) as GroupView;
     if (saving.current === 0) setView(next);

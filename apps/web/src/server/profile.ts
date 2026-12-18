@@ -7,6 +7,9 @@ import {
   type TripGroup,
 } from "@via/core/trip-status";
 import { isTripRole, type TripRole } from "@via/core/roles";
+import { firstName } from "@via/core/plan-status";
+import { PLANNING_INVITE_TTL_MS } from "@via/core/group-trip";
+import { hashInviteToken } from "@/server/people";
 
 export interface RouteStop {
   city: string;
@@ -202,13 +205,51 @@ export async function duplicateTrip(
   return created.id;
 }
 
-/** Deletes a trip the user owns (itineraries, days and answers cascade). */
+/**
+ * Deletes a trip the user owns (itineraries, days and answers cascade). A
+ * small record stays (phase 5.7) so the people who were on it are told it was
+ * deleted: its id, a name, the organizer's first name, when, who was on it,
+ * and SHA-256 hashes of invite links that still worked. Nothing else.
+ */
 export async function deleteTrip(
   userId: string,
   tripId: string,
 ): Promise<boolean> {
-  const { count } = await prisma.trip.deleteMany({
-    where: { id: tripId, createdBy: userId },
-  });
-  return count > 0;
+  return prisma.$transaction(async (tx) => {
+    const trip = await tx.trip.findFirst({
+      where: { id: tripId, createdBy: userId },
+      select: {
+        tripName: true,
+        groupStage: true,
+        countries: true,
+        creator: { select: { name: true, email: true } },
+        collaborators: { select: { userId: true } },
+        invites: {
+          where: { revokedAt: null, createdAt: { gt: new Date(Date.now() - PLANNING_INVITE_TTL_MS) } },
+          select: { token: true },
+        },
+      },
+    });
+    if (!trip) return false;
+    await tx.deletedTrip.upsert({
+      where: { id: tripId },
+      create: {
+        id: tripId,
+        tripName: deletedTripName(trip).slice(0, 200),
+        organizerFirstName: firstName(trip.creator),
+        memberIds: [...new Set([userId, ...trip.collaborators.map((c) => c.userId)])],
+        inviteTokenHashes: trip.invites.map((i) => hashInviteToken(i.token)),
+      },
+      update: {},
+    });
+    await tx.trip.delete({ where: { id: tripId } });
+    return true;
+  }, { timeout: 15_000, maxWait: 10_000 });
+}
+
+/** A group trip keeps its name; an ordinary trip is named for where it went ("Italy trip"). */
+function deletedTripName(trip: { tripName: string; groupStage: string | null; countries: string[] }): string {
+  if (trip.groupStage) return trip.tripName;
+  const names = trip.countries.map((c) => countryFlavor(c).name);
+  return names.length ? `${names.join(" and ")} trip` : "Your trip";
 }
