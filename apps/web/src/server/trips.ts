@@ -46,7 +46,10 @@ export async function saveDraftTrip(
   if (tripId) {
     // The owner and editors change the trip; anyone else gets a new draft of their own.
     if (hasRole(await tripRole(userId, tripId), "editor")) {
-      await prisma.trip.update({ where: { id: tripId }, data: tripData });
+      // Group trips keep the name the organizer gave them (phase 5.6).
+      const current = await prisma.trip.findUnique({ where: { id: tripId }, select: { groupStage: true } });
+      const { tripName, ...rest } = tripData;
+      await prisma.trip.update({ where: { id: tripId }, data: current?.groupStage ? rest : { tripName, ...rest } });
       await prisma.tripPreference.upsert({
         where: { tripId },
         create: { tripId, ...prefData },

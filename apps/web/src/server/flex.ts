@@ -7,7 +7,7 @@ import { backupsForTrip } from "@via/ml/flex";
 import { scorePlaces, type ScoredPlace } from "@via/ml/scoring";
 import { HttpError } from "@/server/session";
 import { loadTripAs } from "@/server/trips";
-import { groupPlanning, withoutVotedOut } from "@/server/group";
+import { groupPlanning, withoutVotedOut, planningTrip } from "@/server/group";
 
 /**
  * Shared loading for slot changes (phase 5.5). Every change needs an editor
@@ -30,8 +30,8 @@ export async function loadFlex(userId: string, tripId: string) {
   const trip = await loadTripAs(userId, tripId, "editor");
   const active = await loadActiveItinerary(tripId);
   if (!active) throw new HttpError(404, "No itinerary yet");
-  const tripInput = dbToTripInput(trip, trip.preferences);
   const group = await groupPlanning(tripId, trip.preferences);
+  const tripInput = planningTrip(dbToTripInput(trip, trip.preferences), group);
   const { experiences: all, events } = await cachedGroundingContext(tripInput.countries, tripInput.startDate, tripInput.endDate);
   const experiences = withoutVotedOut(all, group.out);
   const scored = scoredCatalog(tripInput, group.prefs, experiences);

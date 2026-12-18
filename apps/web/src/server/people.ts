@@ -3,6 +3,7 @@ import { prisma } from "@via/db/client";
 import { toIsoDate } from "@via/core/dates";
 import { countryFlavor } from "@via/core/constants";
 import { isInviteToken, isTripRole, roleAfterJoin, type InviteRole, type TripRole } from "@via/core/roles";
+import { INVITE_TTL_MS, PLANNING_INVITE_TTL_MS, inviteExpiry } from "@via/core/group-trip";
 
 /**
  * Trip members and invite links (phase 5). Prisma bypasses RLS, so callers
@@ -29,12 +30,18 @@ export interface People {
 
 const displayName = (u: { name: string | null; email: string }) => u.name?.trim() || u.email.split("@")[0];
 
-/** Invite links stop working this long after they're made (decided Dec 17, 2026). */
-export const INVITE_TTL_MS = 24 * 60 * 60 * 1000;
+/**
+ * Invite links stop working 24 hours after they're made (decided Dec 17,
+ * 2026); on group trips still gathering dates, after 7 days or once the dates
+ * are picked (phase 5.6, `inviteExpiry`).
+ */
+export { INVITE_TTL_MS };
 /** Most people on one trip, owner included (decided Dec 17, 2026). */
 export const MAX_PEOPLE = 12;
 
-const expiresAt = (createdAt: Date) => new Date(createdAt.getTime() + INVITE_TTL_MS);
+type LinkTrip = { groupStage: string | null; datesPickedAt: Date | null };
+const expiresAt = (createdAt: Date, trip: LinkTrip) =>
+  inviteExpiry(createdAt, { isGroup: trip.groupStage !== null, datesPickedAt: trip.datesPickedAt });
 
 export interface LiveInvite {
   token: string;
@@ -54,6 +61,8 @@ export async function loadPeople(tripId: string, userId: string, myRole: TripRol
   const trip = await prisma.trip.findUniqueOrThrow({
     where: { id: tripId },
     select: {
+      groupStage: true,
+      datesPickedAt: true,
       creator: { select: { id: true, name: true, email: true, image: true } },
       collaborators: {
         orderBy: { joinedAt: "asc" },
@@ -62,7 +71,7 @@ export async function loadPeople(tripId: string, userId: string, myRole: TripRol
       invites:
         myRole === "owner"
           ? {
-              where: { revokedAt: null, createdAt: { gt: new Date(Date.now() - INVITE_TTL_MS) } },
+              where: { revokedAt: null, createdAt: { gt: new Date(Date.now() - PLANNING_INVITE_TTL_MS) } },
               select: { role: true, token: true, createdAt: true },
             }
           : false,
@@ -81,21 +90,22 @@ export async function loadPeople(tripId: string, userId: string, myRole: TripRol
       })),
   ];
   const live = (role: InviteRole): LiveInvite | null => {
-    const i = trip.invites?.find((x) => x.role === role);
-    return i ? { token: i.token, expiresAt: expiresAt(i.createdAt).toISOString() } : null;
+    const i = trip.invites?.find((x) => x.role === role && expiresAt(x.createdAt, trip).getTime() > Date.now());
+    return i ? { token: i.token, expiresAt: expiresAt(i.createdAt, trip).toISOString() } : null;
   };
   const invites = myRole === "owner" ? { editor: live("editor"), viewer: live("viewer") } : null;
   return { myRole, members, invites, maxPeople: MAX_PEOPLE };
 }
 
-/** A new link for the role, good for 24 hours; the old one stops working. */
+/** A new link for the role (24 hours, or 7 days on a group trip gathering dates); the old one stops working. */
 export async function resetInvite(tripId: string, ownerId: string, role: InviteRole): Promise<LiveInvite> {
   const token = randomBytes(16).toString("hex");
-  const [, created] = await prisma.$transaction([
+  const [, created, trip] = await prisma.$transaction([
     prisma.tripInvite.updateMany({ where: { tripId, role, revokedAt: null }, data: { revokedAt: new Date() } }),
     prisma.tripInvite.create({ data: { tripId, role, token, createdBy: ownerId }, select: { createdAt: true } }),
+    prisma.trip.findUniqueOrThrow({ where: { id: tripId }, select: { groupStage: true, datesPickedAt: true } }),
   ]);
-  return { token, expiresAt: expiresAt(created.createdAt).toISOString() };
+  return { token, expiresAt: expiresAt(created.createdAt, trip).toISOString() };
 }
 
 /** Turns the role's link off. */
@@ -113,6 +123,10 @@ export interface InviteInfo {
   endDate: string;
   /** "expired" links show a message instead of a join button. */
   status: "ok" | "expired";
+  /** Group trips (phase 5.6): the group's name and step; dates and countries may not be chosen yet. */
+  group: { name: string; stage: string; datesPicked: boolean } | null;
+  /** How long links for this trip last, for the expired message. */
+  linkLife: "24 hours" | "7 days";
 }
 
 /** What a join page shows. Null for unknown or revoked links. */
@@ -127,9 +141,12 @@ export async function inviteInfo(token: string, now = new Date()): Promise<Invit
       trip: {
         select: {
           id: true,
+          tripName: true,
           countries: true,
           startDate: true,
           endDate: true,
+          groupStage: true,
+          datesPickedAt: true,
           creator: { select: { id: true, name: true, email: true } },
         },
       },
@@ -144,7 +161,11 @@ export async function inviteInfo(token: string, now = new Date()): Promise<Invit
     countries: invite.trip.countries.map((c) => countryFlavor(c).name),
     startDate: toIsoDate(invite.trip.startDate),
     endDate: toIsoDate(invite.trip.endDate),
-    status: expiresAt(invite.createdAt) <= now ? "expired" : "ok",
+    status: expiresAt(invite.createdAt, invite.trip) <= now ? "expired" : "ok",
+    group: invite.trip.groupStage
+      ? { name: invite.trip.tripName, stage: invite.trip.groupStage, datesPicked: !!invite.trip.datesPickedAt }
+      : null,
+    linkLife: invite.trip.groupStage && !invite.trip.datesPickedAt ? "7 days" : "24 hours",
   };
 }
 
@@ -163,7 +184,7 @@ export async function joinByToken(userId: string, token: string, now = new Date(
   });
   const current = isTripRole(existing?.role) ? existing.role : null;
   if (info.status === "expired" && !current) {
-    throw new JoinError("expired", "This invite link has expired. Links last 24 hours, so ask the trip's owner for a new one");
+    throw new JoinError("expired", `This invite link has expired. Links last ${info.linkLife}, so ask the trip's owner for a new one`);
   }
   if (!current) {
     const members = await prisma.tripCollaborator.count({ where: { tripId: info.tripId, userId: { not: info.ownerId } } });
@@ -179,6 +200,7 @@ export async function joinByToken(userId: string, token: string, now = new Date(
       update: { role },
     }),
     prisma.trip.update({ where: { id: info.tripId }, data: { isCollaborative: true } }),
+    ...(info.group && !current ? [prisma.tripActivity.create({ data: { tripId: info.tripId, userId, kind: "joined" } })] : []),
   ]);
   return { tripId: info.tripId, role };
 }

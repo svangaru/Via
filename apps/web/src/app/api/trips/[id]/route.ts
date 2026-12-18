@@ -15,6 +15,8 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
       trip: dbToTripInput(trip, trip.preferences),
       prefs: dbToPrefs(trip.preferences),
       status: trip.status,
+      /** Group trips (phase 5.6): the wizard sends the organizer back to the group page with the routes. */
+      groupStage: trip.groupStage,
     });
   } catch (err) {
     return errorResponse(err);

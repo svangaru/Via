@@ -15,6 +15,10 @@ import { bookingIndex } from "@via/core/itinerary/booking";
 import { suggestSwap, usedPlaceNames, type SwapSuggestion } from "@via/core/weather-swap";
 import { ItineraryView } from "@/components/itinerary/ItineraryView";
 import { SiteHeader } from "@/components/ui/SiteHeader";
+import { prisma } from "@via/db/client";
+import { flightEstimateUsd, googleFlightsUrl, haversineKm, personCost } from "@via/core/group-trip";
+import { homeAirportPoint } from "@via/core/home-airports";
+import { cityPoints } from "@via/integrations/weather";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +41,8 @@ export default async function TripPage({
     loadActiveItinerary(params.id, versionId),
     listItineraryVersions(params.id),
   ]);
+  // Group trips still gathering dates, a destination or votes live on the group page.
+  if (!active && trip.groupStage && !versionId) redirect(`/group/${params.id}`);
   // Never generated: reopen it in the wizard (viewers have nothing to see yet).
   if (!active) redirect(versionId ? `/trip/${params.id}` : canEdit ? `/plan?trip=${params.id}` : "/profile");
   const viewingOld = versions.some((v) => v.id === active.itineraryId && !v.isActive);
@@ -69,6 +75,25 @@ export default async function TripPage({
       ? Promise.resolve(null)
       : loadGroupView({ tripId: params.id, userId, preferences: trip.preferences, days: active.days, experiences }),
   ]);
+  // Find flights (phase 5.6): from this person's home airport (the creator's
+  // departing airport when they haven't set one) to the trip's arrival airport.
+  const me = await prisma.user.findUnique({ where: { id: userId }, select: { homeAirport: true } });
+  const home = me?.homeAirport ?? (trip.createdBy === userId ? trip.originAirport : null);
+  const flightsUrl = googleFlightsUrl({
+    from: home,
+    to: trip.arrivalAirport,
+    toCity: active.days[0]?.city ?? trip.startCity,
+    depart: tripInput.startDate,
+    return: tripInput.endDate,
+  });
+  // Group trips: each person's share, with their own flight estimate.
+  let share: ReturnType<typeof personCost> | null = null;
+  if (trip.groupStage) {
+    const point = cityPoints(experiences).get(active.days[0]?.city ?? "");
+    const from = homeAirportPoint(home);
+    share = personCost(active.days, from && point ? flightEstimateUsd(haversineKm(from, point)) : null);
+  }
+
   const primaryCode = tripInput.countries[0] ?? "IT";
   const flavor = countryFlavor(primaryCode);
 
@@ -80,6 +105,24 @@ export default async function TripPage({
       {versions.length > 1 && (
         <VersionBar tripId={params.id} versions={versions} viewingId={active.itineraryId} canEdit={canEdit} />
       )}
+      <div className="border-b border-line">
+        <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-x-6 gap-y-2 px-6 py-3 text-[15px] md:px-10">
+          <a href={flightsUrl} target="_blank" rel="noopener noreferrer" className="font-medium underline underline-offset-4">
+            Find flights{home ? ` from ${home}` : ""} ↗
+          </a>
+          {trip.groupStage && (
+            <a href={`/group/${params.id}`} className="text-graphite-600 underline-offset-4 hover:text-ink hover:underline">
+              Group page
+            </a>
+          )}
+          {share && (
+            <span className="text-graphite-600">
+              Your share: about ${share.tripUsd.toLocaleString()}
+              {share.flightUsd !== null ? ` + ~$${share.flightUsd.toLocaleString()} flights` : " (add a home airport on the group page for a flight estimate)"}
+            </span>
+          )}
+        </div>
+      </div>
       <ItineraryView
         key={active.itineraryId}
         readOnly={viewingOld || !canEdit}

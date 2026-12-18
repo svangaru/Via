@@ -34,6 +34,11 @@ export function SiteHeader({
           </Link>
         )}
         {authed && (
+          <Link href="/group/new" className={`hidden transition-colors duration-200 sm:inline ${muted}`}>
+            Group trip
+          </Link>
+        )}
+        {authed && (
           <Link
             href="/profile"
             className={`inline-flex items-center gap-2 transition-colors duration-200 ${muted}`}

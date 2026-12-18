@@ -29,6 +29,8 @@ export interface ProfileTrip {
   role: TripRole;
   /** Who shared it (null for the user's own trips). */
   ownerName: string | null;
+  /** Group trips (phase 5.6): the group's name and step. */
+  groupTrip: { name: string; stage: string; datesPicked: boolean } | null;
 }
 
 /**
@@ -55,6 +57,9 @@ export async function loadProfileTrips(
         endDate: true,
         status: true,
         createdAt: true,
+        tripName: true,
+        groupStage: true,
+        datesPickedAt: true,
         itineraries: {
           where: { isActive: true },
           take: 1,
@@ -124,6 +129,7 @@ export async function loadProfileTrips(
       createdAt: t.createdAt.toISOString(),
       role: mine ? "owner" : isTripRole(joined) && joined !== "owner" ? joined : "viewer",
       ownerName: mine ? null : t.creator.name?.trim() || t.creator.email.split("@")[0],
+      groupTrip: t.groupStage ? { name: t.tripName, stage: t.groupStage, datesPicked: !!t.datesPickedAt } : null,
     };
   });
 

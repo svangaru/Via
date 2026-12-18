@@ -37,7 +37,7 @@ export default async function JoinPage({ params }: { params: { token: string } }
             </h1>
             <p className="mt-6 text-[17px] text-graphite-600">
               {info
-                ? `Invite links last 24 hours. Ask ${info.ownerName} for a new one.`
+                ? `Invite links last ${info.linkLife}. Ask ${info.ownerName} for a new one.`
                 : "The trip's owner reset it or turned it off. Ask them for a new one."}
             </p>
             <div className="mt-10">
@@ -50,10 +50,17 @@ export default async function JoinPage({ params }: { params: { token: string } }
           <>
             <p className="via-label mb-4">You&apos;re invited</p>
             <h1 className="text-[clamp(32px,5vw,56px)] font-light leading-[1.02] tracking-tightest">
-              {info.ownerName}&apos;s trip to {listJoin(info.countries)}.
+              {info.group ? `${info.ownerName} is planning ${info.group.name}.` : `${info.ownerName}'s trip to ${listJoin(info.countries)}.`}
             </h1>
-            <p className="mt-6 text-[17px] text-graphite-600">
-              {formatDate(info.startDate)} → {formatDate(info.endDate)}. You&apos;ll join as{" "}
+            {info.group && (
+              <p className="mt-6 text-[17px] text-graphite-600">
+                {info.group.datesPicked
+                  ? `${formatDate(info.startDate)} → ${formatDate(info.endDate)}${info.countries.length ? ` in ${listJoin(info.countries)}` : ""}. Join to vote and add your flights.`
+                  : "Join to mark the days you're free. Via finds the dates that work for everyone, then the group picks where to go."}
+              </p>
+            )}
+            <p className={`${info.group ? "mt-3" : "mt-6"} text-[17px] text-graphite-600`}>
+              {info.group ? null : `${formatDate(info.startDate)} → ${formatDate(info.endDate)}. `}You&apos;ll join as{" "}
               {info.role === "editor"
                 ? "an editor: you can change preferences, pick routes, redo days and accept swaps."
                 : "a viewer: you can see the plan and export it."}

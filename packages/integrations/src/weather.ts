@@ -113,6 +113,23 @@ export async function weatherNotes(days: CityDay[], today: string = todayIso()):
   return notes;
 }
 
+/**
+ * Typical (or forecast, when close) weather over some dates at one point,
+ * averaged: the destination step of a group trip (phase 5.6). Null when
+ * Open-Meteo has nothing, so callers score it as neutral.
+ */
+export async function averageWeather(
+  lat: number,
+  lng: number,
+  dates: string[],
+  today: string = todayIso(),
+): Promise<{ highC: number; rain: number } | null> {
+  const weather = [...(await cityWeather(lat, lng, dates, today)).values()];
+  if (weather.length === 0) return null;
+  const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  return { highC: mean(weather.map((w) => w.highC)), rain: mean(weather.map((w) => w.rain)) };
+}
+
 /** City map points: the average of each city's places. */
 export function cityPoints(places: { city: string; lat: number; lng: number }[]): Map<string, { lat: number; lng: number }> {
   const sums = new Map<string, { lat: number; lng: number; n: number }>();

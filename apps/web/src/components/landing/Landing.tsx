@@ -54,6 +54,9 @@ export function Landing() {
                 <ButtonLink href="/globe" variant="primary" arrow>
                   Plan a trip
                 </ButtonLink>
+                <ButtonLink href="/group/new" variant="outline-light">
+                  Plan with friends
+                </ButtonLink>
                 <a
                   href="#how"
                   className="border-b border-graphite-400 pb-0.5 text-[15px] text-graphite-200 transition-colors duration-200 hover:border-white hover:text-white"

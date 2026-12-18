@@ -3,10 +3,11 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireUserId, HttpError } from "@/server/session";
 import { loadTripAs } from "@/server/trips";
-import { groupPlanning, withoutVotedOut } from "@/server/group";
+import { groupPlanning, withoutVotedOut, planningTrip } from "@/server/group";
 import { dbToTripInput } from "@via/db/trip-mapping";
 import { cachedGroundingContext } from "@via/integrations/cache";
 import { dismissOptionSets, saveOptions } from "@via/db/options";
+import { prisma } from "@via/db/client";
 import { planCard, planOptions, storablePlan } from "@via/ml/options";
 import { summarizeOptions } from "@via/integrations/option-summary";
 
@@ -30,8 +31,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     const trip = await loadTripAs(userId, params.id, "editor");
 
     const exclude = await dismissOptionSets({ tripId: params.id, userId, requestIds: dismiss });
-    const tripInput = dbToTripInput(trip, trip.preferences);
     const group = await groupPlanning(params.id, trip.preferences);
+    const tripInput = planningTrip(dbToTripInput(trip, trip.preferences), group);
     const prefs = group.prefs;
     const { experiences, events } = await cachedGroundingContext(tripInput.countries, tripInput.startDate, tripInput.endDate);
 
@@ -72,7 +73,14 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       })),
     }), summarizeOptions(cards, { userId, tripId: params.id })]);
 
+    if (trip.groupStage) {
+      // Group trips (phase 5.6): the group votes on these cards on the group page.
+      await prisma.trip.update({ where: { id: params.id }, data: { groupStage: "plan" } });
+      await prisma.tripActivity.create({ data: { tripId: params.id, userId, kind: "routes_ready" } });
+    }
+
     return NextResponse.json({
+      group: !!trip.groupStage,
       requestId,
       options: shown.map((o, i) => ({ id: ids[i], card: cards[i], summary: lines[i] ?? null })),
     });

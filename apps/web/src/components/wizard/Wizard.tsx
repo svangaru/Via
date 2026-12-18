@@ -273,6 +273,12 @@ export function Wizard({
         if (!res.ok) throw new Error(data.error ?? "Could not plan routes");
         const options = data.options as ShownOption[];
         setDismissed(dismiss);
+        if (data.group) {
+          // Group trips (phase 5.6): everyone votes on the routes on the group page.
+          clearWizardState();
+          router.push(`/group/${id}`);
+          return;
+        }
         if (options.length === 1) {
           setChoice(null);
           await runGeneration(id, options[0].id);
@@ -286,7 +292,7 @@ export function Wizard({
         setLoadingOptions(false);
       }
     },
-    [choice, persistDraft, runGeneration, show],
+    [choice, persistDraft, runGeneration, show, router],
   );
 
   // Resume generation after a sign-in round-trip, once state is rehydrated and

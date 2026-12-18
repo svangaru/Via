@@ -7,7 +7,8 @@ import { addComment } from "@/server/group";
 export const dynamic = "force-dynamic";
 
 const bodySchema = z.object({
-  dayNumber: z.number().int().positive().max(60),
+  /** 0 = the group page itself (phase 5.6). */
+  dayNumber: z.number().int().nonnegative().max(60),
   body: z.string().trim().min(1, "Write something first").max(2000, "Keep it under 2,000 characters"),
 });
 

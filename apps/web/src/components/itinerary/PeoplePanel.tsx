@@ -17,7 +17,16 @@ const INVITE_COPY: Record<InviteRole, { title: string; blurb: string }> = {
  * turned off at any time), changes roles and removes people; everyone else
  * can see the list and leave.
  */
-export function PeoplePanel({ tripId, initial }: { tripId: string; initial: People }) {
+export function PeoplePanel({
+  tripId,
+  initial,
+  linkLife = "24 hours",
+}: {
+  tripId: string;
+  initial: People;
+  /** How long a new link lasts: 7 days on a group trip still gathering dates. */
+  linkLife?: string;
+}) {
   const router = useRouter();
   const { show, toast } = useToast();
   const [people, setPeople] = useState(initial);
@@ -153,7 +162,7 @@ export function PeoplePanel({ tripId, initial }: { tripId: string; initial: Peop
           <div className="lg:col-span-6 lg:col-start-7">
             <p className="via-label mb-4">Invite links</p>
             <p className="text-[15px] text-graphite-600">
-              Anyone with a link can join after signing in. Links last 24 hours. Reset a link to stop the old one working.
+              Anyone with a link can join after signing in. Links last {linkLife}. Reset a link to stop the old one working.
             </p>
             <div className="mt-6 space-y-4">
               {(["editor", "viewer"] as const).map((role) => {
@@ -226,5 +235,6 @@ function expiresIn(iso: string): string {
   const ms = new Date(iso).getTime() - Date.now();
   if (ms <= 0) return "Expired. Reset it for a new one";
   const hours = Math.floor(ms / 3_600_000);
+  if (hours >= 48) return `Expires in ${Math.floor(hours / 24)} days`;
   return hours >= 1 ? `Expires in ${hours} h` : `Expires in ${Math.max(1, Math.round(ms / 60_000))} min`;
 }

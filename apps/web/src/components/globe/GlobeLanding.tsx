@@ -172,9 +172,18 @@ export function GlobeLanding() {
               <span className="text-[15px] text-graphite-200">None selected yet</span>
             )}
           </div>
-          <Button variant="primary" arrow disabled={!selected.length} onClick={plan}>
-            Plan this trip
-          </Button>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => router.push("/group/new")}
+              className="h-12 rounded border border-graphite-400 px-[22px] text-base font-medium text-white transition-colors hover:border-white"
+            >
+              Group trip
+            </button>
+            <Button variant="primary" arrow disabled={!selected.length} onClick={plan}>
+              Plan this trip
+            </Button>
+          </div>
         </div>
       </div>
       {toast}

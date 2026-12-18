@@ -3,7 +3,7 @@ import { requireUserId, HttpError } from "@/server/session";
 import { z } from "zod";
 import { regenerateDaySchema } from "@via/core/api/schemas";
 import { loadTripAs } from "@/server/trips";
-import { groupPlanning, withoutVotedOut } from "@/server/group";
+import { groupPlanning, withoutVotedOut, planningTrip } from "@/server/group";
 import { dbToTripInput } from "@via/db/trip-mapping";
 import { cachedGroundingContext } from "@via/integrations/cache";
 import { loadActiveItinerary, saveEditedVersion } from "@via/db/persist";
@@ -51,8 +51,8 @@ export async function POST(
       throw err;
     }
 
-    const tripInput = dbToTripInput(trip, trip.preferences);
     const group = await groupPlanning(params.id, trip.preferences);
+    const tripInput = planningTrip(dbToTripInput(trip, trip.preferences), group);
     const prefs = group.prefs;
     const { experiences, events } = await cachedGroundingContext(
       tripInput.countries,

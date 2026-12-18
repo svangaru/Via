@@ -1,11 +1,12 @@
 import { requireUserId, HttpError } from "@/server/session";
 import { generateSchema } from "@via/core/api/schemas";
 import { loadTripAs } from "@/server/trips";
-import { groupPlanning, withoutVotedOut } from "@/server/group";
+import { groupPlanning, withoutVotedOut, planningTrip } from "@/server/group";
 import { dbToTripInput } from "@via/db/trip-mapping";
 import { cachedGroundingContext } from "@via/integrations/cache";
 import { generateItinerary } from "@/server/itinerary/generate";
 import { persistItinerary, hasActiveItinerary } from "@via/db/persist";
+import { prisma } from "@via/db/client";
 import {
   assertWithinQuota,
   QuotaExceededError,
@@ -14,6 +15,7 @@ import { logGeneration } from "@via/integrations/usage";
 import { isAdminUser } from "@/server/admin";
 import { chooseOption, linkOptionItinerary } from "@via/db/options";
 import type { TripPlan } from "@via/ml/planner";
+import { asTripPlan } from "@via/ml/options";
 import { scoredCatalog, withBackups } from "@/server/flex";
 
 export const dynamic = "force-dynamic";
@@ -48,6 +50,11 @@ export async function POST(req: Request) {
     return Response.json({ error: err instanceof Error ? err.message : "Trip not found" }, { status });
   }
 
+  // Group trips (phase 5.6): the organizer makes the final pick.
+  if (trip.groupStage && trip.role !== "owner") {
+    return Response.json({ error: "On a group trip the organizer picks the route" }, { status: 403 });
+  }
+
   try {
     await assertWithinQuota(userId, "full", { unlimited: await isAdminUser(userId) });
   } catch (err) {
@@ -79,8 +86,8 @@ export async function POST(req: Request) {
     if (!plan) return Response.json({ error: "That plan could not be read. Pick again" }, { status: 409 });
   }
 
-  const tripInput = dbToTripInput(trip, trip.preferences);
   const group = await groupPlanning(tripId, trip.preferences);
+  const tripInput = planningTrip(dbToTripInput(trip, trip.preferences), group);
   const prefs = group.prefs;
   const countryCode = tripInput.countries[0] ?? "IT";
 
@@ -153,6 +160,10 @@ export async function POST(req: Request) {
         });
 
         if (optionId) await linkOptionItinerary(optionId, itineraryId);
+        if (trip.groupStage) {
+          await prisma.trip.update({ where: { id: tripId }, data: { groupStage: "plan" } });
+          await prisma.tripActivity.create({ data: { tripId, userId, kind: "route_picked" } });
+        }
 
         await logGeneration({
           userId,
@@ -204,9 +215,3 @@ export async function POST(req: Request) {
   });
 }
 
-/** A stored plan, if it still has the shape the writer needs. */
-function asTripPlan(value: unknown): TripPlan | undefined {
-  const p = value as Partial<TripPlan> | null;
-  if (!p || !Array.isArray(p.days) || !Array.isArray(p.stops) || p.days.length === 0) return undefined;
-  return { ...(p as TripPlan), shortlist: [], notes: p.notes ?? [] };
-}

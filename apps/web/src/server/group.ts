@@ -13,7 +13,8 @@ import {
   type Voice,
 } from "@via/core/group";
 import type { ItineraryDay } from "@via/core/itinerary/schema";
-import type { ExperienceContext, Preferences } from "@via/core/types";
+import type { ExperienceContext, PartOfDay, Preferences, TripInput, Traveler } from "@via/core/types";
+import { groupTiming } from "@via/core/group-trip";
 import type { TripPreference } from "@prisma/client";
 
 /**
@@ -45,16 +46,48 @@ export interface GroupPlanning {
   /** Places voted down overall: kept out of the plan and out of Claude's catalog. */
   out: Set<string>;
   voices: number;
+  /** Members' own flights (group trips, phase 5.6); empty when nobody added any. */
+  travelers: Traveler[];
 }
 
 /** What the planner and Claude get for a trip: blended sliders and the votes. */
 export async function groupPlanning(tripId: string, preferences: TripPreference | null): Promise<GroupPlanning> {
-  const [voices, rows] = await Promise.all([
+  const [voices, rows, travelers] = await Promise.all([
     loadVoices(tripId),
     prisma.activityVote.findMany({ where: { tripId }, select: { placeName: true, value: true } }),
+    loadTravelers(tripId),
   ]);
   const votes = netVotes(rows);
-  return { prefs: blendPrefs(dbToPrefs(preferences), voices), votes, out: votedOut(votes), voices: voices.length };
+  return { prefs: blendPrefs(dbToPrefs(preferences), voices), votes, out: votedOut(votes), voices: voices.length, travelers };
+}
+
+const PARTS: PartOfDay[] = ["Morning", "Afternoon", "Evening", "Late night"];
+const asPart = (v: string | null): PartOfDay | null => (PARTS.includes(v as PartOfDay) ? (v as PartOfDay) : null);
+
+/** Members who added their own flight times (phase 5.6). */
+export async function loadTravelers(tripId: string): Promise<Traveler[]> {
+  const rows = await prisma.tripMemberFlight.findMany({
+    where: { tripId, OR: [{ arrivalTime: { not: null } }, { departureTime: { not: null } }] },
+    orderBy: { updatedAt: "asc" },
+    select: { userId: true, arrivalTime: true, departureTime: true, arrivalAirport: true, user: { select: { name: true, email: true } } },
+  });
+  return rows.map((r) => ({
+    userId: r.userId,
+    name: displayName(r.user),
+    arrivalTime: asPart(r.arrivalTime),
+    departureTime: asPart(r.departureTime),
+    arrivalAirport: r.arrivalAirport,
+  }));
+}
+
+/**
+ * The trip as the planner and Claude should see it: with members' flights,
+ * the group lands when the last person does and leaves when the first does.
+ */
+export function planningTrip(trip: TripInput, group: Pick<GroupPlanning, "travelers">): TripInput {
+  if (group.travelers.length === 0) return trip;
+  const t = groupTiming(group.travelers, trip);
+  return { ...trip, travelers: group.travelers, arrivalTime: t.arrivalTime, departureTime: t.departureTime };
 }
 
 /** The catalog without places the group voted down. */

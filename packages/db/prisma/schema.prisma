@@ -128,6 +128,8 @@ model User {
   homeCountry       String?   @db.Char(2)
   passportCountry   String?   @db.Char(2)
   preferredCurrency String?   @db.VarChar(10)
+  /// IATA code they usually fly from (phase 5.6: Find flights, flight estimates)
+  homeAirport       String?   @db.VarChar(8)
   createdAt         DateTime  @default(now())
   lastLogin         DateTime?
 
@@ -142,6 +144,10 @@ model User {
   activityVotes    ActivityVote[]
   dayComments      DayComment[]
   planChanges      PlanChange[]
+  availability     TripAvailability[]
+  memberFlights    TripMemberFlight[]
+  groupVotes       GroupVote[]
+  tripActivity     TripActivity[]
 
   @@map("users")
 }
@@ -210,29 +216,46 @@ model ApiUsage {
 }
 
 model Trip {
-  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  createdBy       String   @db.Uuid
-  tripName        String   @db.VarChar(200)
-  startDate       DateTime @db.Date
-  endDate         DateTime @db.Date
-  startCity       String   @db.VarChar(100)
-  startCountry    String   @db.Char(2)
-  endCity         String   @db.VarChar(100)
-  endCountry      String   @db.Char(2)
-  countries       String[] @db.Char(2)
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdBy           String    @db.Uuid
+  tripName            String    @db.VarChar(200)
+  startDate           DateTime  @db.Date
+  endDate             DateTime  @db.Date
+  startCity           String    @db.VarChar(100)
+  startCountry        String    @db.Char(2)
+  endCity             String    @db.VarChar(100)
+  endCountry          String    @db.Char(2)
+  countries           String[]  @db.Char(2)
   // Flight details — help the itinerary respect arrival/departure timing.
-  originAirport   String?  @db.VarChar(8) // IATA code the traveler departs from
-  arrivalAirport  String?  @db.VarChar(8) // IATA code they fly into
-  flightCode      String?  @db.VarChar(16) // optional, e.g. "AZ609"
-  arrivalTime     String?  @db.VarChar(20) // part of day: Morning/Afternoon/Evening/Late night
-  departureTime   String?  @db.VarChar(20)
-  status          String   @default("draft") // draft, planning, confirmed, completed
+  originAirport       String?   @db.VarChar(8) // IATA code the traveler departs from
+  arrivalAirport      String?   @db.VarChar(8) // IATA code they fly into
+  flightCode          String?   @db.VarChar(16) // optional, e.g. "AZ609"
+  arrivalTime         String?   @db.VarChar(20) // part of day: Morning/Afternoon/Evening/Late night
+  departureTime       String?   @db.VarChar(20)
+  status              String    @default("draft") // draft, planning, confirmed, completed
   /// Why the trip is happening (Phase 10). Default keeps today's flow.
-  tripMode        TripMode @default(default)
-  isCollaborative Boolean  @default(false)
-  shareToken      String?  @db.Uuid
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  tripMode            TripMode  @default(default)
+  isCollaborative     Boolean   @default(false)
+  shareToken          String?   @db.Uuid
+  // Group trips (phase 5.6). groupStage is null for ordinary trips. While it is
+  // "dates" the trip's dates are placeholders (the window's start plus the
+  // shortest length) and countries may be empty; datesPickedAt says when real
+  // dates were chosen.
+  /// dates | destination | preferences | plan
+  groupStage          String?   @db.VarChar(12)
+  windowStart         DateTime? @db.Date
+  windowEnd           DateTime? @db.Date
+  minDays             Int?      @db.SmallInt
+  maxDays             Int?      @db.SmallInt
+  /// Countries the group picks from (empty = every live country)
+  shortlist           String[]  @default([]) @db.Char(2)
+  /// "Add your dates by …" (a date, no time zone)
+  datesDeadline       DateTime? @db.Date
+  datesPickedAt       DateTime? @db.Timestamptz(6)
+  destinationClosesAt DateTime? @db.Timestamptz(6)
+  routeClosesAt       DateTime? @db.Timestamptz(6)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
   creator       User                   @relation(fields: [createdBy], references: [id], onDelete: Cascade)
   preferences   TripPreference?
@@ -245,6 +268,10 @@ model Trip {
   votes         ActivityVote[]
   comments      DayComment[]
   planChanges   PlanChange[]
+  availability  TripAvailability[]
+  memberFlights TripMemberFlight[]
+  groupVotes    GroupVote[]
+  activity      TripActivity[]
 
   @@index([createdBy])
   @@map("trips")
@@ -640,4 +667,74 @@ model PlanChange {
   @@index([tripId, createdAt])
   @@index([userId, createdAt])
   @@map("plan_changes")
+}
+
+/// Days a member is free for a group trip (phase 5.6): one row per range, dates inclusive, no time zone.
+model TripAvailability {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tripId    String   @db.Uuid
+  userId    String   @db.Uuid
+  startDate DateTime @db.Date
+  endDate   DateTime @db.Date
+  updatedAt DateTime @default(now()) @db.Timestamptz(6)
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tripId, userId])
+  @@map("trip_availability")
+}
+
+/// A member's own flights on a group trip (phase 5.6). Times are parts of the day, like the trip's.
+model TripMemberFlight {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tripId          String   @db.Uuid
+  userId          String   @db.Uuid
+  arrivalAirport  String?  @db.VarChar(8)
+  arrivalTime     String?  @db.VarChar(20)
+  arrivalFlight   String?  @db.VarChar(16)
+  departureTime   String?  @db.VarChar(20)
+  departureFlight String?  @db.VarChar(16)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(6)
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tripId, userId])
+  @@map("trip_member_flights")
+}
+
+/// One vote per person per topic on a group trip (phase 5.6): a country code, or a route option id.
+model GroupVote {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tripId    String   @db.Uuid
+  userId    String   @db.Uuid
+  /// destination | route
+  topic     String   @db.VarChar(16)
+  choice    String   @db.VarChar(64)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tripId, userId, topic])
+  @@index([tripId, topic])
+  @@map("group_votes")
+}
+
+/// The group page's activity feed (phase 5.6): "Sam added dates", "Priya voted for Portugal".
+model TripActivity {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tripId    String   @db.Uuid
+  userId    String   @db.Uuid
+  kind      String   @db.VarChar(24)
+  detail    String?  @db.VarChar(300)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tripId, createdAt])
+  @@map("trip_activity")
 }
