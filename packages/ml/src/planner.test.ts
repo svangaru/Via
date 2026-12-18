@@ -220,3 +220,47 @@ describe("estimateLeg", () => {
     expect(estimateLeg(istanbul, goreme, { ...prefs, minFlights: 9 }).mode).not.toContain("flight");
   });
 });
+
+describe("group trips with different flights (phase 5.6)", () => {
+  const travelers: NonNullable<TripInput["travelers"]> = [
+    { userId: "1", name: "Sam", arrivalTime: "Morning", departureTime: "Evening" },
+    { userId: "2", name: "Priya", arrivalTime: "Evening", departureTime: "Morning" },
+    { userId: "3", name: "Lee", arrivalTime: "Afternoon", departureTime: null },
+  ];
+
+  it("plans day 1 after the last person lands, with a light morning for early arrivers", () => {
+    const plan = planTrip(input({ travelers }));
+    const day1 = plan.days[0];
+    // Priya lands in the evening: no group places on day 1.
+    expect(["morning", "afternoon", "evening"].every((s) => !day1.slots[s as "morning"].place)).toBe(true);
+    expect(day1.slots.afternoon.note).toBe("Sam is in already: a light afternoon near your stay, then everyone meets for dinner");
+    expect(day1.slots.evening.note).toBe("Priya lands last at FCO: check in and meet up");
+    // Nobody has landed by the morning.
+    expect(day1.slots.morning.note).not.toMatch(/in already/);
+  });
+
+  it("names everyone already there", () => {
+    const plan = planTrip(input({ travelers: travelers.map((t) => (t.name === "Priya" ? { ...t, arrivalTime: "Late night" as const } : t)) }));
+    expect(plan.days[0].slots.evening.note).toBe("Sam and Lee are in already: a light evening near your stay, then everyone meets for dinner");
+  });
+
+  it("ends the last day before the first departure, with free time for late leavers", () => {
+    const plan = planTrip(input({ travelers }));
+    const last = plan.days[plan.days.length - 1];
+    expect(last.slots.morning.place).toBeNull();
+    // Priya flies in the morning; Sam (evening) and Lee (trip's own: afternoon) stay on.
+    expect(last.slots.morning.note).toBe("Priya heads to the airport. Sam and Lee: a free morning in Alpha before your flights");
+    expect(last.slots.afternoon.note).toBe("Sam: a free afternoon in Alpha before your flight");
+  });
+
+  it("matches the single-traveler plan when everyone shares the trip's times", () => {
+    const same = planTrip(input({ travelers: [{ userId: "1", name: "Sam", arrivalTime: null, departureTime: null }] }));
+    const solo = planTrip(input());
+    expect(planForPrompt(same)).toBe(planForPrompt(solo));
+  });
+
+  it("still renders a valid itinerary", () => {
+    const plan = planTrip(input({ travelers }));
+    expect(itinerarySchema.safeParse(planToItinerary(plan, { ...DEFAULT_PREFS })).success).toBe(true);
+  });
+});

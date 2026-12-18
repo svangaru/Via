@@ -21,6 +21,7 @@
 import { addDays, daysBetween, dateOverlaps } from "@via/core/dates";
 import { countryFlavor } from "@via/core/constants";
 import { cityStay } from "@via/core/stays";
+import { groupTiming, nameList, partIndex, type GroupTiming } from "@via/core/group-trip";
 import type { EventContext, ExperienceContext, Preferences, TripInput } from "@via/core/types";
 import type { Itinerary, ItineraryDay } from "@via/core/itinerary/schema";
 import { scorePlaces, type ScoredPlace } from "./scoring";
@@ -626,6 +627,41 @@ function addNotes(day: PlannedDay, open: SlotName[], trip: TripInput, prefs: Pre
   }
 }
 
+/**
+ * Group trips with different flights: the slots before the last person lands
+ * and after the first person leaves aren't planned for the group, so they get
+ * a light suggestion for whoever is there ("Sam is in already: a light morning
+ * near your stay; everyone meets for dinner"). Only notes: no places, so the
+ * group's plan is the same for everyone.
+ */
+function addGroupNotes(day: PlannedDay, trip: TripInput, timing: GroupTiming): void {
+  const s = day.slots;
+  const is = (n: string[]) => (n.length > 1 ? "are" : "is");
+  if ((day.kind === "arrival" || day.kind === "arrival-departure") && timing.early.length) {
+    const groupAt = partIndex(timing.arrivalTime);
+    const meet = groupAt >= 2 ? "for dinner" : `in the ${SLOTS[groupAt]}`;
+    SLOTS.forEach((slot, i) => {
+      if (i >= groupAt || s[slot].place) return;
+      // Someone who lands in the morning is free from the afternoon on.
+      const here = timing.early.filter((e) => partIndex(e.arrivalTime) < i).map((e) => e.name);
+      if (here.length) s[slot] = { place: null, note: `${nameList(here)} ${is(here)} in already: a light ${slot} near your stay, then everyone meets ${meet}` };
+    });
+    const landing = SLOTS[groupAt];
+    if (landing && !s[landing].place) {
+      s[landing] = { place: null, note: `${nameList(timing.lastIn)} land${timing.lastIn.length > 1 ? "" : "s"} last${trip.arrivalAirport ? ` at ${trip.arrivalAirport}` : ""}: check in and meet up` };
+    }
+  }
+  if ((day.kind === "departure" || day.kind === "arrival-departure") && timing.late.length) {
+    const leaveAt = partIndex(timing.departureTime);
+    SLOTS.forEach((slot, j) => {
+      if (j < leaveAt || s[slot].place) return;
+      const staying = timing.late.filter((l) => partIndex(l.departureTime) > j).map((l) => l.name);
+      const leaving = j === leaveAt ? `${nameList(timing.firstOut)} head${timing.firstOut.length > 1 ? "" : "s"} to the airport. ` : "";
+      if (staying.length) s[slot] = { place: null, note: `${leaving}${nameList(staying)}: a free ${slot} in ${day.city} before your flight${staying.length > 1 ? "s" : ""}` };
+    });
+  }
+}
+
 // ── Plan ────────────────────────────────────────────────────────────────────
 
 export function planTrip(input: PlanInput): TripPlan {
@@ -641,7 +677,10 @@ export interface PlanVariant extends RouteLimits {
 }
 
 export function buildPlan(input: PlanInput, variant: PlanVariant = {}): TripPlan | null {
-  const { trip, experiences, events } = input;
+  const { experiences, events } = input;
+  // Group trips: plan together after the last arrival and before the first departure.
+  const timing = input.trip.travelers?.length ? groupTiming(input.trip.travelers, input.trip) : null;
+  const trip = timing ? { ...input.trip, arrivalTime: timing.arrivalTime, departureTime: timing.departureTime } : input.trip;
   const prefs = variant.pace === undefined ? input.prefs : { ...input.prefs, pace: variant.pace };
   const limited = variant.minBases !== undefined || variant.maxBases !== undefined || !!variant.exclude?.size;
   const fallbackCountry = trip.countries[0] ?? "IT";
@@ -729,6 +768,7 @@ export function buildPlan(input: PlanInput, variant: PlanVariant = {}): TripPlan
       const light = kind !== "full" && kind !== "travel";
       fillDay({ base: stop, pool: pool ?? [], used, open, light }, day.slots);
       addNotes(day, open, trip, prefs);
+      if (timing) addGroupNotes(day, trip, timing);
       days.push(day);
     }
   });

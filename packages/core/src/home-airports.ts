@@ -1,0 +1,108 @@
+/**
+ * Coordinates for common home airports (phase 5.6), used only for a rough
+ * per-person flight estimate. Any 3-letter code is accepted as a home
+ * airport; codes not listed here simply get no estimate. Coordinates are
+ * rounded to about 10 km, which is plenty for a fare estimate.
+ */
+
+export const HOME_AIRPORTS: Record<string, { city: string; lat: number; lng: number }> = {
+  // United States and Canada
+  ATL: { city: "Atlanta", lat: 33.64, lng: -84.43 },
+  BOS: { city: "Boston", lat: 42.36, lng: -71.01 },
+  ORD: { city: "Chicago", lat: 41.98, lng: -87.9 },
+  DFW: { city: "Dallas", lat: 32.9, lng: -97.04 },
+  DEN: { city: "Denver", lat: 39.86, lng: -104.67 },
+  DTW: { city: "Detroit", lat: 42.21, lng: -83.35 },
+  IAH: { city: "Houston", lat: 29.99, lng: -95.34 },
+  LAS: { city: "Las Vegas", lat: 36.08, lng: -115.15 },
+  LAX: { city: "Los Angeles", lat: 33.94, lng: -118.41 },
+  MIA: { city: "Miami", lat: 25.79, lng: -80.29 },
+  MSP: { city: "Minneapolis", lat: 44.88, lng: -93.22 },
+  JFK: { city: "New York", lat: 40.64, lng: -73.78 },
+  EWR: { city: "Newark", lat: 40.69, lng: -74.17 },
+  LGA: { city: "New York", lat: 40.78, lng: -73.87 },
+  MCO: { city: "Orlando", lat: 28.43, lng: -81.31 },
+  PHL: { city: "Philadelphia", lat: 39.87, lng: -75.24 },
+  PHX: { city: "Phoenix", lat: 33.43, lng: -112.01 },
+  PDX: { city: "Portland", lat: 45.59, lng: -122.6 },
+  SAN: { city: "San Diego", lat: 32.73, lng: -117.19 },
+  SFO: { city: "San Francisco", lat: 37.62, lng: -122.38 },
+  SJC: { city: "San Jose", lat: 37.36, lng: -121.93 },
+  OAK: { city: "Oakland", lat: 37.71, lng: -122.22 },
+  SEA: { city: "Seattle", lat: 47.45, lng: -122.31 },
+  IAD: { city: "Washington", lat: 38.95, lng: -77.46 },
+  DCA: { city: "Washington", lat: 38.85, lng: -77.04 },
+  AUS: { city: "Austin", lat: 30.19, lng: -97.67 },
+  CLT: { city: "Charlotte", lat: 35.21, lng: -80.94 },
+  SLC: { city: "Salt Lake City", lat: 40.79, lng: -111.98 },
+  HNL: { city: "Honolulu", lat: 21.32, lng: -157.92 },
+  YYZ: { city: "Toronto", lat: 43.68, lng: -79.63 },
+  YVR: { city: "Vancouver", lat: 49.19, lng: -123.18 },
+  YUL: { city: "Montréal", lat: 45.47, lng: -73.74 },
+  // Europe
+  LHR: { city: "London", lat: 51.47, lng: -0.45 },
+  LGW: { city: "London", lat: 51.15, lng: -0.19 },
+  DUB: { city: "Dublin", lat: 53.42, lng: -6.27 },
+  AMS: { city: "Amsterdam", lat: 52.31, lng: 4.76 },
+  FRA: { city: "Frankfurt", lat: 50.04, lng: 8.56 },
+  MUC: { city: "Munich", lat: 48.35, lng: 11.79 },
+  BER: { city: "Berlin", lat: 52.37, lng: 13.5 },
+  ZRH: { city: "Zurich", lat: 47.46, lng: 8.55 },
+  VIE: { city: "Vienna", lat: 48.11, lng: 16.57 },
+  CPH: { city: "Copenhagen", lat: 55.62, lng: 12.66 },
+  ARN: { city: "Stockholm", lat: 59.65, lng: 17.92 },
+  OSL: { city: "Oslo", lat: 60.19, lng: 11.1 },
+  BRU: { city: "Brussels", lat: 50.9, lng: 4.48 },
+  WAW: { city: "Warsaw", lat: 52.17, lng: 20.97 },
+  // Middle East and Africa
+  DXB: { city: "Dubai", lat: 25.25, lng: 55.36 },
+  DOH: { city: "Doha", lat: 25.27, lng: 51.61 },
+  TLV: { city: "Tel Aviv", lat: 32.01, lng: 34.89 },
+  JNB: { city: "Johannesburg", lat: -26.14, lng: 28.24 },
+  CPT: { city: "Cape Town", lat: -33.97, lng: 18.6 },
+  CAI: { city: "Cairo", lat: 30.12, lng: 31.41 },
+  // Asia and Oceania
+  DEL: { city: "Delhi", lat: 28.56, lng: 77.1 },
+  BOM: { city: "Mumbai", lat: 19.09, lng: 72.87 },
+  BLR: { city: "Bengaluru", lat: 13.2, lng: 77.71 },
+  HYD: { city: "Hyderabad", lat: 17.24, lng: 78.43 },
+  MAA: { city: "Chennai", lat: 12.99, lng: 80.17 },
+  SIN: { city: "Singapore", lat: 1.36, lng: 103.99 },
+  HKG: { city: "Hong Kong", lat: 22.31, lng: 113.91 },
+  ICN: { city: "Seoul", lat: 37.46, lng: 126.44 },
+  PEK: { city: "Beijing", lat: 40.08, lng: 116.6 },
+  PVG: { city: "Shanghai", lat: 31.14, lng: 121.81 },
+  TPE: { city: "Taipei", lat: 25.08, lng: 121.23 },
+  KUL: { city: "Kuala Lumpur", lat: 2.75, lng: 101.71 },
+  MNL: { city: "Manila", lat: 14.51, lng: 121.02 },
+  CGK: { city: "Jakarta", lat: -6.13, lng: 106.66 },
+  SYD: { city: "Sydney", lat: -33.94, lng: 151.18 },
+  MEL: { city: "Melbourne", lat: -37.67, lng: 144.84 },
+  AKL: { city: "Auckland", lat: -37.01, lng: 174.79 },
+  // Latin America
+  MEX: { city: "Mexico City", lat: 19.44, lng: -99.07 },
+  BOG: { city: "Bogotá", lat: 4.7, lng: -74.15 },
+  LIM: { city: "Lima", lat: -12.02, lng: -77.11 },
+  SCL: { city: "Santiago", lat: -33.39, lng: -70.79 },
+  EZE: { city: "Buenos Aires", lat: -34.82, lng: -58.54 },
+  GRU: { city: "São Paulo", lat: -23.43, lng: -46.47 },
+  // Live-country arrival hubs, so people who live there get an estimate too
+  FCO: { city: "Rome", lat: 41.8, lng: 12.25 },
+  MXP: { city: "Milan", lat: 45.63, lng: 8.72 },
+  CDG: { city: "Paris", lat: 49.01, lng: 2.55 },
+  MAD: { city: "Madrid", lat: 40.49, lng: -3.57 },
+  BCN: { city: "Barcelona", lat: 41.3, lng: 2.08 },
+  LIS: { city: "Lisbon", lat: 38.77, lng: -9.13 },
+  ATH: { city: "Athens", lat: 37.94, lng: 23.94 },
+  IST: { city: "Istanbul", lat: 41.26, lng: 28.74 },
+  NRT: { city: "Tokyo", lat: 35.77, lng: 140.39 },
+  HND: { city: "Tokyo", lat: 35.55, lng: 139.78 },
+  BKK: { city: "Bangkok", lat: 13.69, lng: 100.75 },
+  GIG: { city: "Rio de Janeiro", lat: -22.81, lng: -43.25 },
+  CUN: { city: "Cancún", lat: 21.04, lng: -86.87 },
+};
+
+export function homeAirportPoint(code: string | null | undefined): { lat: number; lng: number } | null {
+  if (!code) return null;
+  return HOME_AIRPORTS[code.toUpperCase()] ?? null;
+}

@@ -114,6 +114,13 @@ export function buildItineraryPrompt(
     "",
     `TRIP: ${trip.startDate} to ${trip.endDate}. Start city: ${trip.startCity || "(planner's choice)"}. End city: ${endCity || "(planner's choice)"}. Group: ${trip.groupSize} (${trip.groupType}). Budget per person per day: $${trip.budget}.`,
     `FLIGHTS: lands at ${trip.arrivalAirport || "the arrival airport"} on ${trip.startDate} (${trip.arrivalTime.toLowerCase()})${trip.flightCode ? `, flight ${trip.flightCode}` : ""}; flies home${trip.originAirport ? ` to ${trip.originAirport}` : ""} from the final city on ${trip.endDate} (${trip.departureTime.toLowerCase()}).`,
+    ...(trip.travelers?.length
+      ? [
+          `GROUP FLIGHTS (the plan already starts after the last arrival and ends before the first departure; keep the bracketed notes for early arrivers and late leavers): ${trip.travelers
+            .map((t) => `${t.name} lands ${(t.arrivalTime ?? trip.arrivalTime).toLowerCase()}, leaves ${(t.departureTime ?? trip.departureTime).toLowerCase()}`)
+            .join("; ")}.`,
+        ]
+      : []),
     `DIET: ${trip.dietary.join(", ") || "none"}. MOBILITY NEEDS: ${trip.mobility ? "yes" : "no"}.`,
     `SLIDERS (0 = not interested, 10 = top priority): food ${prefs.food}, nature ${prefs.nature}, city ${prefs.city}, music ${prefs.music}, beach ${prefs.beach}, culture ${prefs.culture}, nightlife ${prefs.nightlife}, wellness ${prefs.wellness}, photography ${prefs.photography}; pace ${prefs.pace} (0 relaxed, 10 packed); discovery ${prefs.local} (0 famous sights, 10 hidden gems); budget sensitivity ${prefs.minCost}; flight aversion ${prefs.minFlights}.`,
   ];

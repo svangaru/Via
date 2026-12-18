@@ -24,6 +24,21 @@ export interface TripInput {
   flightCode: string; // optional, e.g. "AZ609"
   arrivalTime: PartOfDay; // when they land on the first day
   departureTime: PartOfDay; // when they fly out on the last day
+  /**
+   * Group trips (phase 5.6): each person's own flight times. The planner keeps
+   * group plans after the last arrival and before the first departure, and
+   * suggests something light for early arrivers and late leavers.
+   */
+  travelers?: Traveler[];
+}
+
+/** One person's flights on a group trip. Null times follow the trip's own. */
+export interface Traveler {
+  userId: string;
+  name: string;
+  arrivalTime: PartOfDay | null;
+  departureTime: PartOfDay | null;
+  arrivalAirport?: string | null;
 }
 
 /** Context passed to the generation engines. */

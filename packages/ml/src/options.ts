@@ -140,3 +140,10 @@ export function planCard(plan: TripPlan, prefs: Preferences): PlanCard {
 export function storablePlan(plan: TripPlan): TripPlan {
   return { ...plan, shortlist: [] };
 }
+
+/** A stored plan, if it still has the shape the writer and the cards need. */
+export function asTripPlan(value: unknown): TripPlan | undefined {
+  const p = value as Partial<TripPlan> | null;
+  if (!p || !Array.isArray(p.days) || !Array.isArray(p.stops) || p.days.length === 0) return undefined;
+  return { ...(p as TripPlan), shortlist: [], notes: p.notes ?? [] };
+}
