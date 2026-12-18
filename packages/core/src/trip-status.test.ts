@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  upcomingOrder,
   shiftTripDates,
   todayInZone,
   tripGroup,
@@ -52,5 +53,17 @@ describe("trip status", () => {
       startDate: "2027-03-30",
       endDate: "2027-04-14",
     });
+  });
+});
+
+describe("upcomingOrder", () => {
+  it("lists confirmed trips first, each part soonest first", () => {
+    const trips = [
+      { id: "a", status: "planning", startDate: "2027-01-01" },
+      { id: "b", status: "confirmed", startDate: "2027-03-01" },
+      { id: "c", status: "confirmed", startDate: "2027-02-01" },
+      { id: "d", status: "draft", startDate: "2026-12-30" },
+    ];
+    expect(upcomingOrder(trips).map((t) => t.id)).toEqual(["c", "b", "d", "a"]);
   });
 });

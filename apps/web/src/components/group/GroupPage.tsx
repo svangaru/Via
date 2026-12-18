@@ -66,6 +66,12 @@ function feedLine(f: GroupView["feed"][number]): string {
       return `${f.name} shared route options`;
     case "route_picked":
       return `${f.name} picked the route`;
+    case "plan_confirmed":
+      return `${f.name} confirmed the plan`;
+    case "plan_unconfirmed":
+      return `${f.name} reopened the plan`;
+    case "plan_switched":
+      return `${f.name} made another version the plan`;
     case "weather_swapped":
       return `${f.name} swapped a place for the weather${f.detail ? ` (${f.detail})` : ""}`;
     case "weather_kept":

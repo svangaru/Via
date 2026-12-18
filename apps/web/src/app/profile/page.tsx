@@ -1,3 +1,4 @@
+import { upcomingOrder } from "@via/core/trip-status";
 import { redirect } from "next/navigation";
 import { prisma } from "@via/db/client";
 import { getCurrentUserId } from "@/server/session";
@@ -52,7 +53,8 @@ export default async function ProfilePage() {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   // Upcoming soonest first; past most recent first; drafts newest first.
   const grouped = {
-    upcoming: trips.filter((t) => t.group === "upcoming"),
+    // Confirmed trips first (phase 5.7).
+    upcoming: upcomingOrder(trips.filter((t) => t.group === "upcoming")),
     past: trips.filter((t) => t.group === "past").reverse(),
     draft: trips
       .filter((t) => t.group === "draft" && !t.groupTrip)

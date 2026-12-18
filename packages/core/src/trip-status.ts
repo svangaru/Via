@@ -54,3 +54,12 @@ export function shiftTripDates(
     .slice(0, 10);
   return { startDate, endDate: end };
 }
+
+/**
+ * Upcoming trips on the profile (phase 5.7): confirmed ones first, each part
+ * soonest first. Stable, so ties keep their order.
+ */
+export function upcomingOrder<T extends { status: string; startDate: string }>(trips: T[]): T[] {
+  const rank = (t: T) => (t.status === "confirmed" ? 0 : 1);
+  return [...trips].sort((a, b) => rank(a) - rank(b) || a.startDate.localeCompare(b.startDate));
+}

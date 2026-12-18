@@ -24,12 +24,15 @@ export function VersionBar({
   versions,
   viewingId,
   canEdit = true,
+  confirmed = false,
 }: {
   tripId: string;
   versions: ItineraryVersion[];
   viewingId: string;
   /** Viewers can look at older versions but not make one current. */
   canEdit?: boolean;
+  /** Phase 5.7: the trip is confirmed, so the current version is the active plan. */
+  confirmed?: boolean;
 }) {
   const router = useRouter();
   const { show, toast } = useToast();
@@ -38,6 +41,7 @@ export function VersionBar({
   const viewingOld = viewing && !viewing.isActive;
 
   const makeCurrent = async () => {
+    if (confirmed && !window.confirm("This trip is confirmed. Make this version the plan for everyone?")) return;
     setBusy(true);
     try {
       const res = await fetch(`/api/trips/${tripId}/versions/${viewingId}`, {
@@ -67,7 +71,7 @@ export function VersionBar({
                 disabled={busy}
                 className="font-medium text-ink underline underline-offset-4 disabled:opacity-40"
               >
-                {busy ? "Switching…" : "Make this the current version"}
+                {busy ? "Switching…" : confirmed ? "Make this the plan" : "Make this the current version"}
               </button>
             )}
             <Link
@@ -93,7 +97,7 @@ export function VersionBar({
             >
               {versions.map((v, i) => (
                 <option key={v.id} value={v.id}>
-                  {v.isActive ? "Current" : `Version ${versions.length - i}`} · {when(v.createdAt)}
+                  {v.isActive ? (confirmed ? "Active plan" : "Current") : `Version ${versions.length - i}`} · {when(v.createdAt)}
                   {v.note ? ` · ${v.note.length > 60 ? `${v.note.slice(0, 59)}…` : v.note}` : ""}
                 </option>
               ))}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasRole, isInviteToken, roleAfterJoin } from "./roles";
+import { hasRole, isInviteToken, roleAfterJoin, canConfirmPlan, canUndoConfirm } from "./roles";
 
 describe("trip roles", () => {
   it("ranks owner over editor over viewer", () => {
@@ -22,5 +22,24 @@ describe("trip roles", () => {
     expect(isInviteToken("A".repeat(32))).toBe(false);
     expect(isInviteToken("a".repeat(31))).toBe(false);
     expect(isInviteToken("../" + "a".repeat(29))).toBe(false);
+  });
+});
+
+describe("canConfirmPlan / canUndoConfirm (phase 5.7)", () => {
+  it("lets the owner and editors confirm an ordinary trip, not viewers", () => {
+    expect(canConfirmPlan("owner", false)).toBe(true);
+    expect(canConfirmPlan("editor", false)).toBe(true);
+    expect(canConfirmPlan("viewer", false)).toBe(false);
+    expect(canConfirmPlan(null, false)).toBe(false);
+  });
+  it("leaves the final say on a group trip to the organizer", () => {
+    expect(canConfirmPlan("owner", true)).toBe(true);
+    expect(canConfirmPlan("editor", true)).toBe(false);
+    expect(canConfirmPlan("viewer", true)).toBe(false);
+  });
+  it("lets only the owner undo", () => {
+    expect(canUndoConfirm("owner")).toBe(true);
+    expect(canUndoConfirm("editor")).toBe(false);
+    expect(canUndoConfirm("viewer")).toBe(false);
   });
 });

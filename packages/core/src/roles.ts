@@ -37,3 +37,16 @@ export const ROLE_LABEL: Record<TripRole, string> = {
   editor: "Can edit",
   viewer: "Can view",
 };
+
+/**
+ * "Use this plan" (phase 5.7): the owner and editors confirm a trip; on a
+ * group trip only the organizer (the owner), who has the final say.
+ */
+export function canConfirmPlan(role: TripRole | null | undefined, isGroupTrip: boolean): boolean {
+  return isGroupTrip ? role === "owner" : hasRole(role, "editor");
+}
+
+/** Only the owner turns a confirmed trip back into a plan in progress. */
+export function canUndoConfirm(role: TripRole | null | undefined): boolean {
+  return role === "owner";
+}

@@ -16,6 +16,9 @@ import type { SwapSuggestion } from "@via/core/weather-swap";
 import { loadTripAlerts } from "@/server/trip-alerts";
 import { BookByReminders } from "@/components/itinerary/BookByReminders";
 import { LiveRefresh } from "@/components/itinerary/LiveRefresh";
+import { PlanStatusBar } from "@/components/itinerary/PlanStatusBar";
+import { loadPlanStatus } from "@/server/plan-status";
+import { canConfirmPlan, canUndoConfirm } from "@via/core/roles";
 import { ItineraryView } from "@/components/itinerary/ItineraryView";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { prisma } from "@via/db/client";
@@ -99,6 +102,7 @@ export default async function TripPage({
     share = personCost(active.days, from && point ? flightEstimateUsd(haversineKm(from, point)) : null);
   }
 
+  const plan = await loadPlanStatus(trip);
   const primaryCode = tripInput.countries[0] ?? "IT";
   const flavor = countryFlavor(primaryCode);
 
@@ -109,7 +113,16 @@ export default async function TripPage({
         <SiteHeader cta={false} className="mx-auto max-w-[1280px] px-6 py-6 md:px-10" />
       </div>
       {versions.length > 1 && (
-        <VersionBar tripId={params.id} versions={versions} viewingId={active.itineraryId} canEdit={canEdit} />
+        <VersionBar tripId={params.id} versions={versions} viewingId={active.itineraryId} canEdit={canEdit} confirmed={plan.confirmed} />
+      )}
+      {!viewingOld && (
+        <PlanStatusBar
+          tripId={params.id}
+          {...plan}
+          canConfirm={canConfirmPlan(trip.role, !!trip.groupStage) && trip.status !== "completed"}
+          canUndo={canUndoConfirm(trip.role)}
+          isGroup={!!trip.groupStage}
+        />
       )}
       <div className="border-b border-line">
         <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-x-6 gap-y-2 px-6 py-3 text-[15px] md:px-10">

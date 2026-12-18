@@ -68,10 +68,11 @@ export async function persistItinerary(params: {
         where: { tripId },
         data: { isActive: false },
       });
-      // Generated now; a finished trip keeps `completed`.
+      // Generated now; a finished trip keeps `completed`. A new plan is not
+      // the one the group confirmed, so a confirmed trip goes back to planning.
       await tx.trip.updateMany({
         where: { id: tripId, status: { not: "completed" } },
-        data: { status: "planning" },
+        data: { status: "planning", confirmedAt: null, confirmedBy: null },
       });
       await tx.itinerary.create({
         data: {

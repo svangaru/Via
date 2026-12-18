@@ -88,6 +88,9 @@ export function TripCard({ trip }: { trip: ProfileTrip }) {
               Shared by {trip.ownerName} · {ROLE_LABEL[trip.role]}
             </p>
           )}
+          {trip.status === "confirmed" && trip.group !== "past" && (
+            <p className="mt-2 text-sm font-medium text-emerald">Confirmed · this is the plan</p>
+          )}
           {trip.group === "draft" && (
             <p className="mt-2 text-sm text-graphite-500">Not generated yet</p>
           )}

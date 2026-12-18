@@ -529,11 +529,12 @@ export async function syncTripBudget(tripId: string): Promise<void> {
 
 /**
  * The activity feed: trip_activity plus answers to weather swaps
- * (weather_swap_decisions, phase 5), newest first.
+ * (weather_swap_decisions, phase 5) and plan confirms, undos and switches
+ * (plan_confirmations, phase 5.7), newest first.
  */
 async function loadFeedRows(tripId: string) {
   const user = { select: { name: true, email: true } };
-  const [activity, weather] = await Promise.all([
+  const [activity, weather, plan] = await Promise.all([
     prisma.tripActivity.findMany({
       where: { tripId },
       orderBy: { createdAt: "desc" },
@@ -546,7 +547,20 @@ async function loadFeedRows(tripId: string) {
       take: 40,
       select: { id: true, decision: true, dayNumber: true, slot: true, fromPlace: true, toPlace: true, createdAt: true, user },
     }),
+    prisma.planConfirmation.findMany({
+      where: { tripId },
+      orderBy: { createdAt: "desc" },
+      take: 40,
+      select: { id: true, action: true, createdAt: true, user },
+    }),
   ]);
+  const fromPlan = plan.map((p) => ({
+    id: p.id,
+    kind: p.action === "confirm" ? "plan_confirmed" : p.action === "undo" ? "plan_unconfirmed" : "plan_switched",
+    detail: null,
+    createdAt: p.createdAt,
+    user: p.user,
+  }));
   const fromWeather = weather.map((w) => ({
     id: w.id,
     kind: w.decision === "keep" ? "weather_kept" : "weather_swapped",
@@ -554,7 +568,7 @@ async function loadFeedRows(tripId: string) {
     createdAt: w.createdAt,
     user: w.user,
   }));
-  return [...activity, ...fromWeather].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 40);
+  return [...activity, ...fromWeather, ...fromPlan].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 40);
 }
 
 async function log(tripId: string, userId: string, kind: string, detail?: string) {
