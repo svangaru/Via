@@ -15,6 +15,7 @@ import { bookingIndex } from "@via/core/itinerary/booking";
 import type { SwapSuggestion } from "@via/core/weather-swap";
 import { loadTripAlerts } from "@/server/trip-alerts";
 import { BookByReminders } from "@/components/itinerary/BookByReminders";
+import { LiveRefresh } from "@/components/itinerary/LiveRefresh";
 import { ItineraryView } from "@/components/itinerary/ItineraryView";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { prisma } from "@via/db/client";
@@ -103,6 +104,7 @@ export default async function TripPage({
 
   return (
     <main className="min-h-screen bg-white">
+      <LiveRefresh tripId={params.id} />
       <div className="border-b border-line">
         <SiteHeader cta={false} className="mx-auto max-w-[1280px] px-6 py-6 md:px-10" />
       </div>

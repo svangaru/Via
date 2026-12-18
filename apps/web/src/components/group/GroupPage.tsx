@@ -18,6 +18,7 @@ import { GeneratingScreen } from "@/components/wizard/GeneratingScreen";
 import { Button, ButtonLink } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/Toast";
 import { streamPost } from "@/lib/sse-client";
+import { useTripLive } from "@/lib/use-trip-live";
 
 type GenEvent =
   | { type: "phase"; message: string; progress: number }
@@ -110,6 +111,9 @@ export function GroupPage({
     const res = await fetch(`/api/trips/${id}/group`, { cache: "no-store" });
     if (res.ok) setView(await res.json());
   };
+
+  // Live updates (phase 5): someone else voted, added dates, commented…
+  useTripLive(id, () => void refresh());
 
   const act = async (key: string, body: Record<string, unknown>): Promise<Record<string, unknown> | null> => {
     setBusy(key);

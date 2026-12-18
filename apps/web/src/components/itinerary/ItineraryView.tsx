@@ -28,6 +28,9 @@ interface RegenResponse {
   error?: string;
 }
 
+/** Stable default, so the live-update sync below doesn't loop. */
+const NO_SWAPS: Record<number, SwapSuggestion> = {};
+
 export function ItineraryView({
   tripId,
   initialDays,
@@ -40,7 +43,7 @@ export function ItineraryView({
   readOnly = false,
   group = null,
   isOwner = false,
-  swaps = {},
+  swaps = NO_SWAPS,
   canDecideSwaps = !readOnly,
 }: {
   tripId: string;
@@ -80,6 +83,15 @@ export function ItineraryView({
   const [swapDay, setSwapDay] = useState<number | null>(null);
   const [votes, setVotes] = useState<Record<string, VoteTally>>(group?.votes ?? {});
   const [comments, setComments] = useState<Record<number, DayComment[]>>(group?.comments ?? {});
+  // Live updates (phase 5): the page re-renders with fresh props when someone
+  // else changes something; take their votes, comments and swap answers.
+  useEffect(() => {
+    if (group) {
+      setVotes(group.votes);
+      setComments(group.comments);
+    }
+  }, [group]);
+  useEffect(() => setOffers(swaps), [swaps]);
   const votable = new Set(group?.votable ?? []);
   const router = useRouter();
   // Each day's "today" in its own zone, worked out after mount (no date math in render).
