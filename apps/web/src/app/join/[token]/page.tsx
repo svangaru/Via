@@ -9,22 +9,14 @@ import { ButtonLink, Logo } from "@/components/ui/primitives";
 import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 import { AccountLine } from "@/components/auth/AccountLine";
 import { prisma } from "@via/db/client";
-import { loadInviteCard } from "@/server/share-card";
+import { loadInvitePreview, previewMetadata } from "@/server/share-card";
 import { JoinButton } from "./JoinButton";
 
 export const dynamic = "force-dynamic";
 
-/** Title, description and Open Graph tags; the image is ./opengraph-image.tsx. */
+/** Link-preview tags: the country's photo, trip or group name, dates and the organizer's first name. */
 export async function generateMetadata({ params }: { params: { token: string } }): Promise<Metadata> {
-  const card = await loadInviteCard(params.token);
-  const title = card.metaTitle;
-  return {
-    title,
-    description: card.metaDescription,
-    openGraph: { title, description: card.metaDescription, type: "website", siteName: "Via" },
-    twitter: { card: "summary_large_image", title, description: card.metaDescription },
-    robots: { index: false },
-  };
+  return previewMetadata(await loadInvitePreview(params.token));
 }
 
 /** "a, b and c" */

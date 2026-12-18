@@ -15,11 +15,6 @@ const nextConfig = {
     // pdfkit reads its built-in font metrics from node_modules at runtime;
     // bundling it breaks those paths, so load it as a plain Node module.
     serverComponentsExternalPackages: ["pdfkit"],
-    // Link-preview images read the country photos from public/ at runtime.
-    outputFileTracingIncludes: {
-      "/join/[token]/opengraph-image": ["./public/images/countries/*-1280.jpg"],
-      "/share/[token]/opengraph-image": ["./public/images/countries/*-1280.jpg"],
-    },
   },
   webpack: (config, { isServer }) => {
     // Copies Prisma's query engine next to the server bundle; without it,

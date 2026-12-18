@@ -1,7 +1,7 @@
 /**
- * End-to-end check of the link-preview images (phase 5, Dec 18, 2026).
+ * End-to-end check of the link-preview tags (phase 5, Dec 18, 2026).
  * Creates a throwaway user and trip in the shared DB, fetches the Open Graph
- * image and tags for a live invite, an expired invite, a group invite still
+ * tags and the country photo they point at for a live invite, an expired invite, a group invite still
  * gathering dates, a dead link and a share link from a running dev server,
  * then deletes everything it made.
  *
@@ -22,11 +22,6 @@ const check = (ok: boolean, what: string) => {
   if (!ok) failures++;
 };
 
-function pngSize(buf: Buffer): { w: number; h: number } | null {
-  if (buf.length < 24 || buf.toString("ascii", 1, 4) !== "PNG") return null;
-  return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) };
-}
-
 async function checkLink(name: string, path: string, expectInHtml: string[], expectNotInHtml: string[] = []) {
   const page = await fetch(`${BASE}${path}`, { redirect: "manual" });
   const full = await page.text();
@@ -39,13 +34,11 @@ async function checkLink(name: string, path: string, expectInHtml: string[], exp
   for (const s of expectInHtml) check(html.includes(s), `${name}: tags mention "${s}"`);
   for (const s of expectNotInHtml) check(!html.includes(s), `${name}: tags don't mention "${s}"`);
   if (!og) return;
+  check(/^https?:\/\/[^/]+\/images\/countries\/[a-z]{2}-[123]-1280\.jpg$/.test(og), `${name}: og:image is a full URL to a country photo (${og})`);
   const img = await fetch(og.replace(/^https?:\/\/[^/]+/, BASE));
-  const buf = Buffer.from(await img.arrayBuffer());
-  check(img.status === 200, `${name}: image 200 (got ${img.status})`);
-  check((img.headers.get("content-type") ?? "").startsWith("image/png"), `${name}: image is PNG`);
-  const size = pngSize(buf);
-  check(size?.w === 1200 && size?.h === 630, `${name}: 1200×630 (got ${size?.w}×${size?.h})`);
-  if (OUT) writeFileSync(join(OUT, `${name}.png`), buf);
+  check(img.status === 200, `${name}: photo 200 (got ${img.status})`);
+  check((img.headers.get("content-type") ?? "").startsWith("image/jpeg"), `${name}: photo is JPEG`);
+  if (OUT) writeFileSync(join(OUT, `${name}.html`), html);
 }
 
 const user = await prisma.user.create({
@@ -115,11 +108,11 @@ try {
   const groupToken = hex();
   await prisma.tripInvite.create({ data: { tripId: group.id, role: "editor", token: groupToken, createdBy: user.id } });
 
-  await checkLink("invite-live", `/join/${live}`, ["Tuscany Long Weekend", "Samira invited you", "May 3 – 6, 2027"], ["Testerson", "example.invalid"]);
-  await checkLink("invite-expired", `/join/${expired}`, ["Via — AI Travel Planner"], ["Tuscany", "Samira", "Testerson"]);
-  await checkLink("invite-group-gathering", `/join/${groupToken}`, ["Summer Crew 2027", "Dates to be decided"], ["Testerson"]);
+  await checkLink("invite-live", `/join/${live}`, ["Join our Italy trip on Via", "May 3 – 6, 2027 · Organized by Samira", "/it-"], ["Testerson", "example.invalid", "Tuscany"]);
+  await checkLink("invite-expired", `/join/${expired}`, ["Via — AI Travel Planner"], ["Tuscany", "Samira", "Testerson", "May 3"]);
+  await checkLink("invite-group-gathering", `/join/${groupToken}`, ["<title>Summer Crew 2027</title>", "Dates to be decided · Organized by Samira"], ["Testerson"]);
   await checkLink("invite-dead", `/join/${hex()}`, ["Via — AI Travel Planner"]);
-  await checkLink("share", `/share/${shareToken}`, ["Tuscany Long Weekend", "Rome, Siena, Florence"], ["Samira", "Testerson"]);
+  await checkLink("share", `/share/${shareToken}`, ["<title>Tuscany Long Weekend</title>", "May 3 – 6, 2027 · Rome → Siena → Florence", "/it-"], ["Samira", "Testerson"]);
 } finally {
   await prisma.user.delete({ where: { id: user.id } }); // cascades to trips, itineraries, invites
   await prisma.$disconnect();

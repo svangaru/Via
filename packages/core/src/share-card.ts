@@ -1,11 +1,14 @@
+import { countryImage, imageIndexFor } from "./country-images";
+
 /**
- * Copy for the link-preview images (Open Graph) on invite and share links
- * (phase 5, Dec 18, 2026). Pure: the web app loads the trip, these functions
- * decide what the card says, and the image route draws it.
+ * Link-preview tags (Open Graph) for invite and share links (phase 5, Dec 18,
+ * 2026). The image is an existing country photo as-is (the 1280 px crop), not
+ * a generated card. Pure: the web app loads the trip, these functions decide
+ * the title, description and image path.
  *
- * Privacy: the only personal detail on a card is the organizer's first name,
- * taken from their display name. Never the email or its local part, never a
- * surname, never anyone else on the trip.
+ * Privacy: the only personal detail is the organizer's first name, taken from
+ * their display name. Never the email or its local part, never a surname,
+ * never anyone else on the trip.
  */
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -38,76 +41,62 @@ export function routeCities(days: { day_number: number; city: string }[]): strin
 }
 
 /** "Rome → Florence → Venice", shortened to the first few plus "+N more". */
-export function routeLine(cities: string[], max = 4): string {
+export function routeLine(cities: string[], max = 5): string {
   if (cities.length <= max) return cities.join(" → ");
   return `${cities.slice(0, max).join(" → ")} +${cities.length - max} more`;
 }
 
-export interface ShareCard {
-  /** Small label above the title. */
-  eyebrow: string;
+export interface LinkPreview {
   title: string;
-  /** Dates or "Dates to be decided". */
-  dates: string | null;
-  /** One more line: the route, or who's inviting. */
-  detail: string | null;
-  /** Bottom call to action. */
-  cta: string;
-  /** Country for the photo (null: plain Via card). */
-  countryCode: string | null;
-  /** Picks the same photo each time for a trip. */
-  photoKey: string;
-  /** For the page's <title> and description tags. */
-  metaTitle: string;
-  metaDescription: string;
+  description: string;
+  /** Site-relative path of an existing country photo (made absolute by metadataBase). */
+  image: string;
+  imageAlt: string;
 }
 
-export const GENERIC_CARD: ShareCard = {
-  eyebrow: "via",
-  title: "Plan a trip together",
-  dates: null,
-  detail: "Pick a country, set what you care about, get a day-by-day plan.",
-  cta: "via-planner.vercel.app",
-  countryCode: null,
-  photoKey: "via",
-  metaTitle: "Via — AI Travel Planner",
-  metaDescription:
+/** The photo used when a link shows no trip (dead links, group trips with no country yet). */
+const FALLBACK_COUNTRY = "IT";
+
+/** The country's 1280 px photo, the same one each time for a trip; the fallback country's when it has none. */
+export function previewPhoto(countryCode: string | null, key: string): string {
+  const img = (countryCode && countryImage(countryCode, imageIndexFor(key))) || countryImage(FALLBACK_COUNTRY, 0)!;
+  return img.src.replace("-640.jpg", "-1280.jpg");
+}
+
+export const GENERIC_PREVIEW: LinkPreview = {
+  title: "Via — AI Travel Planner",
+  description:
     "Pick a country on the globe, tell us what you care about, and get a day-by-day itinerary built from real places and live events.",
+  image: previewPhoto(null, "via"),
+  imageAlt: "A town in Italy",
 };
 
-export interface InviteCardInput {
+export interface InvitePreviewInput {
   tripId: string;
-  tripName: string;
-  countryCodes: string[];
-  countryNames: string[];
+  countryCode: string | null;
+  countryName: string | null;
   startDate: string;
   endDate: string;
-  /** Group trip: dates may still be undecided. Null for an ordinary trip. */
-  group: { datesPicked: boolean } | null;
+  /** Group trip: its name, and whether the dates are picked. Null for an ordinary trip. */
+  group: { name: string; datesPicked: boolean } | null;
   organizerName: string | null;
 }
 
-export function inviteCard(i: InviteCardInput): ShareCard {
+/** /join/<token>: "Join our Italy trip on Via" (or the group's name); dates and the organizer's first name. */
+export function invitePreview(i: InvitePreviewInput): LinkPreview {
   const first = firstName(i.organizerName);
   const datesKnown = !i.group || i.group.datesPicked;
   const dates = datesKnown ? formatDateRange(i.startDate, i.endDate) : "Dates to be decided";
-  const where = i.countryNames[0] ?? null;
-  const title = i.tripName.trim() || (where ? `A trip to ${where}` : "A group trip");
-  const detail = first ? `${first} is inviting you${where ? ` to ${where}` : ""}` : where ? `A trip to ${where}` : null;
+  const title = i.group?.name.trim() || (i.countryName ? `Join our ${i.countryName} trip on Via` : "Join our trip on Via");
   return {
-    eyebrow: i.group ? "group trip invite" : "trip invite",
     title,
-    dates,
-    detail,
-    cta: "Join our trip on Via",
-    countryCode: i.countryCodes[0] ?? null,
-    photoKey: i.tripId,
-    metaTitle: `${title} · You're invited · Via`,
-    metaDescription: `${first ? `${first} invited you to ${title}` : `You're invited to ${title}`}. ${dates}. Join our trip on Via.`,
+    description: `${dates}${first ? ` · Organized by ${first}` : ""}. Join our trip on Via.`,
+    image: previewPhoto(i.countryCode, i.tripId),
+    imageAlt: i.countryName ? `A photo of ${i.countryName}` : "A town in Italy",
   };
 }
 
-export interface ShareCardInput {
+export interface SharePreviewInput {
   tripId: string;
   tripName: string;
   countryCode: string | null;
@@ -117,19 +106,14 @@ export interface ShareCardInput {
   cities: string[];
 }
 
-export function sharedTripCard(i: ShareCardInput): ShareCard {
-  const title = i.tripName.trim() || (i.countryName ? `A trip to ${i.countryName}` : "A trip");
+/** /share/<token>: the trip's name; dates and the cities on the route. */
+export function sharePreview(i: SharePreviewInput): LinkPreview {
+  const title = i.tripName.trim() || (i.countryName ? `A trip to ${i.countryName}` : "A trip on Via");
   const dates = formatDateRange(i.startDate, i.endDate);
-  const route = i.cities.length ? routeLine(i.cities) : null;
   return {
-    eyebrow: i.countryName ? `itinerary · ${i.countryName.toLowerCase()}` : "itinerary",
     title,
-    dates,
-    detail: route,
-    cta: "See the day-by-day plan on Via",
-    countryCode: i.countryCode,
-    photoKey: i.tripId,
-    metaTitle: `${title} · Via`,
-    metaDescription: `${dates}${route ? `: ${route.replace(/ → /g, ", ")}` : ""}. A day-by-day itinerary made with Via.`,
+    description: `${dates}${i.cities.length ? ` · ${routeLine(i.cities)}` : ""}`,
+    image: previewPhoto(i.countryCode, i.tripId),
+    imageAlt: i.countryName ? `A photo of ${i.countryName}` : "A town in Italy",
   };
 }

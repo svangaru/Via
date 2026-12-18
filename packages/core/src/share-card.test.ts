@@ -1,7 +1,20 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { GENERIC_CARD, firstName, formatDateRange, inviteCard, routeCities, routeLine, sharedTripCard } from "./share-card";
+import {
+  GENERIC_PREVIEW,
+  firstName,
+  formatDateRange,
+  invitePreview,
+  previewPhoto,
+  routeCities,
+  routeLine,
+  sharePreview,
+} from "./share-card";
 
-describe("share card copy", () => {
+const PUBLIC = join(__dirname, "../../../apps/web/public");
+
+describe("link previews", () => {
   it("takes only the first name, never an email", () => {
     expect(firstName("Sam Rivera")).toBe("Sam");
     expect(firstName("  Ana  ")).toBe("Ana");
@@ -24,61 +37,58 @@ describe("share card copy", () => {
       { day_number: 4, city: "Venice" },
     ];
     expect(routeCities(days)).toEqual(["Rome", "Florence", "Venice"]);
-    expect(routeLine(["A", "B", "C", "D", "E", "F"])).toBe("A → B → C → D +2 more");
+    expect(routeLine(["A", "B", "C", "D", "E", "F", "G"])).toBe("A → B → C → D → E +2 more");
   });
 
-  it("invite card: group trip still gathering dates", () => {
-    const c = inviteCard({
-      tripId: "t1",
-      tripName: "Summer crew",
-      countryCodes: [],
-      countryNames: [],
-      startDate: "2027-06-01",
-      endDate: "2027-06-07",
-      group: { datesPicked: false },
-      organizerName: "Sam Rivera",
-    });
-    expect(c.dates).toBe("Dates to be decided");
-    expect(c.detail).toBe("Sam is inviting you");
-    expect(c.cta).toBe("Join our trip on Via");
-    expect(c.countryCode).toBeNull();
-    expect(JSON.stringify(c)).not.toContain("Rivera");
+  it("uses existing photos that are on disk", () => {
+    for (const p of [previewPhoto("JP", "x"), previewPhoto(null, "x"), previewPhoto("HR", "x"), GENERIC_PREVIEW.image]) {
+      expect(p).toMatch(/-1280\.jpg$/);
+      expect(existsSync(join(PUBLIC, p)), p).toBe(true);
+    }
+    expect(previewPhoto("JP", "x")).toContain("/jp-");
   });
 
-  it("invite card: ordinary trip with dates and country", () => {
-    const c = inviteCard({
+  it("invite: ordinary trip", () => {
+    const p = invitePreview({
       tripId: "t2",
-      tripName: "Italy Adventure",
-      countryCodes: ["IT"],
-      countryNames: ["Italy"],
+      countryCode: "IT",
+      countryName: "Italy",
       startDate: "2027-05-03",
       endDate: "2027-05-12",
       group: null,
-      organizerName: null,
+      organizerName: "Sam Rivera",
     });
-    expect(c.dates).toBe("May 3 – 12, 2027");
-    expect(c.detail).toBe("A trip to Italy");
-    expect(c.countryCode).toBe("IT");
-    expect(c.metaDescription).toContain("You're invited to Italy Adventure");
+    expect(p.title).toBe("Join our Italy trip on Via");
+    expect(p.description).toBe("May 3 – 12, 2027 · Organized by Sam. Join our trip on Via.");
+    expect(p.image).toContain("/it-");
+    expect(JSON.stringify(p)).not.toContain("Rivera");
   });
 
-  it("share card shows the route", () => {
-    const c = sharedTripCard({
+  it("invite: group trip still gathering dates, no country yet", () => {
+    const p = invitePreview({
+      tripId: "t1",
+      countryCode: null,
+      countryName: null,
+      startDate: "2027-06-01",
+      endDate: "2027-06-07",
+      group: { name: "Summer crew", datesPicked: false },
+      organizerName: null,
+    });
+    expect(p.title).toBe("Summer crew");
+    expect(p.description).toBe("Dates to be decided. Join our trip on Via.");
+  });
+
+  it("share: trip name, dates and route", () => {
+    const p = sharePreview({
       tripId: "t3",
-      tripName: "",
+      tripName: "Spring in Japan",
       countryCode: "JP",
       countryName: "Japan",
       startDate: "2027-04-01",
       endDate: "2027-04-10",
       cities: ["Tokyo", "Kyoto", "Osaka"],
     });
-    expect(c.title).toBe("A trip to Japan");
-    expect(c.detail).toBe("Tokyo → Kyoto → Osaka");
-    expect(c.metaDescription).toContain("Tokyo, Kyoto, Osaka");
-  });
-
-  it("generic card has no trip details", () => {
-    expect(GENERIC_CARD.countryCode).toBeNull();
-    expect(GENERIC_CARD.dates).toBeNull();
+    expect(p.title).toBe("Spring in Japan");
+    expect(p.description).toBe("Apr 1 – 10, 2027 · Tokyo → Kyoto → Osaka");
   });
 });
