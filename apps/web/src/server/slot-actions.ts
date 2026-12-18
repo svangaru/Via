@@ -49,11 +49,6 @@ export const slotActionSchema = z.discriminatedUnion("action", [
 
 const label = { morning: "morning", afternoon: "afternoon", evening: "evening" } as const;
 
-/**
- * Slot-level changes (phase 5.5). Editors and the owner only: viewers get 403
- * from loadTripAs whatever the page shows. Every saved change is a new
- * itinerary version (the traveler can switch back) and a plan_changes row.
- */
 export type SlotAction = z.infer<typeof slotActionSchema>;
 
 /**
