@@ -8,6 +8,7 @@ import { dbToPrefs } from "@via/db/trip-mapping";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { PeoplePanel } from "@/components/itinerary/PeoplePanel";
 import { GroupPage } from "@/components/group/GroupPage";
+import { DeleteGroupTrip } from "@/components/group/DeleteGroupTrip";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Group trip · Via" };
@@ -37,6 +38,9 @@ export default async function GroupTripPage({ params }: { params: { id: string }
         inviteToken={people.invites?.editor?.token ?? null}
       />
       <PeoplePanel tripId={params.id} initial={people} linkLife={view.dates ? "24 hours" : "7 days"} />
+      <section className="mx-auto max-w-[1280px] border-t border-line px-6 py-10 md:px-10">
+        <DeleteGroupTrip tripId={params.id} owner={trip.role === "owner"} redirectTo="/profile" />
+      </section>
     </main>
   );
 }
