@@ -3,6 +3,7 @@ import { prisma } from "@via/db/client";
 import { getCurrentUserId } from "@/server/session";
 import { loadProfileTrips, type ProfileTrip } from "@/server/profile";
 import { TripCard } from "@/components/profile/TripCard";
+import { GroupTripCard } from "@/components/profile/GroupTripCard";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { ButtonLink } from "@/components/ui/primitives";
 import { STAGE_LABEL, isGroupStage } from "@via/core/group-trip";
@@ -114,15 +115,14 @@ export default async function ProfilePage() {
             <ul className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {gathering.map((t) => (
                 <li key={t.id}>
-                  <a href={`/group/${t.id}`} className="block rounded border border-line p-5 transition-colors hover:border-ink">
-                    <p className="text-[17px] font-medium">{t.groupTrip!.name}</p>
-                    <p className="mt-1 text-sm text-graphite-600">
-                      {isGroupStage(t.groupTrip!.stage) ? STAGE_LABEL[t.groupTrip!.stage] : "Planning"} step
-                      {t.groupTrip!.datesPicked ? ` · ${formatDate(t.startDate)} → ${formatDate(t.endDate)}` : ""}
-                      {t.countries.length ? ` · ${t.countries.map((c) => c.name).join(", ")}` : ""}
-                    </p>
-                    <p className="mt-3 text-sm text-graphite-500">{t.ownerName ? `Organized by ${t.ownerName}` : "You're organizing"}</p>
-                  </a>
+                  <GroupTripCard
+                    id={t.id}
+                    name={t.groupTrip!.name}
+                    detail={`${isGroupStage(t.groupTrip!.stage) ? STAGE_LABEL[t.groupTrip!.stage] : "Planning"} step${
+                      t.groupTrip!.datesPicked ? ` · ${formatDate(t.startDate)} → ${formatDate(t.endDate)}` : ""
+                    }${t.countries.length ? ` · ${t.countries.map((c) => c.name).join(", ")}` : ""}`}
+                    organizer={t.ownerName ?? null}
+                  />
                 </li>
               ))}
             </ul>
