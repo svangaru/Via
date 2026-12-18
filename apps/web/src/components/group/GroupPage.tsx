@@ -86,6 +86,7 @@ export function GroupPage({
   const [busy, setBusy] = useState<string | null>(null);
   const [origin, setOrigin] = useState("");
   const [gen, setGen] = useState<{ progress: number; phase: string } | null>(null);
+  const [token, setToken] = useState(inviteToken);
   useEffect(() => setOrigin(window.location.origin), []);
 
   const id = view.tripId;
@@ -141,10 +142,45 @@ export function GroupPage({
 
   if (gen) return <GeneratingScreen progress={gen.progress} phase={gen.phase} countryName={view.countryName ?? "your trip"} />;
 
-  const link = origin ? (inviteToken && !view.dates ? `${origin}/join/${inviteToken}` : `${origin}/group/${id}`) : "";
-  const message = link
-    ? shareMessage({ stage: view.stage, tripName: view.name, link, deadline: view.stage === "dates" ? view.deadline : null, today: view.today, countryName: view.countryName })
-    : "";
+  // People who aren't on the trip can't open /group/<id>, so the organizer always shares a /join link.
+  const messageFor = (link: string) =>
+    shareMessage({ stage: view.stage, tripName: view.name, link, deadline: view.stage === "dates" ? view.deadline : null, today: view.today, countryName: view.countryName });
+  const link = origin ? (token ? `${origin}/join/${token}` : `${origin}/group/${id}`) : "";
+  const message = link ? messageFor(link) : "";
+
+  /** Organizer with no live invite link: make one (editor), then copy the message with it. */
+  const newInviteMessage = async (): Promise<string> => {
+    const res = await fetch(`/api/trips/${id}/invites`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ role: "editor" }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.invite?.token) throw new Error(data.error ?? "Could not make an invite link");
+    setToken(data.invite.token);
+    return messageFor(`${origin}/join/${data.invite.token}`);
+  };
+
+  const copyMessage = async () => {
+    if (token || !org) return copy(message, "Message copied");
+    setBusy("invite");
+    try {
+      const text = newInviteMessage();
+      // Safari only allows a clipboard write inside the click, so hand it a pending item.
+      if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
+        await navigator.clipboard.write([
+          new ClipboardItem({ "text/plain": text.then((t) => new Blob([t], { type: "text/plain" })) }),
+        ]);
+        show("Invite link made and message copied");
+      } else {
+        await copy(await text, "Invite link made and message copied");
+      }
+    } catch (err) {
+      show(err instanceof Error && err.message.startsWith("Could not") ? err.message : "Invite link made. Press Copy message again");
+    } finally {
+      setBusy(null);
+    }
+  };
   const current = stageIndex(view.stage);
 
   return (
@@ -174,13 +210,16 @@ export function GroupPage({
           <div className="min-w-0 flex-1">
             <p className="text-sm text-graphite-500">Paste this in your group chat</p>
             <p className="mt-1 break-words text-[15px]">{message || "…"}</p>
-            {!inviteToken && org && !view.dates && (
-              <p className="mt-2 text-sm text-graphite-500">Create an invite link below so people who aren&apos;t on the trip yet can join from this message.</p>
+            {!token && org && (
+              <p className="mt-2 text-sm text-graphite-500">Copy message makes an invite link, so people who aren&apos;t on the trip yet can join from it.</p>
+            )}
+            {!org && (
+              <p className="mt-2 text-sm text-graphite-500">This link works for people already on the trip. Ask the organizer for an invite link to add someone new.</p>
             )}
           </div>
           <div className="flex flex-wrap gap-3">
-            <Button size="sm" variant="outline" disabled={!message} onClick={() => void copy(message, "Message copied")}>
-              Copy message
+            <Button size="sm" variant="outline" disabled={!message || busy === "invite"} onClick={() => void copyMessage()}>
+              {busy === "invite" ? "Making link…" : "Copy message"}
             </Button>
             {org && current < GROUP_STAGES.length - 1 && (
               <Button size="sm" variant="primary" arrow disabled={busy !== null} onClick={() => void act("advance", { action: "advance" })}>
