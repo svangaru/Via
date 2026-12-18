@@ -25,7 +25,8 @@ export function FitGlobe({
 }: {
   fits: CountryFit[];
   candidates: string[];
-  selected: string | null;
+  /** Countries I voted for. */
+  selected: string[];
   onPick?: (code: string) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -93,10 +94,10 @@ export function FitGlobe({
           pointLng={(d: object) => (d as Point).lng}
           pointColor={(d: object) => {
             const p = d as Point;
-            if (p.code === selected) return "#FFFFFF";
+            if (selected.includes(p.code)) return "#FFFFFF";
             return p.fit ? COLOR[p.fit.level] : "#E3DACA";
           }}
-          pointAltitude={(d: object) => ((d as Point).code === selected ? 0.14 : (d as Point).fit?.level === "suits" ? 0.09 : 0.04)}
+          pointAltitude={(d: object) => (selected.includes((d as Point).code) ? 0.14 : (d as Point).fit?.level === "suits" ? 0.09 : 0.04)}
           pointRadius={0.6}
           pointLabel={(d: object) => {
             const p = d as Point;

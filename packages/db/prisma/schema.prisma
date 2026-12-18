@@ -725,7 +725,7 @@ model GroupVote {
   trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@unique([tripId, userId, topic])
+  @@unique([tripId, userId, topic, choice])
   @@index([tripId, topic])
   @@map("group_votes")
 }

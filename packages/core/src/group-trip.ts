@@ -220,14 +220,27 @@ export interface VoteState {
 export function voteState(votes: { choice: string }[], closesAt: Date | null, now: Date): VoteState {
   const tally = new Map<string, number>();
   for (const v of votes) tally.set(v.choice, (tally.get(v.choice) ?? 0) + 1);
-  const counts = [...tally].map(([choice, n]) => ({ choice, votes: n })).sort((a, b) => b.votes - a.votes || a.choice.localeCompare(b.choice));
+  return ranked(tally, !!closesAt && closesAt.getTime() <= now.getTime());
+}
+
+function ranked(tally: Map<string, number>, closed: boolean): VoteState {
+  const counts = [...tally]
+    .filter(([, n]) => n > 0)
+    .map(([choice, n]) => ({ choice, votes: n }))
+    .sort((a, b) => b.votes - a.votes || a.choice.localeCompare(b.choice));
   const tie = counts.length > 1 && counts[0].votes === counts[1].votes;
-  return {
-    counts,
-    leader: counts.length && !tie ? counts[0].choice : null,
-    tie,
-    closed: !!closesAt && closesAt.getTime() <= now.getTime(),
-  };
+  return { counts, leader: counts.length && !tie ? counts[0].choice : null, tie, closed };
+}
+
+/**
+ * The tally after one person adds (+1) or takes back (-1) a vote for
+ * `choice`, so the page can show it before the server answers. People may
+ * vote for several choices; the one with the most votes leads.
+ */
+export function adjustVotes(state: VoteState, choice: string, delta: 1 | -1): VoteState {
+  const tally = new Map(state.counts.map((c) => [c.choice, c.votes]));
+  tally.set(choice, Math.max(0, (tally.get(choice) ?? 0) + delta));
+  return ranked(tally, state.closed);
 }
 
 // ── Destination fit ─────────────────────────────────────────────────────────

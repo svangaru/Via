@@ -17,6 +17,7 @@ import {
   shareMessage,
   tripMonths,
   voteState,
+  adjustVotes,
   type PersonAvailability,
 } from "./group-trip";
 
@@ -218,5 +219,31 @@ describe("share message", () => {
     expect(
       shareMessage({ stage: "dates", tripName: "Summer trip", link: "https://x/g/1", deadline: "2027-01-15", today: "2027-01-11" }),
     ).toBe("Add your dates for Summer trip by Friday: https://x/g/1");
+  });
+});
+
+describe("adjustVotes", () => {
+  const now = new Date("2027-01-01T00:00:00Z");
+  it("adds and takes back a vote, re-ranking the leader", () => {
+    // One person voting for two countries: both count.
+    const s = voteState([{ choice: "PT" }, { choice: "GR" }, { choice: "PT" }], null, now);
+    expect(s.leader).toBe("PT");
+    const more = adjustVotes(s, "GR", 1);
+    expect(more.tie).toBe(true);
+    expect(more.leader).toBeNull();
+    const back = adjustVotes(more, "PT", -1);
+    expect(back.leader).toBe("GR");
+    expect(back.counts).toEqual([
+      { choice: "GR", votes: 2 },
+      { choice: "PT", votes: 1 },
+    ]);
+  });
+  it("drops a choice at zero and keeps closed", () => {
+    const s = { ...voteState([{ choice: "JP" }], null, now), closed: true };
+    const none = adjustVotes(s, "JP", -1);
+    expect(none.counts).toEqual([]);
+    expect(none.leader).toBeNull();
+    expect(none.closed).toBe(true);
+    expect(adjustVotes(none, "JP", -1).counts).toEqual([]);
   });
 });

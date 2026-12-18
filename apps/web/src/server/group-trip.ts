@@ -190,7 +190,8 @@ export interface GroupView {
     candidates: string[];
     fits: CountryFit[];
     votes: VoteState;
-    myVote: string | null;
+    /** Everything I voted for: people may vote for several. */
+    myVotes: string[];
     closesAt: string | null;
     chosen: string | null;
   };
@@ -206,7 +207,8 @@ export interface GroupView {
   routes: {
     options: { id: string; card: PlanCard }[];
     votes: VoteState;
-    myVote: string | null;
+    /** Everything I voted for: people may vote for several. */
+    myVotes: string[];
     closesAt: string | null;
   } | null;
   hasItinerary: boolean;
@@ -341,7 +343,7 @@ export async function loadGroupView(userId: string, tripId: string): Promise<Gro
       routes = {
         options,
         votes: voteState(routeVotes, trip.routeClosesAt, now),
-        myVote: routeVotes.find((v) => v.userId === userId)?.choice ?? null,
+        myVotes: routeVotes.filter((v) => v.userId === userId).map((v) => v.choice),
         closesAt: trip.routeClosesAt?.toISOString() ?? null,
       };
     }
@@ -390,7 +392,7 @@ export async function loadGroupView(userId: string, tripId: string): Promise<Gro
       candidates,
       fits,
       votes: voteState(destVotes, trip.destinationClosesAt, now),
-      myVote: destVotes.find((v) => v.userId === userId)?.choice ?? null,
+      myVotes: destVotes.filter((v) => v.userId === userId).map((v) => v.choice),
       closesAt: trip.destinationClosesAt?.toISOString() ?? null,
       chosen,
     },
@@ -477,7 +479,8 @@ export const groupActionSchema = z.discriminatedUnion("action", [
   /** Organizer: the trip's dates, even if someone never answered. */
   z.object({ action: z.literal("pickDates"), start: isoDate, end: isoDate }),
   /** Any member: their vote on the destination or a route card. */
-  z.object({ action: z.literal("vote"), topic: z.enum(["destination", "route"]), choice: z.string().min(1).max(64) }),
+  // `on` adds or takes back my vote for one choice; people may vote for several.
+  z.object({ action: z.literal("vote"), topic: z.enum(["destination", "route"]), choice: z.string().min(1).max(64), on: z.boolean().default(true) }),
   /** Organizer: when a vote closes (null = open until they decide). */
   z.object({ action: z.literal("closes"), topic: z.enum(["destination", "route"]), at: z.string().datetime().nullable() }),
   /** Organizer: the country, whatever the votes say. */
@@ -616,16 +619,15 @@ export async function runGroupAction(userId: string, tripId: string, input: unkn
         const option = await prisma.itineraryOption.findFirst({ where: { id: body.choice, tripId, dismissed: false }, select: { id: true } });
         if (!option) throw new HttpError(400, "That route isn't on offer any more");
       }
-      const before = await prisma.groupVote.findUnique({ where: { tripId_userId_topic: { tripId, userId, topic: body.topic } }, select: { choice: true } });
-      await prisma.groupVote.upsert({
-        where: { tripId_userId_topic: { tripId, userId, topic: body.topic } },
-        create: { tripId, userId, topic: body.topic, choice: body.choice },
-        update: { choice: body.choice },
-      });
-      if (before?.choice !== body.choice) {
-        await log(tripId, userId, "voted", body.topic === "destination" ? countryFlavor(body.choice).name : "a route");
+      const mine = { tripId, userId, topic: body.topic, choice: body.choice };
+      if (!body.on) {
+        await prisma.groupVote.deleteMany({ where: mine });
+        return { vote: body.choice, on: false };
       }
-      return { vote: body.choice };
+      // createMany skips a vote that's already there, so a repeated click is harmless.
+      const { count } = await prisma.groupVote.createMany({ data: [mine], skipDuplicates: true });
+      if (count) await log(tripId, userId, "voted", body.topic === "destination" ? countryFlavor(body.choice).name : "a route");
+      return { vote: body.choice, on: true };
     }
 
     case "closes": {

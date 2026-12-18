@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { countryFlavor, type PrefKey } from "@via/core/constants";
 import { daysBetween, formatDate } from "@via/core/dates";
-import { GROUP_STAGES, STAGE_LABEL, datesIn, nameList, rangesFromDays, shareMessage, stageIndex, type DateRange } from "@via/core/group-trip";
+import { GROUP_STAGES, STAGE_LABEL, adjustVotes, datesIn, nameList, rangesFromDays, shareMessage, stageIndex, type DateRange, type VoteState } from "@via/core/group-trip";
 import type { PersonalPrefs } from "@via/core/group";
 import type { PartOfDay } from "@via/core/types";
 import { bookByLabel } from "@via/core/itinerary/booking";
-import { BUDGET_LEVELS, budgetLevelInfo, type BudgetLevel } from "@via/core/budget-level";
+import { BUDGET_LEVELS, budgetLevelInfo, levelTripUsd, tripBudgetLevel, type BudgetLevel } from "@via/core/budget-level";
 import type { GroupView } from "@/server/group-trip";
 import { AvailabilityCalendar } from "@/components/group/AvailabilityCalendar";
 import { FitGlobe } from "@/components/group/FitGlobe";
@@ -107,9 +107,42 @@ export function GroupPage({
   const id = view.tripId;
   const org = view.isOrganizer;
 
+  // Quick choices (votes, budget) show at once and save in the background, in
+  // click order. While any are saving, a reload would show the old answer, so
+  // reloads wait; the last save reloads once to pick up everyone else's.
+  const saving = useRef(0);
+  const queue = useRef<Promise<void>>(Promise.resolve());
+
   const refresh = async () => {
     const res = await fetch(`/api/trips/${id}/group`, { cache: "no-store" });
-    if (res.ok) setView(await res.json());
+    if (!res.ok) return;
+    const next = (await res.json()) as GroupView;
+    if (saving.current === 0) setView(next);
+  };
+
+  const quick: Quick = (body, change) => {
+    setView(change);
+    saving.current += 1;
+    queue.current = queue.current.then(async () => {
+      try {
+        const res = await fetch(`/api/trips/${id}/group`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+          keepalive: true,
+        });
+        if (!res.ok) {
+          const data = (await res.json().catch(() => ({}))) as { error?: string };
+          show(data.error ?? "Could not save that. Try again");
+        }
+      } catch {
+        show("Could not save that. Check your connection");
+      } finally {
+        saving.current -= 1;
+        // Also undoes a choice that failed to save.
+        if (saving.current === 0) void refresh();
+      }
+    });
   };
 
   // Live updates (phase 5): someone else voted, added dates, commented…
@@ -294,11 +327,11 @@ export function GroupPage({
       <div className="mt-12 grid gap-12 lg:grid-cols-12">
         <section className="min-w-0 lg:col-span-8">
           {view.stage === "dates" && <DatesStep view={view} busy={busy} act={act} copy={copy} link={link} />}
-          {view.stage === "destination" && <DestinationStep view={view} busy={busy} act={act} />}
+          {view.stage === "destination" && <DestinationStep view={view} busy={busy} act={act} quick={quick} />}
           {(view.stage === "preferences" || view.stage === "plan") && (
             <>
-              {view.stage === "plan" && <PlanStep view={view} busy={busy} act={act} onPick={pickRoute} />}
-              <PreferencesStep view={view} busy={busy} act={act} sliders={sliders} />
+              {view.stage === "plan" && <PlanStep view={view} busy={busy} act={act} quick={quick} onPick={pickRoute} />}
+              <PreferencesStep view={view} busy={busy} act={act} quick={quick} sliders={sliders} />
             </>
           )}
         </section>
@@ -312,6 +345,17 @@ export function GroupPage({
 }
 
 type Act = (key: string, body: Record<string, unknown>) => Promise<Record<string, unknown> | null>;
+/** Shows a change at once and saves it in the background; never blocks the page. */
+type Quick = (body: Record<string, unknown>, change: (v: GroupView) => GroupView) => void;
+
+/** My votes and the tally after adding or taking back my vote for `choice`. */
+function toggled<T extends { myVotes: string[]; votes: VoteState }>(x: T, choice: string, on: boolean): T {
+  return {
+    ...x,
+    myVotes: on ? [...x.myVotes.filter((c) => c !== choice), choice] : x.myVotes.filter((c) => c !== choice),
+    votes: adjustVotes(x.votes, choice, on ? 1 : -1),
+  };
+}
 
 // ── Dates ───────────────────────────────────────────────────────────────────
 
@@ -478,24 +522,28 @@ function DatesStep({
 
 // ── Destination ─────────────────────────────────────────────────────────────
 
-function DestinationStep({ view, busy, act }: { view: GroupView; busy: string | null; act: Act }) {
+function DestinationStep({ view, busy, act, quick }: { view: GroupView; busy: string | null; act: Act; quick: Quick }) {
   const d = view.destination;
   const org = view.isOrganizer;
   const closed = !!d.closesAt && new Date(d.closesAt).getTime() <= Date.now();
   const [closeAt, setCloseAt] = useState("");
   const votesFor = (code: string) => d.votes.counts.find((c) => c.choice === code)?.votes ?? 0;
   const ordered = d.fits.length ? d.fits.map((f) => f.code) : d.candidates;
-  const vote = (code: string) => !closed && void act(`vote-${code}`, { action: "vote", topic: "destination", choice: code });
+  const vote = (code: string) => {
+    if (closed) return;
+    const on = !d.myVotes.includes(code);
+    quick({ action: "vote", topic: "destination", choice: code, on }, (v) => ({ ...v, destination: toggled(v.destination, code, on) }));
+  };
 
   return (
     <div>
       <h2 className="text-[28px] font-light tracking-tightest">Where should we go?</h2>
       <p className="mt-2 text-[15px] text-graphite-600">
-        {view.dates && `${range(view.dates)}. `}Green countries suit those dates best: places in season, festivals and the usual weather. Click a country
-        to vote. {org ? "You decide on a tie or when the vote stalls." : "The organizer decides on a tie."}
+        {view.dates && `${range(view.dates)}. `}Green countries suit those dates best: places in season, festivals and the usual weather. Vote for every
+        country you&apos;d be happy with; the one with the most votes goes. {org ? "You decide on a tie or when the vote stalls." : "The organizer decides on a tie."}
       </p>
       <div className="mt-6">
-        <FitGlobe fits={d.fits} candidates={d.candidates} selected={d.myVote} onPick={closed ? undefined : (c) => vote(c)} />
+        <FitGlobe fits={d.fits} candidates={d.candidates} selected={d.myVotes} onPick={closed ? undefined : (c) => vote(c)} />
       </div>
       <p className="mt-3 text-sm text-graphite-500">
         {closesIn(d.closesAt) ?? "Open until the organizer decides"}
@@ -506,7 +554,7 @@ function DestinationStep({ view, busy, act }: { view: GroupView; busy: string | 
       <ul className="mt-6 grid gap-3 md:grid-cols-2">
         {ordered.map((code) => {
           const fit = d.fits.find((f) => f.code === code);
-          const mine = d.myVote === code;
+          const mine = d.myVotes.includes(code);
           const n = votesFor(code);
           return (
             <li key={code} className={`rounded border p-4 ${mine ? "border-emerald" : "border-line"}`}>
@@ -522,8 +570,8 @@ function DestinationStep({ view, busy, act }: { view: GroupView; busy: string | 
               </div>
               {fit && fit.reasons.length > 0 && <p className="mt-1 text-sm text-graphite-600">{fit.reasons.join(" · ")}</p>}
               <div className="mt-3 flex flex-wrap items-center gap-3">
-                <Button size="sm" variant={mine ? "primary" : "outline"} disabled={closed || busy !== null} onClick={() => vote(code)}>
-                  {mine ? "Your vote" : "Vote"}
+                <Button size="sm" variant={mine ? "primary" : "outline"} disabled={closed} aria-pressed={mine} onClick={() => vote(code)}>
+                  {mine ? "Voted ✓" : "Vote"}
                 </Button>
                 <span className="font-mono text-[13px] tabular-nums text-graphite-600">{plural(n, "vote")}</span>
                 {org && (
@@ -569,11 +617,13 @@ function PreferencesStep({
   view,
   busy,
   act,
+  quick,
   sliders,
 }: {
   view: GroupView;
   busy: string | null;
   act: Act;
+  quick: Quick;
   sliders: { initial: PersonalPrefs | null; base: Record<PrefKey, number>; voices: number };
 }) {
   const f = view.flights;
@@ -603,7 +653,7 @@ function PreferencesStep({
       <p className="mt-2 text-[15px] text-graphite-600">
         Set what you&apos;d like to do; everyone&apos;s sliders are blended. Add when you land and leave, and Day 1 starts once the last person is in.
       </p>
-      <BudgetCard view={view} busy={busy} act={act} />
+      <BudgetCard view={view} quick={quick} />
 
       {view.dates && f.findFlightsUrl && (
         <a href={f.findFlightsUrl} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex text-[15px] font-medium underline underline-offset-4">
@@ -713,8 +763,16 @@ function PreferencesStep({
  * only the lowest level (never whose it is). The organizer picks the trip's
  * level, which starts at what everyone can afford.
  */
-function BudgetCard({ view, busy, act }: { view: GroupView; busy: string | null; act: Act }) {
+function BudgetCard({ view, quick }: { view: GroupView; quick: Quick }) {
   const b = view.budget;
+  const withLevel = (x: GroupView["budget"], chosen: BudgetLevel | null): GroupView["budget"] => {
+    const level = tripBudgetLevel(chosen, x.affordable);
+    return { ...x, chosen, level, perPersonUsd: level && x.days ? levelTripUsd(level, x.days) : null };
+  };
+  const pickMine = (level: BudgetLevel | null) =>
+    quick({ action: "myBudget", level }, (v) => ({ ...v, budget: { ...v.budget, mine: level } }));
+  const pickTrip = (level: BudgetLevel | null) =>
+    quick({ action: "tripBudget", level }, (v) => ({ ...v, budget: withLevel(v.budget, level) }));
   const label = (k: BudgetLevel | null) => (k ? budgetLevelInfo(k).label : null);
   const pill = (on: boolean) =>
     `rounded border px-3 py-2 text-left text-[15px] transition-colors disabled:opacity-50 ${
@@ -731,8 +789,7 @@ function BudgetCard({ view, busy, act }: { view: GroupView; busy: string | null;
         {BUDGET_LEVELS.map((l) => (
           <button
             key={l.key}
-            disabled={!!busy}
-            onClick={() => act("myBudget", { action: "myBudget", level: b.mine === l.key ? null : l.key })}
+            onClick={() => pickMine(b.mine === l.key ? null : l.key)}
             className={pill(b.mine === l.key)}
             aria-pressed={b.mine === l.key}
             title={l.blurb}
@@ -769,8 +826,7 @@ function BudgetCard({ view, busy, act }: { view: GroupView; busy: string | null;
           Trip budget level (you decide; the planner uses it)
           <select
             value={b.chosen ?? ""}
-            disabled={!!busy}
-            onChange={(e) => act("tripBudget", { action: "tripBudget", level: e.target.value || null })}
+            onChange={(e) => pickTrip((e.target.value || null) as BudgetLevel | null)}
             className="via-field mt-1 block w-full sm:w-auto"
           >
             <option value="">{b.affordable ? `What everyone can afford (${label(b.affordable)})` : "What everyone can afford"}</option>
@@ -788,7 +844,7 @@ function BudgetCard({ view, busy, act }: { view: GroupView; busy: string | null;
 
 // ── Plan ────────────────────────────────────────────────────────────────────
 
-function PlanStep({ view, busy, act, onPick }: { view: GroupView; busy: string | null; act: Act; onPick: (optionId: string) => void }) {
+function PlanStep({ view, busy, act, quick, onPick }: { view: GroupView; busy: string | null; act: Act; quick: Quick; onPick: (optionId: string) => void }) {
   const org = view.isOrganizer;
   const r = view.routes;
   const closed = !!r?.closesAt && new Date(r.closesAt).getTime() <= Date.now();
@@ -855,8 +911,8 @@ function PlanStep({ view, busy, act, onPick }: { view: GroupView; busy: string |
       <h2 className="text-[28px] font-light tracking-tightest">Pick a route</h2>
       <p className="mt-2 text-[15px] text-graphite-600">
         {org
-          ? "Open the planner to set the budget and style, then share three routes here. Everyone votes; you make the final pick and Via writes that one."
-          : "The organizer shares three routes here. Vote for your favourite; they make the final pick."}
+          ? "Open the planner to set the budget and style, then share three routes here. Everyone votes for the routes they like; you make the final pick and Via writes that one."
+          : "The organizer shares three routes here. Vote for every route you like; they make the final pick."}
       </p>
       {org && (
         <div className="mt-5">
@@ -874,7 +930,7 @@ function PlanStep({ view, busy, act, onPick }: { view: GroupView; busy: string |
           <div className={`mt-4 grid gap-5 ${r.options.length >= 3 ? "xl:grid-cols-3" : ""} md:grid-cols-2`}>
             {r.options.map(({ id, card }) => {
               const n = r.votes.counts.find((c) => c.choice === id)?.votes ?? 0;
-              const mine = r.myVote === id;
+              const mine = r.myVotes.includes(id);
               return (
                 <article key={id} className={`flex flex-col border ${mine ? "border-emerald" : "border-line"}`}>
                   <MiniRouteMap stops={card.stops} sizes="(min-width: 1280px) 300px, 50vw" className="w-full" />
@@ -902,10 +958,15 @@ function PlanStep({ view, busy, act, onPick }: { view: GroupView; busy: string |
                       <Button
                         size="sm"
                         variant={mine ? "primary" : "outline"}
-                        disabled={closed || busy !== null}
-                        onClick={() => void act(`route-${id}`, { action: "vote", topic: "route", choice: id })}
+                        disabled={closed}
+                        aria-pressed={mine}
+                        onClick={() =>
+                          quick({ action: "vote", topic: "route", choice: id, on: !mine }, (v) =>
+                            v.routes ? { ...v, routes: toggled(v.routes, id, !mine) } : v,
+                          )
+                        }
                       >
-                        {mine ? "Your vote" : "Vote"}
+                        {mine ? "Voted ✓" : "Vote"}
                       </Button>
                       <span className="font-mono text-[13px] tabular-nums text-graphite-600">{plural(n, "vote")}</span>
                       {org && (
@@ -979,7 +1040,7 @@ function GroupTalk({ view, onChange, show }: { view: GroupView; onChange: () => 
                 <span className="font-medium">{c.name}</span> <span className="text-sm text-graphite-500">{when(c.createdAt)}</span>
               </p>
               <p className="mt-0.5 whitespace-pre-wrap break-words text-graphite-600">{c.body}</p>
-              {(c.mine || view.isOrganizer) && (
+              {c.mine && (
                 <button onClick={() => void remove(c.id)} className="text-[13px] text-graphite-500 hover:text-ink">
                   Delete
                 </button>
