@@ -6,6 +6,8 @@ import { tripRole } from "@/server/trips";
 import { formatDate } from "@via/core/dates";
 import { ButtonLink, Logo } from "@/components/ui/primitives";
 import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
+import { AccountLine } from "@/components/auth/AccountLine";
+import { prisma } from "@via/db/client";
 import { JoinButton } from "./JoinButton";
 
 export const dynamic = "force-dynamic";
@@ -20,13 +22,24 @@ const listJoin = (items: string[]) =>
  * Join button) on the right. It joins only when the button is pressed, so link
  * previews in chat apps never add anyone.
  */
-export default async function JoinPage({ params }: { params: { token: string } }) {
+export default async function JoinPage({
+  params,
+  searchParams,
+}: {
+  params: { token: string };
+  searchParams: { joining?: string };
+}) {
   const info = await inviteInfo(params.token);
   const userId = await getCurrentUserId();
+  const tripPage = (tripId: string) => (info?.group ? `/group/${tripId}` : `/trip/${tripId}`);
 
-  if (info && userId && (await tripRole(userId, info.tripId))) redirect(`/trip/${info.tripId}`);
+  if (info && userId && (await tripRole(userId, info.tripId))) redirect(tripPage(info.tripId));
 
   const live = info && info.status !== "expired" ? info : null;
+  const email = userId
+    ? ((await prisma.user.findUnique({ where: { id: userId }, select: { email: true } }))?.email ?? null)
+    : null;
+  const here = `/join/${params.token}`;
 
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
@@ -72,6 +85,11 @@ export default async function JoinPage({ params }: { params: { token: string } }
               <ButtonLink href="/" variant="outline">
                 Go to Via
               </ButtonLink>
+              {userId && (
+                <div className="mt-8">
+                  <AccountLine email={email} returnTo={here} />
+                </div>
+              )}
             </>
           ) : (
             <>
@@ -85,11 +103,20 @@ export default async function JoinPage({ params }: { params: { token: string } }
                   : "a viewer: you can see the plan and export it."}
               </p>
               {userId ? (
-                <JoinButton token={params.token} />
+                <>
+                  <JoinButton
+                    token={params.token}
+                    to={live.group ? `/group/${live.tripId}?welcome=1` : `/trip/${live.tripId}`}
+                    auto={searchParams.joining === "1"}
+                  />
+                  <div className="mt-6">
+                    <AccountLine email={email} returnTo={here} />
+                  </div>
+                </>
               ) : (
                 <>
-                  <GoogleSignInButton callbackUrl={`/join/${params.token}`} />
-                  <p className="mt-6 text-sm text-graphite-500">After you sign in you&apos;ll come back here to join.</p>
+                  <GoogleSignInButton callbackUrl={`${here}?joining=1`} />
+                  <p className="mt-6 text-sm text-graphite-500">Signing in joins you to the trip straight away.</p>
                 </>
               )}
               <p className="mt-12 border-t border-line pt-6 text-sm text-graphite-500">

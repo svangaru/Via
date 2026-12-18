@@ -75,10 +75,13 @@ export function GroupPage({
   initial,
   sliders,
   inviteToken,
+  welcome = false,
 }: {
   initial: GroupView;
   sliders: { initial: PersonalPrefs | null; base: Record<PrefKey, number>; voices: number };
   inviteToken: string | null;
+  /** Just joined from an invite link: say hello and point at this step. */
+  welcome?: boolean;
 }) {
   const router = useRouter();
   const { show, toast } = useToast();
@@ -87,7 +90,12 @@ export function GroupPage({
   const [origin, setOrigin] = useState("");
   const [gen, setGen] = useState<{ progress: number; phase: string } | null>(null);
   const [token, setToken] = useState(inviteToken);
-  useEffect(() => setOrigin(window.location.origin), []);
+  const [hello, setHello] = useState(welcome);
+  const [canShare, setCanShare] = useState(false);
+  useEffect(() => {
+    setOrigin(window.location.origin);
+    setCanShare(typeof navigator.share === "function");
+  }, []);
 
   const id = view.tripId;
   const org = view.isOrganizer;
@@ -181,6 +189,26 @@ export function GroupPage({
       setBusy(null);
     }
   };
+  /** Phones: the system share sheet (Messages, WhatsApp…) with the same message. */
+  const shareMessageNow = async () => {
+    try {
+      let text = message;
+      if (!token && org) {
+        setBusy("invite");
+        text = await newInviteMessage().finally(() => setBusy(null));
+      }
+      await navigator.share({ text });
+    } catch (err) {
+      if (err instanceof Error && err.name === "AbortError") return;
+      show("Invite link ready. Press Share again");
+    }
+  };
+
+  const dismissHello = () => {
+    setHello(false);
+    router.replace(`/group/${id}`, { scroll: false });
+  };
+
   const current = stageIndex(view.stage);
 
   return (
@@ -206,6 +234,24 @@ export function GroupPage({
           ))}
         </ol>
 
+        {hello && (
+          <div role="status" className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded bg-ink px-5 py-4 text-white">
+            <p className="text-[16px]">
+              <span className="font-medium">You&apos;re in.</span>{" "}
+              {view.stage === "dates"
+                ? "Start by marking the days you're free below."
+                : view.stage === "destination"
+                  ? "Vote below on where the group goes."
+                  : view.stage === "preferences"
+                    ? "Set your preferences and add your flights below."
+                    : "Pick your favourite route below."}
+            </p>
+            <button type="button" onClick={dismissHello} className="text-sm text-graphite-200 underline underline-offset-4 hover:text-white">
+              Got it
+            </button>
+          </div>
+        )}
+
         <div className="mt-6 flex flex-wrap items-start justify-between gap-6 rounded border border-line p-5">
           <div className="min-w-0 flex-1">
             <p className="text-sm text-graphite-500">Paste this in your group chat</p>
@@ -221,6 +267,11 @@ export function GroupPage({
             <Button size="sm" variant="outline" disabled={!message || busy === "invite"} onClick={() => void copyMessage()}>
               {busy === "invite" ? "Making link…" : "Copy message"}
             </Button>
+            {canShare && (
+              <Button size="sm" variant="outline" disabled={!message || busy === "invite"} onClick={() => void shareMessageNow()}>
+                Share
+              </Button>
+            )}
             {org && current < GROUP_STAGES.length - 1 && (
               <Button size="sm" variant="primary" arrow disabled={busy !== null} onClick={() => void act("advance", { action: "advance" })}>
                 {busy === "advance" ? "Moving on…" : `Move to ${STAGE_LABEL[GROUP_STAGES[current + 1]]}`}

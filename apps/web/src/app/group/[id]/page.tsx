@@ -10,12 +10,20 @@ import { SiteHeader } from "@/components/ui/SiteHeader";
 import { PeoplePanel } from "@/components/itinerary/PeoplePanel";
 import { GroupPage } from "@/components/group/GroupPage";
 import { DeleteGroupTrip } from "@/components/group/DeleteGroupTrip";
+import { AccountLine } from "@/components/auth/AccountLine";
+import { prisma } from "@via/db/client";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Group trip · Via" };
 
 /** A group trip's page (phase 5.6): dates, destination, preferences and flights, plan. */
-export default async function GroupTripPage({ params }: { params: { id: string } }) {
+export default async function GroupTripPage({
+  params,
+  searchParams,
+}: {
+  params: { id: string };
+  searchParams: { welcome?: string };
+}) {
   const userId = await getCurrentUserId();
   if (!userId) redirect(`/auth/signin?callbackUrl=/group/${params.id}`);
 
@@ -24,7 +32,10 @@ export default async function GroupTripPage({ params }: { params: { id: string }
     view = await loadGroupView(userId, params.id);
   } catch (err) {
     // Not on the trip (or it's gone): say so instead of bouncing to the profile.
-    if (err instanceof HttpError && err.message === "Trip not found") return <NotOnTrip />;
+    if (err instanceof HttpError && err.message === "Trip not found") {
+      const me = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
+      return <NotOnTrip email={me?.email ?? null} returnTo={`/group/${params.id}`} />;
+    }
     redirect("/profile");
   }
   const trip = await loadTripAs(userId, params.id);
@@ -43,6 +54,7 @@ export default async function GroupTripPage({ params }: { params: { id: string }
           voices: voices.length,
         }}
         inviteToken={people.invites?.editor?.token ?? null}
+        welcome={searchParams.welcome === "1"}
       />
       <PeoplePanel tripId={params.id} initial={people} linkLife={view.dates ? "24 hours" : "7 days"} />
       <section className="mx-auto max-w-[1280px] border-t border-line px-6 py-10 md:px-10">
@@ -52,7 +64,7 @@ export default async function GroupTripPage({ params }: { params: { id: string }
   );
 }
 
-function NotOnTrip() {
+function NotOnTrip({ email, returnTo }: { email: string | null; returnTo: string }) {
   return (
     <main className="min-h-screen bg-white">
       <div className="border-b border-line">
@@ -62,9 +74,13 @@ function NotOnTrip() {
         <p className="via-label mb-4">Group trip</p>
         <h1 className="text-[clamp(28px,4vw,44px)] font-light leading-[1.05] tracking-tightest">You&apos;re not on this trip yet</h1>
         <p className="mt-4 text-[17px] text-graphite-600">
-          This link only opens for people already on the trip. Ask the organizer for an invite link (it has /join/ in it), or
-          check you&apos;re signed in with the account they invited.
+          This page only opens for people on the trip. Ask the organizer to send you the invite link (it has /join/ in
+          it). Opening that link lets you join in one step.
         </p>
+        <div className="mt-8 rounded border border-line p-5">
+          <AccountLine email={email} returnTo={returnTo} />
+          <p className="mt-2 text-sm text-graphite-500">Already joined from another account? Switch to it and this page opens.</p>
+        </div>
         <Link href="/profile" className="mt-8 inline-block text-[15px] underline underline-offset-4">
           Go to my trips
         </Link>
